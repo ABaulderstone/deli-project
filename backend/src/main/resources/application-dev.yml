@@ -1,0 +1,33 @@
+spring:
+  config:
+    import: 'optional:file:.env[.properties]'
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+
+  mail:
+    host: localhost
+    port: 1025
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  s3:
+    endpoint: http://localhost:9000
+    region: us-east-1
+    access-key: ${MINIO_ROOT_USER}
+    secret-key: ${MINIO_ROOT_PASSWORD}
+    bucket: ${MINIO_BUCKET}
+    public-url-base: http://localhost:9000/${MINIO_BUCKET}
+
+logging:
+  level:
+    org.springframework.security: DEBUG
+    com.yourpackage.delicms: DEBUG

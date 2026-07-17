@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:5432/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  mail:
+    host: email-smtp.ap-southeast-2.amazonaws.com
+    port: 587
+    username: ${SES_SMTP_USER}
+    password: ${SES_SMTP_PASS}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  s3:
+    endpoint: # empty — falls back to real AWS S3 default credential chain
+    region: ap-southeast-2
+    bucket: ${S3_BUCKET}
+    public-url-base: https://${CLOUDFRONT_DOMAIN}
+
+logging:
+  level:
+    root: INFO
