@@ -57,6 +57,7 @@ public class SecurityConfiguration {
                                 "/auth/refresh")
                         .permitAll()
                         .requestMatchers("/public/**").permitAll()
+                        .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .headers(headers -> headers
