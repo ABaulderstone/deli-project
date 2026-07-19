@@ -1,0 +1,105 @@
+package com.deli.backend.auth;
+
+import java.time.Duration;
+import java.util.UUID;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.deli.backend.auth.dtos.LoginRequest;
+import com.deli.backend.common.exceptions.InvalidCredentialsException;
+import com.deli.backend.user.UserService;
+import com.deli.backend.user.entities.User;
+
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+
+@RestController
+@RequestMapping("/auth")
+public class AuthController {
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final UserService userService;
+
+    public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
+            RefreshTokenService refreshTokenService, UserService userService) {
+        this.authenticationManager = authenticationManager;
+        this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
+        this.userService = userService;
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<Void> login(@RequestBody @Valid LoginRequest body, HttpServletResponse response) {
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(body.email(), body.password()));
+        } catch (AuthenticationException e) {
+            throw new InvalidCredentialsException("Invalid email or password");
+
+        }
+
+        User user = userService.findByEmail(body.email()).orElseThrow();
+
+        String accessToken = jwtService.generateAccessToken(user);
+        String refreshToken = refreshTokenService.issue(user.getId());
+
+        setAuthCookies(response, accessToken, refreshToken);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<Void> refresh(@CookieValue("refresh_token") String refreshToken,
+            HttpServletResponse response) {
+        RotatedToken rotated = refreshTokenService.validateAndRotate(refreshToken);
+        User user = userService.findById(rotated.userId()).orElseThrow();
+
+        String newAccessToken = jwtService.generateAccessToken(user);
+
+        setAuthCookies(response, newAccessToken, rotated.newRefreshToken());
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@AuthenticationPrincipal String userId, HttpServletResponse response) {
+        refreshTokenService.revokeAllForUser(UUID.fromString(userId));
+        clearAuthCookies(response);
+        return ResponseEntity.ok().build();
+    }
+
+    private void setAuthCookies(HttpServletResponse response, String accessToken, String refreshToken) {
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                buildCookie("access_token", accessToken, Duration.ofMinutes(15)));
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                buildCookie("refresh_token", refreshToken, Duration.ofDays(7)));
+    }
+
+    private String buildCookie(String name, String value, Duration maxAge) {
+        // TODO: Flag on secure for dev mode
+        return ResponseCookie.from(name, value)
+                .httpOnly(true)
+                .secure(false) // false only if running plain HTTP on localhost in dev
+                .sameSite("Strict")
+                .path("/")
+                .maxAge(maxAge)
+                .build()
+                .toString();
+    }
+
+    private void clearAuthCookies(HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, buildCookie("access_token", "", Duration.ZERO));
+        response.addHeader(HttpHeaders.SET_COOKIE, buildCookie("refresh_token", "", Duration.ZERO));
+    }
+}

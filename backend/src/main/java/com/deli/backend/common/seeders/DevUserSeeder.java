@@ -1,0 +1,36 @@
+package com.deli.backend.common.seeders;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import com.deli.backend.auth.Role;
+import com.deli.backend.user.UserService;
+import com.deli.backend.user.dtos.CreateUserRequest;
+
+@Component
+@Profile("dev")
+
+public class DevUserSeeder implements CommandLineRunner {
+
+    private final UserService userService;
+
+    public DevUserSeeder(UserService userService) {
+        this.userService = userService;
+    }
+
+    @Override
+    public void run(String... args) {
+        seedIfAbsent("admin@deli.dev", "Dev-password-123!", "Dev Admin", Role.ADMIN);
+        seedIfAbsent("editor@deli.dev", "Dev-password-123!", "Dev Editor", Role.EDITOR);
+    }
+
+    private void seedIfAbsent(String email, String rawPassword, String name, Role role) {
+        if (userService.findByEmail(email).isPresent()) {
+            return;
+        }
+        CreateUserRequest requestBody = new CreateUserRequest(email, rawPassword, role, name, null);
+        userService.create(requestBody);
+        System.out.println("User seeded with email " + email);
+    }
+}
