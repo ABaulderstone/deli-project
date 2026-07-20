@@ -9,6 +9,8 @@ import com.deli.backend.user.entities.User;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 @RestController
 @RequestMapping("/users")
@@ -24,6 +26,11 @@ public class UserController {
     public ResponseEntity<User> current(@AuthenticationPrincipal AuthenticatedUser user) {
         User currentUser = this.userService.findById(user.id()).orElseThrow();
         return ResponseEntity.ok(currentUser);
+    }
+
+    @PostMapping("/test")
+    public String postMethodName() {
+        return "Valid";
     }
 
 }

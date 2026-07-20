@@ -11,16 +11,19 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer.FrameOptionsConfig;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.deli.backend.auth.CsrfCookieFilter;
 import com.deli.backend.auth.JwtAuthFilter;
 import com.deli.backend.auth.RestAccessDeniedHandler;
 import com.deli.backend.auth.RestAuthEntryPoint;
@@ -31,12 +34,14 @@ import com.deli.backend.auth.RestAuthEntryPoint;
 public class SecurityConfiguration {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final CsrfCookieFilter csrfCookieFilter;
     private final RestAccessDeniedHandler accessDeniedHandler;
     private final RestAuthEntryPoint authEntryPoint;
 
-    public SecurityConfiguration(JwtAuthFilter jwtAuthFilter, RestAccessDeniedHandler accessDeniedHandler,
-            RestAuthEntryPoint authEntryPoint) {
+    public SecurityConfiguration(JwtAuthFilter jwtAuthFilter, CsrfCookieFilter csrfCookieFilter,
+            RestAccessDeniedHandler accessDeniedHandler, RestAuthEntryPoint authEntryPoint) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.csrfCookieFilter = csrfCookieFilter;
         this.accessDeniedHandler = accessDeniedHandler;
         this.authEntryPoint = authEntryPoint;
     }
@@ -46,6 +51,8 @@ public class SecurityConfiguration {
         http
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
                         .ignoringRequestMatchers("/auth/login", "/auth/refresh"))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -60,6 +67,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(csrfCookieFilter, BasicAuthenticationFilter.class)
                 .headers(headers -> headers
                         .contentTypeOptions(Customizer.withDefaults())
                         .frameOptions(FrameOptionsConfig::deny)
