@@ -1,0 +1,1 @@
+TRUNCATE TABLE refresh_tokens, password_reset_tokens, users RESTART IDENTITY CASCADE;

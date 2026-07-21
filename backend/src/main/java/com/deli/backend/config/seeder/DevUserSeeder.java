@@ -1,4 +1,4 @@
-package com.deli.backend.common.seeders;
+package com.deli.backend.config.seeder;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
