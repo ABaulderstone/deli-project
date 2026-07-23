@@ -26,6 +26,8 @@ spring:
             enable: false
 
 app:
+  frontend:
+    reset-password-url: http://localhost:5173/reset-password
   jwt:
     secret: ${JWT_SECRET}
   s3:

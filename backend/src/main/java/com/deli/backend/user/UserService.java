@@ -39,6 +39,13 @@ public class UserService {
         return createdUser;
     }
 
+    public User resetPassword(UUID userId, String rawPassword) {
+        User user = this.findById(userId).orElseThrow();
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        repository.save(user);
+        return user;
+    }
+
     public Optional<User> findByEmail(String email) {
         return this.repository.findByEmail(email);
     }

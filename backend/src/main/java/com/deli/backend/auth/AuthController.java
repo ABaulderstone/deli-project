@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.deli.backend.auth.dtos.ForgotPasswordRequest;
 import com.deli.backend.auth.dtos.LoginRequest;
+import com.deli.backend.auth.dtos.ResetPasswordRequest;
 import com.deli.backend.common.exceptions.InvalidCredentialsException;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.entities.User;
@@ -32,13 +34,16 @@ public class AuthController {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final UserService userService;
+    private final PasswordResetService passwordResetService;
 
     public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
-            RefreshTokenService refreshTokenService, UserService userService) {
+            RefreshTokenService refreshTokenService, UserService userService,
+            PasswordResetService passwordResetService) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.userService = userService;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/login")
@@ -76,6 +81,18 @@ public class AuthController {
     public ResponseEntity<Void> logout(@AuthenticationPrincipal String userId, HttpServletResponse response) {
         refreshTokenService.revokeAllForUser(UUID.fromString(userId));
         clearAuthCookies(response);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@RequestBody @Valid ForgotPasswordRequest body) {
+        passwordResetService.requestReset(body);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(@RequestBody @Valid ResetPasswordRequest body) {
+        passwordResetService.resetPassword(body);
         return ResponseEntity.ok().build();
     }
 

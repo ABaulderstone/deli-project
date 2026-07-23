@@ -4,17 +4,13 @@ import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
-// CREATE TABLE password_reset_tokens (
-//     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-//     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-//     token_hash VARCHAR(255) NOT NULL UNIQUE,
-//     expires_at TIMESTAMPTZ NOT NULL,
-//     used_at TIMESTAMPTZ,
-//     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-// );
+@Entity
+@Table(name = "password_reset_tokens")
 public class PasswordResetToken {
     @Id
     @GeneratedValue

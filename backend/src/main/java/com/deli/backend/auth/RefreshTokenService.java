@@ -1,13 +1,8 @@
 package com.deli.backend.auth;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
+
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -25,11 +20,11 @@ public class RefreshTokenService {
     }
 
     public String issue(UUID userId) {
-        String raw = generateSecureToken();
+        String raw = TokenUtils.generateSecureToken();
 
         RefreshToken token = new RefreshToken();
         token.setUserId(userId);
-        token.setTokenHash(hash(raw));
+        token.setTokenHash(TokenUtils.hash(raw));
         token.setExpiresAt(Instant.now().plus(REFRESH_TOKEN_TTL));
         repository.save(token);
 
@@ -37,7 +32,7 @@ public class RefreshTokenService {
     }
 
     public RotatedToken validateAndRotate(String rawToken) {
-        RefreshToken token = repository.findByTokenHash(hash(rawToken))
+        RefreshToken token = repository.findByTokenHash(TokenUtils.hash(rawToken))
                 .orElseThrow(() -> new RuntimeException("No token found"));
 
         if (token.getRevokedAt() != null) {
@@ -63,19 +58,4 @@ public class RefreshTokenService {
         repository.revokeAllForUser(userId, Instant.now());
     }
 
-    private String generateSecureToken() {
-        byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private String hash(String raw) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(raw.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
-        }
-    }
 }
