@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.deli.backend.common.exceptions.ConflictException;
+import com.deli.backend.common.exceptions.NotFoundException;
 import com.deli.backend.user.dtos.CreateUserRequest;
 import com.deli.backend.user.entities.User;
 
@@ -40,7 +41,7 @@ public class UserService {
     }
 
     public User resetPassword(UUID userId, String rawPassword) {
-        User user = this.findById(userId).orElseThrow();
+        User user = this.findById(userId).orElseThrow(() -> new NotFoundException("No such user"));
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
         repository.save(user);
         return user;

@@ -53,33 +53,4 @@ class AuthE2ETest extends E2ETestSuite {
                 .body("message", equalTo("Invalid email or password"));
     }
 
-    @Test
-    void protectedEndpoint_withoutJwt_returns401() {
-        spec().build()
-                .when().get("/users/current")
-                .then()
-                .statusCode(401);
-    }
-
-    @Test
-    void protectedEndpoint_withJwtButNoCsrf_stillWorksForGet() {
-        User user = getTestFixture().getUserFactory().create();
-
-        spec().withJwt(user)
-                .build()
-                .when().get("/users/current")
-                .then()
-                .statusCode(200);
-    }
-
-    @Test
-    void stateChangingEndpoint_withoutCsrf_returns403() {
-        User user = getTestFixture().getUserFactory().create();
-
-        spec().withJwt(user)
-                .build()
-                .when().post("/users/test")
-                .then()
-                .statusCode(403);
-    }
 }

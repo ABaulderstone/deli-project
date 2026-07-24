@@ -51,6 +51,55 @@ class PasswordResetE2ETest extends E2ETestSuite {
                 .statusCode(200); // no enumeration — same response either way
     }
 
+    // TODO - figure out exracting token
+
+    // @Test
+    // void resetPassword_deletedUser_returns400() {
+    // User user = getTestFixture().getUserFactory().create();
+
+    // // request reset email
+    // spec().withCsrf()
+    // .build()
+    // .body(Map.of("email", user.getEmail(), "useRecoveryEmail", false))
+    // .when().post("/auth/forgot-password")
+    // .then()
+    // .statusCode(200);
+
+    // // fetch email from Mailpit
+    // String body = given()
+    // .baseUri("http://localhost:8025")
+    // .when()
+    // .get("/api/v1/messages")
+    // .then()
+    // .extract()
+    // .path("messages[0].ID");
+
+    // String emailContent = given()
+    // .baseUri("http://localhost:8025")
+    // .when()
+    // .get("/api/v1/message/" + body)
+    // .then()
+    // .extract()
+    // .path("Text");
+
+    // String token = extractToken(emailContent);
+
+    // // delete user
+    // userRepository.deleteById(user.getId());
+
+    // // attempt reset
+    // spec().withCsrf()
+    // .build()
+    // .body(Map.of(
+    // "token", token,
+    // "newPassword", "NewPassword123"
+    // ))
+    // .when()
+    // .post("/auth/reset-password")
+    // .then()
+    // .statusCode(400);
+    // }
+
     // @Test
     // void resetPassword_withValidToken_updatesPasswordAndRevokesTokens() {
     // // this test needs the raw token, which never reaches an HTTP response —

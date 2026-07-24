@@ -8,6 +8,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.deli.backend.auth.entities.RefreshToken;
+import com.deli.backend.common.exceptions.InvalidTokenException;
+import com.deli.backend.common.exceptions.TokenReuseDetectedException;
 
 @Service
 public class RefreshTokenService {
@@ -33,17 +35,17 @@ public class RefreshTokenService {
 
     public RotatedToken validateAndRotate(String rawToken) {
         RefreshToken token = repository.findByTokenHash(TokenUtils.hash(rawToken))
-                .orElseThrow(() -> new RuntimeException("No token found"));
+                .orElseThrow(() -> new InvalidTokenException("No token found"));
 
         if (token.getRevokedAt() != null) {
             // token was already rotated away once — this is a reused token,
             // which only happens if a copy exists somewhere it shouldn't
             revokeAllForUser(token.getUserId());
-            throw new RuntimeException("Refresh token reuse detected");
+            throw new TokenReuseDetectedException("Refresh token reuse detected");
         }
 
         if (token.getExpiresAt().isBefore(Instant.now())) {
-            throw new RuntimeException("Refresh token expired");
+            throw new InvalidTokenException("Refresh token expired");
         }
 
         token.setRevokedAt(Instant.now());

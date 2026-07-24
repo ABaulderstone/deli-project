@@ -1,15 +1,8 @@
 package com.deli.backend.auth;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.deli.backend.auth.dtos.ForgotPasswordRequest;
@@ -17,6 +10,7 @@ import com.deli.backend.auth.dtos.ResetPasswordRequest;
 import com.deli.backend.auth.entities.PasswordResetToken;
 import com.deli.backend.common.EmailService;
 import com.deli.backend.common.exceptions.InvalidTokenException;
+import com.deli.backend.common.exceptions.NotFoundException;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.entities.User;
 
@@ -66,14 +60,18 @@ public class PasswordResetService {
             throw new InvalidTokenException("Invalid or expired reset token");
         }
 
-        User user = userService.resetPassword(token.getUserId(), data.newPassword());
+        try {
+            User user = userService.resetPassword(token.getUserId(), data.newPassword());
+            token.setUsedAt(Instant.now());
+            tokenRepository.save(token);
 
-        token.setUsedAt(Instant.now());
-        tokenRepository.save(token);
+            // a password reset is a strong compromise-response signal — kill all existing
+            // sessions
+            refreshTokenService.revokeAllForUser(user.getId());
+        } catch (NotFoundException e) {
+            throw new InvalidTokenException(e.getMessage());
+        }
 
-        // a password reset is a strong compromise-response signal — kill all existing
-        // sessions
-        refreshTokenService.revokeAllForUser(user.getId());
     }
 
 }

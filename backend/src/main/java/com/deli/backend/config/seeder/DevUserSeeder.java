@@ -29,7 +29,7 @@ public class DevUserSeeder implements CommandLineRunner {
         if (userService.findByEmail(email).isPresent()) {
             return;
         }
-        CreateUserRequest requestBody = new CreateUserRequest(email, rawPassword, role, name, null);
+        CreateUserRequest requestBody = new CreateUserRequest(email, rawPassword, name, role, null);
         userService.create(requestBody);
         System.out.println("User seeded with email " + email);
     }
