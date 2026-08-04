@@ -10,6 +10,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestCookieException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -25,69 +26,83 @@ import jakarta.servlet.http.HttpServletRequest;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(ValidationException.class)
-    public ResponseEntity<ApiErrorResponse> handleValidation(ValidationException ex, HttpServletRequest request) {
-        return ResponseEntity.status(ex.getStatus())
-                .body(ApiErrorResponse.of(ex.getStatus(), ex.getMessage(), request.getRequestURI(), ex.getErrors()));
-    }
+        @ExceptionHandler(MissingRequestCookieException.class)
+        public ResponseEntity<ApiErrorResponse> handleMissingCookieException(MissingRequestCookieException ex,
+                        HttpServletRequest request) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                                ApiErrorResponse.of(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI()));
+        }
 
-    @ExceptionHandler(ApiException.class)
-    public ResponseEntity<ApiErrorResponse> handleApiException(ApiException ex, HttpServletRequest request) {
-        return ResponseEntity.status(ex.getStatus())
-                .body(ApiErrorResponse.of(ex.getStatus(), ex.getMessage(), request.getRequestURI()));
-    }
+        @ExceptionHandler(ValidationException.class)
+        public ResponseEntity<ApiErrorResponse> handleValidation(ValidationException ex, HttpServletRequest request) {
+                return ResponseEntity.status(ex.getStatus())
+                                .body(ApiErrorResponse.of(ex.getStatus(), ex.getMessage(), request.getRequestURI(),
+                                                ex.getErrors()));
+        }
 
-    // @Valid failures on @RequestBody DTOs (e.g. LoginRequest, CreateUserRequest)
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiErrorResponse> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
-            HttpServletRequest request) {
-        Map<String, List<String>> errors = ex.getBindingResult().getFieldErrors().stream()
-                .collect(Collectors.groupingBy(
-                        FieldError::getField,
-                        Collectors.mapping(FieldError::getDefaultMessage, Collectors.toList())));
+        @ExceptionHandler(ApiException.class)
+        public ResponseEntity<ApiErrorResponse> handleApiException(ApiException ex, HttpServletRequest request) {
+                return ResponseEntity.status(ex.getStatus())
+                                .body(ApiErrorResponse.of(ex.getStatus(), ex.getMessage(), request.getRequestURI()));
+        }
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ApiErrorResponse.of(HttpStatus.BAD_REQUEST, "Validation failed", request.getRequestURI(),
-                        errors));
-    }
+        // @Valid failures on @RequestBody DTOs (e.g. LoginRequest, CreateUserRequest)
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ResponseEntity<ApiErrorResponse> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+                        HttpServletRequest request) {
+                Map<String, List<String>> errors = ex.getBindingResult().getFieldErrors().stream()
+                                .collect(Collectors.groupingBy(
+                                                FieldError::getField,
+                                                Collectors.mapping(FieldError::getDefaultMessage,
+                                                                Collectors.toList())));
 
-    // missing/malformed JSON body
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex,
-            HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ApiErrorResponse.of(HttpStatus.BAD_REQUEST, "Request body is missing or malformed",
-                        request.getRequestURI()));
-    }
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .body(ApiErrorResponse.of(HttpStatus.BAD_REQUEST, "Validation failed",
+                                                request.getRequestURI(),
+                                                errors));
+        }
 
-    // wrong HTTP method for a route that exists (e.g. GET on a POST-only endpoint)
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ApiErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
-            HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-                .body(ApiErrorResponse.of(HttpStatus.METHOD_NOT_ALLOWED, ex.getMessage(), request.getRequestURI()));
-    }
+        // missing/malformed JSON body
+        @ExceptionHandler(HttpMessageNotReadableException.class)
+        public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex,
+                        HttpServletRequest request) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .body(ApiErrorResponse.of(HttpStatus.BAD_REQUEST,
+                                                "Request body is missing or malformed",
+                                                request.getRequestURI()));
+        }
 
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ApiErrorResponse> handleNoResourceFound(NoResourceFoundException ex,
-            HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiErrorResponse.of(HttpStatus.NOT_FOUND, "Resource not found", request.getRequestURI()));
-    }
+        // wrong HTTP method for a route that exists (e.g. GET on a POST-only endpoint)
+        @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+        public ResponseEntity<ApiErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+                        HttpServletRequest request) {
+                return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                                .body(ApiErrorResponse.of(HttpStatus.METHOD_NOT_ALLOWED, ex.getMessage(),
+                                                request.getRequestURI()));
+        }
 
-    @ExceptionHandler(NoHandlerFoundException.class)
-    public ResponseEntity<ApiErrorResponse> handleNoHandlerFound(NoHandlerFoundException ex,
-            HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiErrorResponse.of(HttpStatus.NOT_FOUND, "Resource not found", request.getRequestURI()));
-    }
+        @ExceptionHandler(NoResourceFoundException.class)
+        public ResponseEntity<ApiErrorResponse> handleNoResourceFound(NoResourceFoundException ex,
+                        HttpServletRequest request) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                                .body(ApiErrorResponse.of(HttpStatus.NOT_FOUND, "Resource not found",
+                                                request.getRequestURI()));
+        }
 
-    // fallback — anything unhandled
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiErrorResponse> handleGeneric(Exception ex, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiErrorResponse.of(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong",
-                        request.getRequestURI()));
-    }
+        @ExceptionHandler(NoHandlerFoundException.class)
+        public ResponseEntity<ApiErrorResponse> handleNoHandlerFound(NoHandlerFoundException ex,
+                        HttpServletRequest request) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                                .body(ApiErrorResponse.of(HttpStatus.NOT_FOUND, "Resource not found",
+                                                request.getRequestURI()));
+        }
+
+        // fallback — anything unhandled
+        @ExceptionHandler(Exception.class)
+        public ResponseEntity<ApiErrorResponse> handleGeneric(Exception ex, HttpServletRequest request) {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                .body(ApiErrorResponse.of(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong",
+                                                request.getRequestURI()));
+        }
 
 }

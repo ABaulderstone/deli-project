@@ -11,6 +11,8 @@ import com.deli.backend.auth.entities.RefreshToken;
 import com.deli.backend.common.exceptions.InvalidTokenException;
 import com.deli.backend.common.exceptions.TokenReuseDetectedException;
 
+import jakarta.transaction.Transactional;
+
 @Service
 public class RefreshTokenService {
 
@@ -33,6 +35,7 @@ public class RefreshTokenService {
         return raw;
     }
 
+    @Transactional(dontRollbackOn = TokenReuseDetectedException.class)
     public RotatedToken validateAndRotate(String rawToken) {
         RefreshToken token = repository.findByTokenHash(TokenUtils.hash(rawToken))
                 .orElseThrow(() -> new InvalidTokenException("No token found"));

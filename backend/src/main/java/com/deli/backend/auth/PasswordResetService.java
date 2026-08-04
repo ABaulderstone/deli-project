@@ -14,6 +14,8 @@ import com.deli.backend.common.exceptions.NotFoundException;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.entities.User;
 
+import jakarta.transaction.Transactional;
+
 @Service
 public class PasswordResetService {
 
@@ -52,12 +54,13 @@ public class PasswordResetService {
 
     }
 
+    @Transactional
     public void resetPassword(ResetPasswordRequest data) {
         PasswordResetToken token = tokenRepository.findByTokenHash(TokenUtils.hash(data.token()))
-                .orElseThrow(() -> new InvalidTokenException("Invalid or expired reset token"));
+                .orElseThrow(() -> new InvalidTokenException());
 
         if (token.getUsedAt() != null || token.getExpiresAt().isBefore(Instant.now())) {
-            throw new InvalidTokenException("Invalid or expired reset token");
+            throw new InvalidTokenException();
         }
 
         try {
@@ -69,9 +72,8 @@ public class PasswordResetService {
             // sessions
             refreshTokenService.revokeAllForUser(user.getId());
         } catch (NotFoundException e) {
-            throw new InvalidTokenException(e.getMessage());
+            throw new InvalidTokenException();
+
         }
-
     }
-
 }

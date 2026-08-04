@@ -1,5 +1,7 @@
 package com.deli.backend.config.factory.user;
 
+import java.util.UUID;
+
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -49,6 +51,10 @@ public class UserFactory extends BaseFactory {
     @Override
     public boolean repoEmpty() {
         return this.userRepository.count() == 0;
+    }
+
+    public void deleteById(UUID id) {
+        userRepository.deleteById(id);
     }
 
     private String generateUniqueEmail(String name) {

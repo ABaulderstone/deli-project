@@ -18,7 +18,7 @@ public class CsrfCookieFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         CsrfToken csrfToken = (CsrfToken) request.getAttribute("_csrf");
-        System.out.println(csrfToken);
+
         if (csrfToken != null) {
             csrfToken.getToken();
         }

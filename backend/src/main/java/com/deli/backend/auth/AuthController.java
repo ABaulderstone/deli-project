@@ -20,6 +20,7 @@ import com.deli.backend.auth.dtos.ForgotPasswordRequest;
 import com.deli.backend.auth.dtos.LoginRequest;
 import com.deli.backend.auth.dtos.ResetPasswordRequest;
 import com.deli.backend.common.exceptions.InvalidCredentialsException;
+import com.deli.backend.common.exceptions.InvalidTokenException;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.entities.User;
 
@@ -69,7 +70,16 @@ public class AuthController {
     public ResponseEntity<Void> refresh(@CookieValue("refresh_token") String refreshToken,
             HttpServletResponse response) {
         RotatedToken rotated = refreshTokenService.validateAndRotate(refreshToken);
-        User user = userService.findById(rotated.userId()).orElseThrow();
+
+        // Covering the edge case a user has been deleted or disabled but their refresh
+        // token is still valid
+
+        User user = userService.findById(rotated.userId())
+                .orElseThrow(() -> new InvalidTokenException()); // 401 rather than 404 to not expose
+                                                                 // user not existing
+        if (!user.isActive()) {
+            throw new InvalidTokenException();
+        }
 
         String newAccessToken = jwtService.generateAccessToken(user);
 
