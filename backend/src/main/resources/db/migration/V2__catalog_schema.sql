@@ -39,6 +39,8 @@ CREATE TABLE product_images (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE product_variants ADD CONSTRAINT uq_product_variant_label UNIQUE (product_id, label);
+
 CREATE INDEX idx_products_category_id ON products(category_id);
 CREATE INDEX idx_product_variants_product_id ON product_variants(product_id);
 CREATE INDEX idx_product_images_product_id ON product_images(product_id);

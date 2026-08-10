@@ -1,6 +1,6 @@
 package com.deli.backend.common.utils;
 
-public class SlugUtils {
+public final class SlugUtils {
     public static String slugify(String input) {
         return input.toLowerCase()
                 .trim()
