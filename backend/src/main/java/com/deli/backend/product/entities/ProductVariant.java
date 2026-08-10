@@ -39,9 +39,6 @@ public class ProductVariant {
     @Column(nullable = false)
     private BigDecimal price;
 
-    @Column(nullable = false, unique = true)
-    private String sku;
-
     @Column(name = "sort_order", nullable = false)
     private int sortOrder = 0;
 
@@ -100,14 +97,6 @@ public class ProductVariant {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
-    }
-
-    public String getSku() {
-        return sku;
-    }
-
-    public void setSku(String sku) {
-        this.sku = sku;
     }
 
     public int getSortOrder() {

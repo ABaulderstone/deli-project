@@ -25,7 +25,6 @@ CREATE TABLE product_variants (
     unit_size NUMERIC(10,2),
     unit_size_uom VARCHAR(10),
     price NUMERIC(10,2) NOT NULL,
-    sku VARCHAR(100) NOT NULL UNIQUE,
     sort_order INT NOT NULL DEFAULT 0,
     active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
