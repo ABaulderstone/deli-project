@@ -25,10 +25,8 @@ class RefreshTokenE2ETest extends E2ETestSuite {
 
         @Test
         void refresh_validToken_rotatesCookiesAndReturns200() {
-                var options = new UserFactoryOptions();
-                options.setRawPassword("Password123!");
-                User user = getTestFixture().getUserFactory().create(
-                                options);
+                User user = getTestFixture().getUserFactory()
+                                .create(UserFactoryOptions.builder().rawPassword("Password123!").build());
 
                 Response loginResponse = spec().withCsrf()
                                 .build()
@@ -79,10 +77,8 @@ class RefreshTokenE2ETest extends E2ETestSuite {
 
         @Test
         void refresh_reusedToken_returns401AndRevokesAllSessions() {
-                var options = new UserFactoryOptions();
-                options.setRawPassword("Password123!");
-                User user = getTestFixture().getUserFactory().create(
-                                options);
+                User user = getTestFixture().getUserFactory()
+                                .create(UserFactoryOptions.builder().rawPassword("Password123!").build());
 
                 Response loginResponse = spec().withCsrf()
                                 .build()
@@ -127,10 +123,8 @@ class RefreshTokenE2ETest extends E2ETestSuite {
 
         @Test
         void refresh_deletedUser_returns401() {
-                var options = new UserFactoryOptions();
-                options.setRawPassword("Password123!");
-                User user = getTestFixture().getUserFactory().create(
-                                options);
+                User user = getTestFixture().getUserFactory()
+                                .create(UserFactoryOptions.builder().rawPassword("Password123!").build());
 
                 Response loginResponse = spec().withCsrf()
                                 .build()

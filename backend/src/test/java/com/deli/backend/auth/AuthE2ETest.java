@@ -22,10 +22,8 @@ class AuthE2ETest extends E2ETestSuite {
 
     @Test
     void loginWithValidCredentials_returnsOkAndSetsCookies() {
-        UserFactoryOptions options = new UserFactoryOptions();
-        options.setRawPassword("Password1!");
         User user = getTestFixture().getUserFactory()
-                .create(options);
+                .create(UserFactoryOptions.builder().rawPassword("Password1!").build());
 
         spec()
                 .build()
@@ -39,10 +37,8 @@ class AuthE2ETest extends E2ETestSuite {
 
     @Test
     void loginWithWrongPassword_returns401WithGenericMessage() {
-        UserFactoryOptions options = new UserFactoryOptions();
-        options.setRawPassword("Password1!");
         User user = getTestFixture().getUserFactory()
-                .create(options);
+                .create(UserFactoryOptions.builder().rawPassword("Password1!").build());
 
         spec()
                 .build()

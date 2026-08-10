@@ -62,9 +62,8 @@ class PasswordResetE2ETest extends E2ETestSuite {
 
         @Test
         void resetPassword_withValidToken_updatesPasswordAndRevokesTokens() {
-                UserFactoryOptions options = new UserFactoryOptions();
-                options.setRawPassword("OldPassword123!");
-                User user = getTestFixture().getUserFactory().create(options);
+                User user = getTestFixture().getUserFactory()
+                                .create(UserFactoryOptions.builder().rawPassword("OldPassword123!").build());
 
                 spec().withCsrf()
                                 .build()
@@ -102,9 +101,8 @@ class PasswordResetE2ETest extends E2ETestSuite {
         @Test
         void resetPassword_reusedToken_returns401() {
 
-                UserFactoryOptions options = new UserFactoryOptions();
-                options.setRawPassword("OldPassword123!");
-                User user = getTestFixture().getUserFactory().create(options);
+                User user = getTestFixture().getUserFactory()
+                                .create(UserFactoryOptions.builder().rawPassword("OldPassword123!").build());
 
                 spec().withCsrf()
                                 .build()

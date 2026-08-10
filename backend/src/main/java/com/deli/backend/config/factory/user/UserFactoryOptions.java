@@ -2,63 +2,91 @@ package com.deli.backend.config.factory.user;
 
 import com.deli.backend.auth.Role;
 
-public class UserFactoryOptions {
-    private String email;
-    private String rawPassword;
-    private String recoveryEmail;
-    private String name;
-    private Role role;
-    private boolean isActive = true;
+public final class UserFactoryOptions {
+    private final String email;
+    private final String rawPassword;
+    private final String name;
+    private final Role role;
+    private final String recoveryEmail;
+    private final Boolean active;
 
-    public UserFactoryOptions() {
+    private UserFactoryOptions(Builder builder) {
+        this.email = builder.email;
+        this.rawPassword = builder.rawPassword;
+        this.name = builder.name;
+        this.role = builder.role;
+        this.recoveryEmail = builder.recoveryEmail;
+        this.active = builder.active;
     }
 
     public String getEmail() {
         return email;
     }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
     public String getRawPassword() {
         return rawPassword;
-    }
-
-    public void setRawPassword(String rawPassword) {
-        this.rawPassword = rawPassword;
-    }
-
-    public String getRecoveryEmail() {
-        return recoveryEmail;
-    }
-
-    public void setRecoveryEmail(String recoveryEmail) {
-        this.recoveryEmail = recoveryEmail;
     }
 
     public String getName() {
         return name;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
     public Role getRole() {
         return role;
     }
 
-    public void setRole(Role role) {
-        this.role = role;
+    public String getRecoveryEmail() {
+        return recoveryEmail;
     }
 
-    public boolean isActive() {
-        return isActive;
+    public Boolean getActive() {
+        return active;
     }
 
-    public void setActive(boolean isActive) {
-        this.isActive = isActive;
+    public static Builder builder() {
+        return new Builder();
     }
 
+    public static final class Builder {
+        private String email;
+        private String rawPassword;
+        private String name;
+        private Role role;
+        private String recoveryEmail;
+        private Boolean active;
+
+        public Builder email(String email) {
+            this.email = email;
+            return this;
+        }
+
+        public Builder rawPassword(String rawPassword) {
+            this.rawPassword = rawPassword;
+            return this;
+        }
+
+        public Builder name(String name) {
+            this.name = name;
+            return this;
+        }
+
+        public Builder role(Role role) {
+            this.role = role;
+            return this;
+        }
+
+        public Builder recoveryEmail(String recoveryEmail) {
+            this.recoveryEmail = recoveryEmail;
+            return this;
+        }
+
+        public Builder active(Boolean active) {
+            this.active = active;
+            return this;
+        }
+
+        public UserFactoryOptions build() {
+            return new UserFactoryOptions(this);
+        }
+    }
 }

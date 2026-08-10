@@ -32,11 +32,12 @@ public class UserFactory extends BaseFactory {
         String hashedPassword = passwordEncoder.encode(rawPassword);
         String recoveryEmail = options.getRecoveryEmail() != null ? options.getRecoveryEmail()
                 : faker().internet().emailAddress();
+        Boolean isActive = options.getActive() != null ? options.getActive() : true;
 
         created.setEmail(email);
         created.setName(name);
         created.setRole(role);
-        created.setActive(options.isActive());
+        created.setActive(isActive);
         created.setPasswordHash(hashedPassword);
         created.setRecoveryEmail(recoveryEmail);
         this.userRepository.saveAndFlush(created);
@@ -44,7 +45,7 @@ public class UserFactory extends BaseFactory {
     }
 
     public User create() {
-        UserFactoryOptions emptyOptions = new UserFactoryOptions();
+        UserFactoryOptions emptyOptions = UserFactoryOptions.builder().build();
         return create(emptyOptions);
     }
 
