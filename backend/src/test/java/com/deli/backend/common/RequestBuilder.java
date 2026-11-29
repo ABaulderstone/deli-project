@@ -42,6 +42,11 @@ public class RequestBuilder {
         return this;
     }
 
+    public RequestBuilder withInvalidJwt() {
+        requestSpecBuilder.addCookie("access_token", "not-a-valid-jwt");
+        return this;
+    }
+
     public RequestSpecification build() {
         return RestAssured.given(this.requestSpecBuilder.build());
     }

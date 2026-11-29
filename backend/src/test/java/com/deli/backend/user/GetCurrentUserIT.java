@@ -1,0 +1,62 @@
+package com.deli.backend.user;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+
+import com.deli.backend.auth.JwtService;
+import com.deli.backend.common.IntegrationTestSuite;
+import com.deli.backend.common.TestFixture;
+import com.deli.backend.user.entities.User;
+
+class GetCurrentUserIT extends IntegrationTestSuite {
+
+    private static final String ENDPOINT = "/users/current";
+
+    @Autowired
+    public GetCurrentUserIT(TestFixture testFixture, JwtService jwtService, CsrfTokenRepository csrfTokenRepository) {
+        super(testFixture, jwtService, csrfTokenRepository);
+    }
+
+    @Nested
+    class WithValidJwt {
+
+        @Test
+        void returns200() {
+            User user = getTestFixture().getUserFactory().create();
+
+            spec().withJwt(user)
+                    .build()
+                    .when().get(ENDPOINT)
+                    .then()
+                    .statusCode(200);
+        }
+    }
+
+    @Nested
+    class WithInvalidJwt {
+
+        @Test
+        void returns401() {
+            spec().withInvalidJwt()
+                    .build()
+                    .when().get(ENDPOINT)
+                    .then()
+                    .statusCode(401);
+        }
+    }
+
+    @Nested
+    class WithoutJwt {
+
+        @Test
+        void returns401() {
+            spec()
+                    .build()
+                    .when().get(ENDPOINT)
+                    .then()
+                    .statusCode(401);
+        }
+    }
+}
