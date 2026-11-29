@@ -10,6 +10,7 @@ import com.deli.backend.auth.Role;
 import com.deli.backend.common.factory.BaseFactory;
 import com.deli.backend.user.UserRepository;
 import com.deli.backend.user.entities.User;
+import com.github.javafaker.Faker;
 
 @Component
 @Profile("test")
@@ -18,7 +19,8 @@ public class UserFactory extends BaseFactory {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserFactory(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserFactory(Faker faker, UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        super(faker);
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
     }

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import com.deli.backend.common.factory.BaseFactory;
 import com.deli.backend.product.CategoryRepository;
 import com.deli.backend.product.entities.Category;
+import com.github.javafaker.Faker;
 
 @Component
 @Profile("test")
@@ -13,7 +14,8 @@ public class CategoryFactory extends BaseFactory {
 
     private final CategoryRepository repo;
 
-    public CategoryFactory(CategoryRepository repo) {
+    public CategoryFactory(Faker faker, CategoryRepository repo) {
+        super(faker);
         this.repo = repo;
     }
 
