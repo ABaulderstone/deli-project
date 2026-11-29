@@ -2,37 +2,29 @@ package com.deli.backend.auth;
 
 import java.io.IOException;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 
-import com.deli.backend.common.dtos.ApiErrorResponse;
+import com.deli.backend.common.problems.ProblemDetailFactory;
+import com.deli.backend.common.problems.ProblemType;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import tools.jackson.databind.ObjectMapper;
-
-import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.web.AuthenticationEntryPoint;
 
 @Component
-
 public class RestAuthEntryPoint implements AuthenticationEntryPoint {
 
-    private final ObjectMapper objectMapper;
+    private final ProblemDetailFactory problems;
 
-    public RestAuthEntryPoint(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    public RestAuthEntryPoint(ProblemDetailFactory problems) {
+        this.problems = problems;
     }
 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException authException) throws IOException {
-        ApiErrorResponse error = ApiErrorResponse.of(
-                HttpStatus.UNAUTHORIZED, "Authentication required", request.getRequestURI());
-
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
-        response.setContentType("application/json");
-        response.getWriter().write(objectMapper.writeValueAsString(error));
+        problems.write(problems.create(ProblemType.AUTHENTICATION_REQUIRED,
+                "A valid access token is required to access this resource"), request, response);
     }
-
 }

@@ -1,5 +1,8 @@
 package com.deli.backend.user;
 
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.equalTo;
+
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,7 +74,11 @@ class GetCurrentUserIT extends IntegrationTestSuite {
                     .build()
                     .when().get(ENDPOINT)
                     .then()
-                    .statusCode(401);
+                    .statusCode(401)
+                    .contentType("application/problem+json")
+                    .body("type", endsWith("/problems/authentication-required"))
+                    .body("title", equalTo("Authentication required"))
+                    .body("instance", equalTo(ENDPOINT));
         }
     }
 }

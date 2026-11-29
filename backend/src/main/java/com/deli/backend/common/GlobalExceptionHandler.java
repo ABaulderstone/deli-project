@@ -4,116 +4,110 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingRequestCookieException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import com.deli.backend.common.dtos.ApiErrorResponse;
 import com.deli.backend.common.exceptions.ApiException;
 import com.deli.backend.common.exceptions.ValidationException;
+import com.deli.backend.common.problems.ProblemDetailFactory;
+import com.deli.backend.common.problems.ProblemType;
 
-import jakarta.servlet.http.HttpServletRequest;
-
+/**
+ * Renders every error as an RFC 9457 Problem Details body ({@code application/problem+json}).
+ *
+ * <p>Application problems carry a {@link ProblemType} URI. Remaining Spring MVC exceptions
+ * (unsupported method/media type, missing cookie, type mismatch, ...) are handled by
+ * {@link ResponseEntityExceptionHandler} with {@code type: about:blank}, which RFC 9457 allows when
+ * the HTTP status says it all. Spring fills {@code instance} with the request path.
+ */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-        @ExceptionHandler(MissingRequestCookieException.class)
-        public ResponseEntity<ApiErrorResponse> handleMissingCookieException(MissingRequestCookieException ex,
-                        HttpServletRequest request) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
-                                ApiErrorResponse.of(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI()));
-        }
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-        @ExceptionHandler(ValidationException.class)
-        public ResponseEntity<ApiErrorResponse> handleValidation(ValidationException ex, HttpServletRequest request) {
-                return ResponseEntity.status(ex.getStatus())
-                                .body(ApiErrorResponse.of(ex.getStatus(), ex.getMessage(), request.getRequestURI(),
-                                                ex.getErrors()));
-        }
+    private final ProblemDetailFactory problems;
 
-        @ExceptionHandler(ApiException.class)
-        public ResponseEntity<ApiErrorResponse> handleApiException(ApiException ex, HttpServletRequest request) {
-                return ResponseEntity.status(ex.getStatus())
-                                .body(ApiErrorResponse.of(ex.getStatus(), ex.getMessage(), request.getRequestURI()));
-        }
+    public GlobalExceptionHandler(ProblemDetailFactory problems) {
+        this.problems = problems;
+    }
 
-        // @Valid failures on @RequestBody DTOs (e.g. LoginRequest, CreateUserRequest)
-        @ExceptionHandler(MethodArgumentNotValidException.class)
-        public ResponseEntity<ApiErrorResponse> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
-                        HttpServletRequest request) {
-                Map<String, List<String>> errors = ex.getBindingResult().getFieldErrors().stream()
-                                .collect(Collectors.groupingBy(
-                                                FieldError::getField,
-                                                Collectors.mapping(FieldError::getDefaultMessage,
-                                                                Collectors.toList())));
+    // --- application exceptions ---
 
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                                .body(ApiErrorResponse.of(HttpStatus.BAD_REQUEST, "Validation failed",
-                                                request.getRequestURI(),
-                                                errors));
-        }
+    @ExceptionHandler(ValidationException.class)
+    public ProblemDetail handleValidation(ValidationException ex) {
+        return problems.validation(ex.getErrors());
+    }
 
-        // missing/malformed JSON body
-        @ExceptionHandler(HttpMessageNotReadableException.class)
-        public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex,
-                        HttpServletRequest request) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                                .body(ApiErrorResponse.of(HttpStatus.BAD_REQUEST,
-                                                "Request body is missing or malformed",
-                                                request.getRequestURI()));
-        }
+    @ExceptionHandler(ApiException.class)
+    public ProblemDetail handleApiException(ApiException ex) {
+        return problems.create(ex.getProblemType(), ex.getMessage());
+    }
 
-        // wrong HTTP method for a route that exists (e.g. GET on a POST-only endpoint)
-        @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-        public ResponseEntity<ApiErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
-                        HttpServletRequest request) {
-                return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-                                .body(ApiErrorResponse.of(HttpStatus.METHOD_NOT_ALLOWED, ex.getMessage(),
-                                                request.getRequestURI()));
-        }
+    // method-security (@PreAuthorize) denials are thrown inside the controller, so they
+    // reach this advice instead of RestAccessDeniedHandler — mirror its response here
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        return problems.create(ProblemType.ACCESS_DENIED, "You do not have permission to access this resource");
+    }
 
-        @ExceptionHandler(NoResourceFoundException.class)
-        public ResponseEntity<ApiErrorResponse> handleNoResourceFound(NoResourceFoundException ex,
-                        HttpServletRequest request) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                .body(ApiErrorResponse.of(HttpStatus.NOT_FOUND, "Resource not found",
-                                                request.getRequestURI()));
-        }
+    // fallback — anything unhandled
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleGeneric(Exception ex) {
+        log.error("Unhandled exception", ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong");
+    }
 
-        @ExceptionHandler(NoHandlerFoundException.class)
-        public ResponseEntity<ApiErrorResponse> handleNoHandlerFound(NoHandlerFoundException ex,
-                        HttpServletRequest request) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                .body(ApiErrorResponse.of(HttpStatus.NOT_FOUND, "Resource not found",
-                                                request.getRequestURI()));
-        }
+    // --- Spring MVC exceptions mapped onto our problem types ---
 
-        // method-security (@PreAuthorize) denials are thrown inside the controller, so they
-        // reach this advice instead of RestAccessDeniedHandler — mirror its response here
-        @ExceptionHandler(AccessDeniedException.class)
-        public ResponseEntity<ApiErrorResponse> handleAccessDenied(AccessDeniedException ex,
-                        HttpServletRequest request) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                                .body(ApiErrorResponse.of(HttpStatus.FORBIDDEN,
-                                                "You do not have permission to access this resource",
-                                                request.getRequestURI()));
-        }
+    // @Valid failures on @RequestBody DTOs (e.g. LoginRequest, CreateUserRequest)
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, List<String>> errors = ex.getBindingResult().getFieldErrors().stream()
+                .collect(Collectors.groupingBy(
+                        FieldError::getField,
+                        Collectors.mapping(FieldError::getDefaultMessage, Collectors.toList())));
 
-        // fallback — anything unhandled
-        @ExceptionHandler(Exception.class)
-        public ResponseEntity<ApiErrorResponse> handleGeneric(Exception ex, HttpServletRequest request) {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                                .body(ApiErrorResponse.of(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong",
-                                                request.getRequestURI()));
-        }
+        return handleExceptionInternal(ex, problems.validation(errors), headers, status, request);
+    }
 
+    // missing/malformed JSON body
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ProblemDetail body = problems.create(ProblemType.MALFORMED_REQUEST_BODY,
+                "Request body is missing or malformed");
+        return handleExceptionInternal(ex, body, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleNoResourceFoundException(NoResourceFoundException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return handleExceptionInternal(ex, notFound(), headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleNoHandlerFoundException(NoHandlerFoundException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return handleExceptionInternal(ex, notFound(), headers, status, request);
+    }
+
+    private ProblemDetail notFound() {
+        return problems.create(ProblemType.NOT_FOUND, "No resource exists at this path");
+    }
 }

@@ -21,3 +21,8 @@ spring:
 
 server:
   port: 8080
+
+app:
+  problems:
+    # base for RFC 9457 problem "type" URIs (base + slug, e.g. .../problems/invalid-token)
+    base-uri: ${PROBLEMS_BASE_URI:https://deli.example/problems/}

@@ -1,6 +1,7 @@
 package com.deli.backend.product;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 
@@ -84,6 +85,9 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(400)
+                    .contentType("application/problem+json")
+                    .body("type", endsWith("/problems/validation-error"))
+                    .body("title", equalTo("Validation failed"))
                     .body("errors.name", notNullValue());
         }
 
@@ -112,7 +116,8 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(403)
-                    .body("message", equalTo("You do not have permission to access this resource"));
+                    .body("type", endsWith("/problems/access-denied"))
+                    .body("detail", equalTo("You do not have permission to access this resource"));
 
             assertThat(getTestFixture().getCategoryFactory().repoEmpty()).isTrue();
         }
