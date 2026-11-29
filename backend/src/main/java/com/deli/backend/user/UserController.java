@@ -4,6 +4,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.deli.backend.auth.AuthenticatedUser;
+import com.deli.backend.user.dtos.UserResponse;
 import com.deli.backend.user.entities.User;
 
 import org.springframework.http.ResponseEntity;
@@ -22,9 +23,9 @@ public class UserController {
     }
 
     @GetMapping("/current")
-    public ResponseEntity<User> current(@AuthenticationPrincipal AuthenticatedUser user) {
+    public ResponseEntity<UserResponse> current(@AuthenticationPrincipal AuthenticatedUser user) {
         User currentUser = this.userService.findById(user.id()).orElseThrow();
-        return ResponseEntity.ok(currentUser);
+        return ResponseEntity.ok(UserResponse.from(currentUser));
     }
 
     @PostMapping("/test")
