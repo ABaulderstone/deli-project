@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Validation Problem Details (RFC 9457)",
+  "description": "problem-detail.json plus the errors extension member: field name -> list of messages.",
+  "type": "object",
+  "required": ["type", "title", "status", "detail", "instance", "errors"],
+  "properties": {
+    "type": { "type": "string", "pattern": "/problems/validation-error$" },
+    "title": { "enum": ["Validation failed"] },
+    "status": { "enum": [400] },
+    "detail": { "type": "string" },
+    "instance": { "type": "string", "pattern": "^/" },
+    "errors": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string" }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,5 +1,7 @@
 package com.deli.backend.auth;
 
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
+
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -77,7 +79,8 @@ class PostResetPasswordIT extends IntegrationTestSuite {
             resetPassword(token, NEW_PASSWORD).statusCode(200);
 
             login(user, NEW_PASSWORD).statusCode(200);
-            login(user, OLD_PASSWORD).statusCode(401);
+            login(user, OLD_PASSWORD).statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -91,7 +94,8 @@ class PostResetPasswordIT extends IntegrationTestSuite {
 
             resetPassword(token, NEW_PASSWORD).statusCode(200);
 
-            resetPassword(token, "AnotherPassword123!").statusCode(401);
+            resetPassword(token, "AnotherPassword123!").statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 }

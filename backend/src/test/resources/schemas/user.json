@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "User",
+  "description": "UserResponse. additionalProperties is false so entity fields like passwordHash can never leak back in.",
+  "type": "object",
+  "required": ["id", "email", "recoveryEmail", "name", "role", "active", "createdAt"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" },
+    "email": { "type": "string", "format": "email" },
+    "recoveryEmail": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "format": "email" }
+      ]
+    },
+    "name": { "type": "string", "minLength": 1 },
+    "role": { "enum": ["ADMIN", "EDITOR"] },
+    "active": { "type": "boolean" },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

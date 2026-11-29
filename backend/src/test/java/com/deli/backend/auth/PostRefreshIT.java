@@ -1,5 +1,7 @@
 package com.deli.backend.auth;
 
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
@@ -75,7 +77,8 @@ class PostRefreshIT extends IntegrationTestSuite {
 
             getTestFixture().getUserFactory().deleteById(user.getId());
 
-            refresh(refreshToken).then().statusCode(401);
+            refresh(refreshToken).then().statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -94,10 +97,12 @@ class PostRefreshIT extends IntegrationTestSuite {
                     .cookie("refresh_token");
 
             // reuse the ORIGINAL (now-revoked) token — should be detected as reuse
-            refresh(originalRefreshToken).then().statusCode(401);
+            refresh(originalRefreshToken).then().statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
 
             // reuse detection revokes ALL sessions for the user, including the rotated one
-            refresh(rotatedRefreshToken).then().statusCode(401);
+            refresh(rotatedRefreshToken).then().statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -106,7 +111,8 @@ class PostRefreshIT extends IntegrationTestSuite {
 
         @Test
         void returns401() {
-            refresh("totally-made-up-token").then().statusCode(401);
+            refresh("totally-made-up-token").then().statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -119,7 +125,8 @@ class PostRefreshIT extends IntegrationTestSuite {
                     .build()
                     .when().post(ENDPOINT)
                     .then()
-                    .statusCode(400); // @CookieValue is required by default — MissingRequestCookieException
+                    .statusCode(400)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json")); // @CookieValue is required by default — MissingRequestCookieException
         }
     }
 }
