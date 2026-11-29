@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -93,6 +94,17 @@ public class GlobalExceptionHandler {
                         HttpServletRequest request) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                                 .body(ApiErrorResponse.of(HttpStatus.NOT_FOUND, "Resource not found",
+                                                request.getRequestURI()));
+        }
+
+        // method-security (@PreAuthorize) denials are thrown inside the controller, so they
+        // reach this advice instead of RestAccessDeniedHandler — mirror its response here
+        @ExceptionHandler(AccessDeniedException.class)
+        public ResponseEntity<ApiErrorResponse> handleAccessDenied(AccessDeniedException ex,
+                        HttpServletRequest request) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                                .body(ApiErrorResponse.of(HttpStatus.FORBIDDEN,
+                                                "You do not have permission to access this resource",
                                                 request.getRequestURI()));
         }
 

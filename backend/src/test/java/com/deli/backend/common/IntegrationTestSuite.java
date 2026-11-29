@@ -11,7 +11,7 @@ import com.deli.backend.auth.JwtService;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @Sql(scripts = "/sql/cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
-public abstract class E2ETestSuite {
+public abstract class IntegrationTestSuite {
 
     @LocalServerPort
     private int port;
@@ -20,7 +20,7 @@ public abstract class E2ETestSuite {
     private final JwtService jwtService;
     private final CsrfTokenRepository csrfTokenRepository;
 
-    public E2ETestSuite(TestFixture testFixture, JwtService jwtService, CsrfTokenRepository csrfTokenRepository) {
+    public IntegrationTestSuite(TestFixture testFixture, JwtService jwtService, CsrfTokenRepository csrfTokenRepository) {
         this.testFixture = testFixture;
         this.jwtService = jwtService;
         this.csrfTokenRepository = csrfTokenRepository;
@@ -31,6 +31,7 @@ public abstract class E2ETestSuite {
     }
 
     protected RequestBuilder spec() {
-        return new RequestBuilder(this.jwtService, this.csrfTokenRepository, this.port, "http://localhost");
+        return new RequestBuilder(this.jwtService, this.testFixture.getAccessTokenFactory(),
+                this.csrfTokenRepository, this.port, "http://localhost");
     }
 }

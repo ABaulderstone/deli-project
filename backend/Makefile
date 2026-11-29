@@ -1,4 +1,4 @@
-.PHONY: up down restart logs test test-clean build run clean db-reset db-reset-dev help
+.PHONY: up down restart logs test test-unit test-clean build run clean db-reset db-reset-dev help
 
 include .env
 export
@@ -26,6 +26,10 @@ run:
 
 
 test: up
+	./mvnw verify -Dspring.profiles.active=test
+
+
+test-unit:
 	./mvnw test -Dspring.profiles.active=test
 
 
@@ -56,7 +60,8 @@ help:
 	@echo "  restart       - wipe volumes and restart infra clean"
 	@echo "  logs          - tail all container logs"
 	@echo "  run           - run the app locally (dev profile)"
-	@echo "  test          - run tests (starts infra first if needed)"
+	@echo "  test          - run unit + integration tests (starts infra first if needed)"
+	@echo "  test-unit     - run unit tests only (no *IT classes, no infra needed)"
 	@echo "  test-clean    - wipe test db, then run tests"
 	@echo "  build         - build the jar (skip tests)"
 	@echo "  clean         - clean build artifacts"

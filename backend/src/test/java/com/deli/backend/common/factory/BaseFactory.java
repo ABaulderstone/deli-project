@@ -1,4 +1,4 @@
-package com.deli.backend.config.factory;
+package com.deli.backend.common.factory;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -12,8 +12,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.github.javafaker.Faker;
 
 public abstract class BaseFactory {
-    private final Faker faker = new Faker();
     private static final AtomicInteger counter = new AtomicInteger();
+    private final Faker faker;
+
+    protected BaseFactory(Faker faker) {
+        this.faker = faker;
+    }
 
     protected LocalDate randomPastDate(int monthsAgo) {
 
