@@ -12,15 +12,15 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import static org.hamcrest.Matchers.equalTo;
 import static io.restassured.RestAssured.given;
 
-import com.deli.backend.common.E2ETestSuite;
+import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
 import com.deli.backend.config.factory.user.UserFactoryOptions;
 import com.deli.backend.user.entities.User;
 
-class PasswordResetE2ETest extends E2ETestSuite {
+class PasswordResetIT extends IntegrationTestSuite {
 
         @Autowired
-        public PasswordResetE2ETest(TestFixture testFixture, JwtService jwtService,
+        public PasswordResetIT(TestFixture testFixture, JwtService jwtService,
                         CsrfTokenRepository csrfTokenRepository) {
                 super(testFixture, jwtService, csrfTokenRepository);
         }

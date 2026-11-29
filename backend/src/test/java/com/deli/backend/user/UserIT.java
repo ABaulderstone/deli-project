@@ -5,14 +5,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 import com.deli.backend.auth.JwtService;
-import com.deli.backend.common.E2ETestSuite;
+import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
 import com.deli.backend.user.entities.User;
 
-public class UserE2ETest extends E2ETestSuite {
+public class UserIT extends IntegrationTestSuite {
 
     @Autowired
-    public UserE2ETest(TestFixture testFixture, JwtService jwtService, CsrfTokenRepository csrfTokenRepository) {
+    public UserIT(TestFixture testFixture, JwtService jwtService, CsrfTokenRepository csrfTokenRepository) {
         super(testFixture, jwtService, csrfTokenRepository);
 
     }

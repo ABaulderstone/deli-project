@@ -6,17 +6,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
-import com.deli.backend.common.E2ETestSuite;
+import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
 import com.deli.backend.config.factory.user.UserFactoryOptions;
 import com.deli.backend.user.entities.User;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 
-class AuthE2ETest extends E2ETestSuite {
+class AuthIT extends IntegrationTestSuite {
 
     @Autowired
-    public AuthE2ETest(TestFixture testFixture, JwtService jwtService, CsrfTokenRepository csrfTokenRepository) {
+    public AuthIT(TestFixture testFixture, JwtService jwtService, CsrfTokenRepository csrfTokenRepository) {
         super(testFixture, jwtService, csrfTokenRepository);
     }
 

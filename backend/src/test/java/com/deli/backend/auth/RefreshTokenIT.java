@@ -8,17 +8,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
-import com.deli.backend.common.E2ETestSuite;
+import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
 import com.deli.backend.config.factory.user.UserFactoryOptions;
 import com.deli.backend.user.entities.User;
 
 import io.restassured.response.Response;
 
-class RefreshTokenE2ETest extends E2ETestSuite {
+class RefreshTokenIT extends IntegrationTestSuite {
 
         @Autowired
-        public RefreshTokenE2ETest(TestFixture testFixture, JwtService jwtService,
+        public RefreshTokenIT(TestFixture testFixture, JwtService jwtService,
                         CsrfTokenRepository csrfTokenRepository) {
                 super(testFixture, jwtService, csrfTokenRepository);
         }
