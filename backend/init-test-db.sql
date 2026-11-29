@@ -1,2 +1,0 @@
-
-CREATE DATABASE deli_test;

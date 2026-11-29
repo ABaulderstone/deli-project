@@ -29,7 +29,7 @@ test: up
 	./mvnw test -Dspring.profiles.active=test
 
 
-test-clean: db-reset
+test-clean: db-reset-test
 	$(MAKE) test
 
 
@@ -41,17 +41,17 @@ clean:
 	./mvnw clean
 
 
+SQLCMD = docker exec -e SQLCMDPASSWORD="$(DB_PASSWORD)" deli-mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U $(DB_USERNAME) -C -b -Q
+
 db-reset-test:
-	docker exec deli-postgres psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -c "DROP DATABASE IF EXISTS $(POSTGRES_DB_TEST);"
-	docker exec deli-postgres psql -U $(POSTGRES_USER) -d $(POSTGRES_DB) -c "CREATE DATABASE $(POSTGRES_DB_TEST);"
+	@$(SQLCMD) "IF DB_ID('$(DB_NAME_TEST)') IS NOT NULL BEGIN ALTER DATABASE [$(DB_NAME_TEST)] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$(DB_NAME_TEST)]; END; CREATE DATABASE [$(DB_NAME_TEST)];"
 
 db-reset-dev:
-	docker exec deli-postgres psql -U $(POSTGRES_USER) -d postgres -c "DROP DATABASE IF EXISTS $(POSTGRES_DB);"
-	docker exec deli-postgres psql -U $(POSTGRES_USER) -d postgres -c "CREATE DATABASE $(POSTGRES_DB);"
+	@$(SQLCMD) "IF DB_ID('$(DB_NAME)') IS NOT NULL BEGIN ALTER DATABASE [$(DB_NAME)] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$(DB_NAME)]; END; CREATE DATABASE [$(DB_NAME)];"
 
 help:
 	@echo "Available targets:"
-	@echo "  up            - start dev infra (postgres, minio, mailpit)"
+	@echo "  up            - start dev infra (sql server, minio, mailpit)"
 	@echo "  down          - stop dev infra"
 	@echo "  restart       - wipe volumes and restart infra clean"
 	@echo "  logs          - tail all container logs"
