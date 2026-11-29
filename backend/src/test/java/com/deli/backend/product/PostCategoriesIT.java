@@ -1,6 +1,9 @@
 package com.deli.backend.product;
 
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 
@@ -43,6 +46,7 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(201)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
                     .body("name", equalTo("Olives & Antipasti"))
                     .body("slug", equalTo("olives-antipasti"));
         }
@@ -58,7 +62,8 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .body(Map.of("name", "Dairy Products", "slug", "dairy"))
                     .when().post(ENDPOINT)
                     .then()
-                    .statusCode(409);
+                    .statusCode(409)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
 
         @Test
@@ -73,6 +78,7 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(201)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
                     .body("slug", equalTo("dairy-2"));
         }
 
@@ -84,6 +90,10 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(400)
+                    .body(matchesJsonSchemaInClasspath("schemas/validation-problem.json"))
+                    .contentType("application/problem+json")
+                    .body("type", endsWith("/problems/validation-error"))
+                    .body("title", equalTo("Validation failed"))
                     .body("errors.name", notNullValue());
         }
 
@@ -94,7 +104,8 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .body(Map.of("name", "Dairy"))
                     .when().post(ENDPOINT)
                     .then()
-                    .statusCode(403);
+                    .statusCode(403)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -112,7 +123,9 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(403)
-                    .body("message", equalTo("You do not have permission to access this resource"));
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .body("type", endsWith("/problems/access-denied"))
+                    .body("detail", equalTo("You do not have permission to access this resource"));
 
             assertThat(getTestFixture().getCategoryFactory().repoEmpty()).isTrue();
         }
@@ -129,7 +142,8 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .body(Map.of("name", "Dairy"))
                     .when().post(ENDPOINT)
                     .then()
-                    .statusCode(401);
+                    .statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -143,7 +157,8 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .body(Map.of("name", "Dairy"))
                     .when().post(ENDPOINT)
                     .then()
-                    .statusCode(401);
+                    .statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -157,7 +172,8 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .body(Map.of("name", "Dairy"))
                     .when().post(ENDPOINT)
                     .then()
-                    .statusCode(401);
+                    .statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 }

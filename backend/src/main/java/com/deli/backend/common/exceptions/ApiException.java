@@ -2,15 +2,21 @@ package com.deli.backend.common.exceptions;
 
 import org.springframework.http.HttpStatus;
 
-public abstract class ApiException extends RuntimeException {
-    private final HttpStatus status;
+import com.deli.backend.common.problems.ProblemType;
 
-    protected ApiException(HttpStatus status, String message) {
+public abstract class ApiException extends RuntimeException {
+    private final ProblemType problemType;
+
+    protected ApiException(ProblemType problemType, String message) {
         super(message);
-        this.status = status;
+        this.problemType = problemType;
+    }
+
+    public ProblemType getProblemType() {
+        return problemType;
     }
 
     public HttpStatus getStatus() {
-        return status;
+        return problemType.status();
     }
 }

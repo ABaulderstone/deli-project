@@ -1,5 +1,10 @@
 package com.deli.backend.user;
 
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
+
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.equalTo;
+
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +35,8 @@ class GetCurrentUserIT extends IntegrationTestSuite {
                     .build()
                     .when().get(ENDPOINT)
                     .then()
-                    .statusCode(200);
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/user.json"));
         }
     }
 
@@ -45,7 +51,8 @@ class GetCurrentUserIT extends IntegrationTestSuite {
                     .build()
                     .when().get(ENDPOINT)
                     .then()
-                    .statusCode(401);
+                    .statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -58,7 +65,8 @@ class GetCurrentUserIT extends IntegrationTestSuite {
                     .build()
                     .when().get(ENDPOINT)
                     .then()
-                    .statusCode(401);
+                    .statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
     }
 
@@ -71,7 +79,12 @@ class GetCurrentUserIT extends IntegrationTestSuite {
                     .build()
                     .when().get(ENDPOINT)
                     .then()
-                    .statusCode(401);
+                    .statusCode(401)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .contentType("application/problem+json")
+                    .body("type", endsWith("/problems/authentication-required"))
+                    .body("title", equalTo("Authentication required"))
+                    .body("instance", equalTo(ENDPOINT));
         }
     }
 }

@@ -1,9 +1,9 @@
 package com.deli.backend.common.exceptions;
 
-import org.springframework.http.HttpStatus;
+import com.deli.backend.common.problems.ProblemType;
 
 public class NotFoundException extends ApiException {
     public NotFoundException(String message) {
-        super(HttpStatus.NOT_FOUND, message);
+        super(ProblemType.NOT_FOUND, message);
     }
 }

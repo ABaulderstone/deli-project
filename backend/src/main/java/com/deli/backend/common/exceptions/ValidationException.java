@@ -3,13 +3,13 @@ package com.deli.backend.common.exceptions;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.http.HttpStatus;
+import com.deli.backend.common.problems.ProblemType;
 
 public class ValidationException extends ApiException {
     private final Map<String, List<String>> errors;
 
     public ValidationException(Map<String, List<String>> errors) {
-        super(HttpStatus.BAD_REQUEST, "Validation failed");
+        super(ProblemType.VALIDATION_ERROR, "Validation failed");
         this.errors = errors;
     }
 

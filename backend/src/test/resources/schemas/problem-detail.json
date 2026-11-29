@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Problem Details (RFC 9457)",
+  "description": "Error body served as application/problem+json. type is optional: Spring omits it for about:blank, which RFC 9457 3.1.1 treats as the default. Use validation-problem.json for 400s carrying field errors.",
+  "type": "object",
+  "required": ["title", "status", "detail", "instance"],
+  "properties": {
+    "type": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "detail": { "type": "string" },
+    "instance": { "type": "string", "pattern": "^/" }
+  },
+  "additionalProperties": false
+}

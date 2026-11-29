@@ -1,5 +1,8 @@
 package com.deli.backend.auth;
 
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
+
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 
@@ -61,7 +64,13 @@ class PostLoginIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(401)
-                    .body("message", equalTo("Invalid email or password"));
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .contentType("application/problem+json")
+                    .body("status", equalTo(401))
+                    .body("type", endsWith("/problems/invalid-credentials"))
+                    .body("title", equalTo("Invalid credentials"))
+                    .body("detail", equalTo("Invalid email or password"))
+                    .body("instance", equalTo(ENDPOINT));
         }
     }
 }

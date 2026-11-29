@@ -1,9 +1,9 @@
 package com.deli.backend.common.exceptions;
 
-import org.springframework.http.HttpStatus;
+import com.deli.backend.common.problems.ProblemType;
 
 public class ConflictException extends ApiException {
     public ConflictException(String message) {
-        super(HttpStatus.CONFLICT, message);
+        super(ProblemType.CONFLICT, message);
     }
 }
