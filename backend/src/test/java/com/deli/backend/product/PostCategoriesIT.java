@@ -1,5 +1,6 @@
 package com.deli.backend.product;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 
@@ -94,6 +95,26 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(403);
+        }
+    }
+
+    @Nested
+    class WithEditorJwt {
+
+        @Test
+        void returns403AndDoesNotCreateCategory() {
+            User editor = getTestFixture().getUserFactory()
+                    .create(UserFactoryOptions.builder().role(Role.EDITOR).build());
+
+            spec().withJwt(editor).withCsrf()
+                    .build()
+                    .body(Map.of("name", "Dairy"))
+                    .when().post(ENDPOINT)
+                    .then()
+                    .statusCode(403)
+                    .body("message", equalTo("You do not have permission to access this resource"));
+
+            assertThat(getTestFixture().getCategoryFactory().repoEmpty()).isTrue();
         }
     }
 
