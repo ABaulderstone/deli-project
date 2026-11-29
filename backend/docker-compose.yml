@@ -1,22 +1,37 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: deli-postgres
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64 # no arm64 image; runs under Rosetta on Apple Silicon
+    container_name: deli-mssql
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      ACCEPT_EULA: 'Y'
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD}
     ports:
-      - '5432:5432'
+      - '1433:1433'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql
-
+      - mssql_data:/var/opt/mssql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      test: ['CMD-SHELL', '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" -b -o /dev/null']
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
+      start_period: 20s
+
+  # SQL Server has no init-scripts hook, so create the dev + test databases here
+  mssql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    container_name: deli-mssql-init
+    depends_on:
+      mssql:
+        condition: service_healthy
+    environment:
+      SQLCMDPASSWORD: ${DB_PASSWORD}
+    entrypoint: >
+      /opt/mssql-tools18/bin/sqlcmd -S mssql -U sa -C -b -Q
+      "IF DB_ID('${DB_NAME}') IS NULL CREATE DATABASE [${DB_NAME}];
+       IF DB_ID('${DB_NAME_TEST}') IS NULL CREATE DATABASE [${DB_NAME_TEST}];"
 
   minio:
     image: minio/minio
@@ -58,5 +73,5 @@ services:
       "
 
 volumes:
-  postgres_data:
+  mssql_data:
   minio_data:

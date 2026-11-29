@@ -10,6 +10,10 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      hibernate:
+        # map String to NVARCHAR so schema validation matches the migrations
+        use_nationalized_character_data: true
 
   flyway:
     enabled: true
