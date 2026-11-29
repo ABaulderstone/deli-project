@@ -3,6 +3,7 @@ package com.deli.backend.common;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import com.deli.backend.common.factory.auth.AccessTokenFactory;
 import com.deli.backend.common.factory.product.CategoryFactory;
 import com.deli.backend.common.factory.user.UserFactory;
 
@@ -12,9 +13,17 @@ public class TestFixture {
     private final UserFactory userFactory;
     private final CategoryFactory categoryFactory;
 
-    public TestFixture(UserFactory userFactory, CategoryFactory categoryFactory) {
+    private final AccessTokenFactory accessTokenFactory;
+
+    public TestFixture(UserFactory userFactory, CategoryFactory categoryFactory,
+            AccessTokenFactory accessTokenFactory) {
         this.userFactory = userFactory;
         this.categoryFactory = categoryFactory;
+        this.accessTokenFactory = accessTokenFactory;
+    }
+
+    public AccessTokenFactory getAccessTokenFactory() {
+        return accessTokenFactory;
     }
 
     public UserFactory getUserFactory() {

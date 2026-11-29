@@ -119,6 +119,21 @@ class PostCategoriesIT extends IntegrationTestSuite {
     }
 
     @Nested
+    class WithExpiredJwt {
+
+        @Test
+        void returns401() {
+            // admin, so the only reason for rejection is the expired token
+            spec().withExpiredJwt(createAdmin()).withCsrf()
+                    .build()
+                    .body(Map.of("name", "Dairy"))
+                    .when().post(ENDPOINT)
+                    .then()
+                    .statusCode(401);
+        }
+    }
+
+    @Nested
     class WithInvalidJwt {
 
         @Test

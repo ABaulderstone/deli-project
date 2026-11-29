@@ -35,6 +35,21 @@ class GetCurrentUserIT extends IntegrationTestSuite {
     }
 
     @Nested
+    class WithExpiredJwt {
+
+        @Test
+        void returns401() {
+            User user = getTestFixture().getUserFactory().create();
+
+            spec().withExpiredJwt(user)
+                    .build()
+                    .when().get(ENDPOINT)
+                    .then()
+                    .statusCode(401);
+        }
+    }
+
+    @Nested
     class WithInvalidJwt {
 
         @Test

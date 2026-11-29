@@ -31,6 +31,7 @@ public abstract class IntegrationTestSuite {
     }
 
     protected RequestBuilder spec() {
-        return new RequestBuilder(this.jwtService, this.csrfTokenRepository, this.port, "http://localhost");
+        return new RequestBuilder(this.jwtService, this.testFixture.getAccessTokenFactory(),
+                this.csrfTokenRepository, this.port, "http://localhost");
     }
 }
