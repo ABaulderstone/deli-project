@@ -1,4 +1,4 @@
-package com.deli.backend.config.factory.product;
+package com.deli.backend.common.factory.product;
 
 public class CategoryFactoryOptions {
 

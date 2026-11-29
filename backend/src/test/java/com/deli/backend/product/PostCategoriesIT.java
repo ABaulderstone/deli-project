@@ -14,8 +14,8 @@ import com.deli.backend.auth.JwtService;
 import com.deli.backend.auth.Role;
 import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
-import com.deli.backend.config.factory.product.CategoryFactoryOptions;
-import com.deli.backend.config.factory.user.UserFactoryOptions;
+import com.deli.backend.common.factory.product.CategoryFactoryOptions;
+import com.deli.backend.common.factory.user.UserFactoryOptions;
 import com.deli.backend.user.entities.User;
 
 class PostCategoriesIT extends IntegrationTestSuite {

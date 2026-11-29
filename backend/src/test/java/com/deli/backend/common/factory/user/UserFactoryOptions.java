@@ -1,4 +1,4 @@
-package com.deli.backend.config.factory.user;
+package com.deli.backend.common.factory.user;
 
 import com.deli.backend.auth.Role;
 

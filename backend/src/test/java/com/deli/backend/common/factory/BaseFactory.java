@@ -1,4 +1,4 @@
-package com.deli.backend.config.factory;
+package com.deli.backend.common.factory;
 
 import java.time.Instant;
 import java.time.LocalDate;

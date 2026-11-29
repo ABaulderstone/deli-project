@@ -1,4 +1,4 @@
-package com.deli.backend.config.factory.user;
+package com.deli.backend.common.factory.user;
 
 import java.util.UUID;
 
@@ -7,12 +7,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import com.deli.backend.auth.Role;
-import com.deli.backend.config.factory.BaseFactory;
+import com.deli.backend.common.factory.BaseFactory;
 import com.deli.backend.user.UserRepository;
 import com.deli.backend.user.entities.User;
 
 @Component
-@Profile({ "dev", "test" })
+@Profile("test")
 public class UserFactory extends BaseFactory {
 
     private final UserRepository userRepository;
