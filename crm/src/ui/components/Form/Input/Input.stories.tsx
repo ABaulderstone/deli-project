@@ -37,3 +37,7 @@ export const Disabled: Story = {
 export const DateTime: Story = {
   args: { label: "Available from", type: "datetime-local" },
 };
+
+export const WithHint: Story = {
+  args: { label: "Slug", hint: "Leave blank to generate it from the name" },
+};

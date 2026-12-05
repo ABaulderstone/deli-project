@@ -53,7 +53,7 @@ Imports are relative (no path aliases), matching the reference project.
 ## Conventions
 
 - **Components:** one component per folder, `export default function Comp`. Props are an `interface CompProps`. Extend native element props with `Omit<ComponentProps<"button">, "className">` rather than allowing `className` overrides. Variants are `Record<Variant, string>` class maps.
-- **UI kit first.** Pages and features use `ui/components` (Button, IconButton, Modal, Alert, Spinner, Switch, PageHeader, Form/Input/Select/TextArea/FieldGroup) instead of raw styled elements. New reusable pieces go in `ui/components` with a story and a test.
+- **UI kit first.** Pages and features use `ui/components` (Button, IconButton, Modal, Alert, Spinner, Switch, Badge, PageHeader, Form/Input/Select/TextArea/FieldGroup; `Input` takes an optional `hint`, announced with the field) instead of raw styled elements. New reusable pieces go in `ui/components` with a story and a test.
 - **Accessibility is part of the component contract:** labels are tied to inputs (`useId`), errors set `aria-invalid` and `aria-describedby`, icon-only buttons need a `label`, and status messages use `role="status"`/`"alert"`. Tests query by role and label, so this is enforced by the tests.
 - **Routing:**
   - add routes in `app/routes.tsx`
@@ -81,6 +81,13 @@ Imports are relative (no path aliases), matching the reference project.
   - Form components are presentational (`methods`, `onSubmit`, `submitting`), and the page wires up the mutation.
   - On a failed mutation, call `applyServerErrors(methods.setError, error, FIELDS)` (`lib/form-errors.ts`). Field errors go to their fields (`variants[1].price` → `variants.1.price`), and everything else goes to `root.server`, which the form renders as an error `Alert`.
   - The shared `Form` sets `noValidate`: zod gives every validation message, not the browser.
+  - **Don't read react-hook-form's `formState.dirtyFields` (or other `formState` keys) only inside `onSubmit`.** It's a Proxy that only tracks what's read during render, so it silently comes back empty. For "send only what changed" PATCHes, compare against the original values instead (`toUpdateCategoryRequest(values, original)`).
+- **CRUD pages** follow `features/categories` + `pages/CategoriesPage` (the reference implementation):
+  - the page holds a `ModalState` union (`null | create | edit | delete`) and renders one `Modal` per action
+  - each modal's content is a container: `Create<X>Dialog` / `Edit<X>Dialog` wire the presentational form to a mutation; `Delete<X>Dialog` confirms, with **Cancel focused** (`data-autofocus`)
+  - `Modal` focuses the first `[data-autofocus]` element when it opens, and only renders its children while open, so a reopened form starts fresh
+  - mutations invalidate the feature's query key; the list is refetched rather than patched locally, because the server owns ordering and generated values (like slugs)
+  - map known API conflicts onto the field they concern (e.g. `applyCategoryErrors`: 409 → `slug`) before falling back to `applyServerErrors`
 - **Decimals are strings end to end** (`"12.50"`): wire types, form values and display. Never `parseFloat` for arithmetic. If a calculation is needed (e.g. a margin), work in integer cents.
 - **Wholesale price** may be shown in the CRM (it's staff-only), but never put it anywhere that ends up on the storefront.
 
@@ -95,7 +102,7 @@ Imports are relative (no path aliases), matching the reference project.
 | Visual          | Storybook                                     | `*.stories.tsx`                              | every `ui/components` component, plus key feature components                                                                                                                                                                                                                           |
 
 - Write `it("...")` names as behaviour ("is marked invalid and described by the error message").
-- **jsdom can't open `<dialog>`** (`showModal` isn't implemented), so test `Modal` and anything that opens one in **Playwright**, not Vitest.
+- **jsdom has no `<dialog>.showModal()`.** `config/test-setup.ts` adds a minimal stand-in (toggles `open`, fires `close`), so page tests can open and close modals. It doesn't model focus, Escape or backdrop clicks, so cover those in **Playwright** (see `e2e/categories.spec.ts`).
 - The e2e mock host (`http://mock-api.test`) is **cross-site** from the app, so page JavaScript can't read cookies its responses "set". `mockApi(page)` therefore seeds `XSRF-TOKEN` on the app's own origin, defaults to signed in as `editor` (`.signedOut()` to switch), and records request headers, so specs can assert `x-xsrf-token`.
 - Cross-tab behaviour (logout broadcast, a single refresh across two tabs) is tested in Playwright with two pages in one `context` (`e2e/auth.spec.ts`), because jsdom can't model Web Locks between tabs.
 - **Real-backend smoke tests** (`e2e-smoke/`, `npm run test:smoke`) are **local only**, not in CI. They need `make up` + `make run` in `backend/`, use the seeded `editor@deli.dev`, and serve the CRM on `:5173` (the backend's dev CORS origin). They're the only tests that exercise real cookies, SameSite, CORS and CSRF. Run them after changing anything auth-related.
