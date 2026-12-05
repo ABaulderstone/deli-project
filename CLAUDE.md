@@ -42,6 +42,9 @@ Conventions:
 - **Constructor injection only.** Don't use field `@Autowired` in main code.
 - **Request DTOs** are records with Jakarta validation annotations. They normalize input in the compact constructor (`TextNormalizer.clean(...)`) and map to entities with a static `toEntity(...)`. Controllers take `@RequestBody @Valid`.
 - **Response DTOs** are records built with a static `from(entity)`, e.g. `UserResponse` and `CategoryResponse`. Controllers never return JPA entities: they can leak fields (`User` has the password hash) and tie the API shape to the schema.
+- **Wholesale price**: `ProductVariant.wholesalePrice` can be included in both public and admin API responses. The frontend is an Astro static site, rebuilt whenever the backend changes, so browsers never call the API directly. Two things must stay true for this to be safe:
+  - The backend isn't reachable from the internet, or the endpoints that return the price aren't open to anonymous callers.
+  - The Astro build never renders the price, or passes it as props into interactive components (`client:*`). Those props are serialized into the page HTML.
 - **Authorization** goes on controller methods with `@PreAuthorize("hasRole('ADMIN')")`. Roles are in `auth/Role`.
 - Put `@Transactional` on service methods that write.
 - **Schema changes** go in a new Flyway migration, `src/main/resources/db/migration/V{n}__description.sql`. Never edit a migration that has already been applied. Hibernate runs with `ddl-auto: validate`, so entities must match the schema.
