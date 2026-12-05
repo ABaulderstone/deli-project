@@ -54,6 +54,10 @@ Every error response is `application/problem+json`, rendered by `common/GlobalEx
 - Each exception maps to a `common/problems/ProblemType`, which fixes the `type` slug, the `title` and the HTTP status. The `title` never changes between occurrences. Put details specific to one occurrence in the exception message, which becomes `detail`.
 - For a new kind of error, add a `ProblemType` entry and an `ApiException` subclass.
 - Validation errors use `ProblemType.VALIDATION_ERROR` and include an `errors` map of field to messages.
+- **Database constraints are the final guard.** An up-front check like "is this slug free?" can lose a race with a concurrent request. When a write could break a known unique constraint, follow `CategoryService.saveHandlingSlugConflict`:
+  - Use `saveAndFlush`, so the SQL runs inside your `try`. With plain `save` it runs at commit, after your method returns, outside the catch.
+  - Catch `DataIntegrityViolationException`. If `ConstraintViolations.isViolationOf(ex, "<constraint name from the migration>")` matches, throw the matching `ApiException`.
+  - Rethrow anything else.
 
 ## Testing
 
@@ -121,6 +125,7 @@ Key pieces:
   Each new response shape gets a new schema with `"additionalProperties": false`, so a leaked field (like a password hash) fails the test.
 - For error cases, assert the problem-detail fields where they matter: `contentType("application/problem+json")`, `type` ending in `/problems/<slug>`, `title`, `detail`, and `instance`.
 - For a rejected write, also assert there were no side effects, for example `assertThat(getTestFixture().getCategoryFactory().repoEmpty()).isTrue()`.
+- **Simulating races and failures**: `@MockitoBean` can replace a collaborator, so a write reaches the DB in a state the normal flow can't produce. See `CategorySlugRaceIT`, which mocks `SlugResolver` to hand back a slug that's already taken. `@MockitoBean` affects the whole class and starts its own Spring context, so put these tests in a dedicated, descriptively named IT, not in the per-endpoint classes.
 - **Email**: the `Mailpit` helper calls the local Mailpit API. Use `Mailpit.clear()`, `latestRecipient()` and `latestResetToken()`.
 
 ### Test data factories

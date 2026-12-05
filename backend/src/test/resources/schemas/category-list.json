@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Category list",
+  "description": "Array of category.json items (inlined, so keep the two in sync).",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "name", "slug", "sortOrder", "active", "createdAt"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" },
+      "name": { "type": "string", "minLength": 1 },
+      "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+      "sortOrder": { "type": "integer" },
+      "active": { "type": "boolean" },
+      "createdAt": { "type": "string", "format": "date-time" }
+    },
+    "additionalProperties": false
+  }
+}
