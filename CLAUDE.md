@@ -4,6 +4,10 @@ Deli project. Right now it's only the backend, in `backend/`: Spring Boot 4.1 on
 
 Run all commands from `backend/`. The Makefile loads `.env`, so copy `.env.example` to `.env` before you start.
 
+## Ideation notes
+
+`ideation/` (gitignored) holds local notes from idea discussions, one markdown file per idea, listed in `ideation/README.md`. Read the relevant file before picking up an idea we've discussed before, and update it when the discussion moves on. Never commit it.
+
 ## Git workflow
 
 - **Do significant work on a branch, never directly on `main`.** If you're not sure whether a change counts as significant, ask before starting.
