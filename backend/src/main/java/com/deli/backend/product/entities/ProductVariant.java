@@ -39,6 +39,10 @@ public class ProductVariant {
     @Column(nullable = false)
     private BigDecimal price;
 
+    /** Not shown to customers. See "Wholesale price" in CLAUDE.md for why API responses may include it. */
+    @Column(name = "wholesale_price", nullable = false)
+    private BigDecimal wholesalePrice;
+
     @Column(name = "sort_order", nullable = false)
     private int sortOrder = 0;
 
@@ -97,6 +101,14 @@ public class ProductVariant {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public BigDecimal getWholesalePrice() {
+        return wholesalePrice;
+    }
+
+    public void setWholesalePrice(BigDecimal wholesalePrice) {
+        this.wholesalePrice = wholesalePrice;
     }
 
     public int getSortOrder() {

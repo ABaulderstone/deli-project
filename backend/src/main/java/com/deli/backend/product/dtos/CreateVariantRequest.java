@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 public record CreateVariantRequest(@NotBlank String label,
                 BigDecimal unitSize,
                 String unitSizeUom,
-                @NotNull @DecimalMin("0.0") BigDecimal price) {
+                @NotNull @DecimalMin("0.0") BigDecimal price,
+                @NotNull @DecimalMin("0.0") BigDecimal wholesalePrice) {
 
 }
