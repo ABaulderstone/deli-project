@@ -19,12 +19,16 @@ export const shouldRetry = (failureCount: number, error: unknown): boolean => {
   return failureCount < 1;
 };
 
-export const createQueryClient = () =>
+/** `retryDelay` is overridable so tests can exercise the retry without waiting for it. */
+export const createQueryClient = (options: { retryDelay?: number } = {}) =>
   new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 30_000,
         retry: shouldRetry,
+        ...(options.retryDelay !== undefined && {
+          retryDelay: options.retryDelay,
+        }),
       },
       mutations: {
         // writes are never retried automatically: a timed-out POST may already have succeeded
