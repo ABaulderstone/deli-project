@@ -21,6 +21,7 @@ import com.deli.backend.auth.dtos.LoginRequest;
 import com.deli.backend.auth.dtos.ResetPasswordRequest;
 import com.deli.backend.common.exceptions.InvalidCredentialsException;
 import com.deli.backend.common.exceptions.InvalidTokenException;
+import com.deli.backend.config.CookieProperties;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.entities.User;
 
@@ -36,10 +37,12 @@ public class AuthController {
     private final RefreshTokenService refreshTokenService;
     private final UserService userService;
     private final PasswordResetService passwordResetService;
+    private final CookieProperties cookieProperties;
 
     public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
             RefreshTokenService refreshTokenService, UserService userService,
-            PasswordResetService passwordResetService) {
+            PasswordResetService passwordResetService, CookieProperties cookieProperties) {
+        this.cookieProperties = cookieProperties;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
@@ -113,11 +116,11 @@ public class AuthController {
                 buildCookie("refresh_token", refreshToken, Duration.ofDays(7)));
     }
 
+    // auth cookies are host-only (no Domain): only api.* ever receives them, never sibling subdomains
     private String buildCookie(String name, String value, Duration maxAge) {
-        // TODO: Flag on secure for dev mode
         return ResponseCookie.from(name, value)
                 .httpOnly(true)
-                .secure(false) // false only if running plain HTTP on localhost in dev
+                .secure(cookieProperties.secure())
                 .sameSite("Strict")
                 .path("/")
                 .maxAge(maxAge)

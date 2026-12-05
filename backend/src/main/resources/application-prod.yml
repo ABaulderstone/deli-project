@@ -17,6 +17,16 @@ spring:
             enable: true
 
 app:
+  # No fallbacks below on purpose: a missing env var fails startup instead of shipping a wrong value.
+  frontend:
+    reset-password-url: ${FRONTEND_RESET_PASSWORD_URL} # e.g. https://crm.deli.com/reset-password
+  cookies:
+    secure: true
+    csrf-domain: ${CSRF_COOKIE_DOMAIN} # e.g. deli.com, so crm.deli.com can read api.deli.com's XSRF-TOKEN
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS} # comma-separated, e.g. https://crm.deli.com
+  problems:
+    base-uri: ${PROBLEMS_BASE_URI} # e.g. https://api.deli.com/problems/
   jwt:
     secret: ${JWT_SECRET}
   s3:
