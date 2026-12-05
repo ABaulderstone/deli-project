@@ -19,7 +19,8 @@ public class CategoryFactory extends BaseFactory {
         this.repo = repo;
     }
 
-    public Category create(CategoryFactoryOptions options) {
+    /** Builds an unsaved category. */
+    public Category build(CategoryFactoryOptions options) {
         Category category = new Category();
         String name = options.getName() != null ? options.getName() : faker().food().dish() + " " + incrementAndGet();
         String slug = options.getSlug() != null ? options.getSlug() : slugify(name);
@@ -32,17 +33,17 @@ public class CategoryFactory extends BaseFactory {
         return category;
     }
 
+    public Category build() {
+        return build(CategoryFactoryOptions.builder().build());
+    }
+
+    /** Builds and persists a category. */
+    public Category create(CategoryFactoryOptions options) {
+        return repo.saveAndFlush(build(options));
+    }
+
     public Category create() {
         return create(CategoryFactoryOptions.builder().build());
-    }
-
-    public Category createAndPersist(CategoryFactoryOptions options) {
-        Category category = create(options);
-        return repo.saveAndFlush(category);
-    }
-
-    public Category createAndPersist() {
-        return createAndPersist(CategoryFactoryOptions.builder().build());
     }
 
     public void deleteById(java.util.UUID id) {
