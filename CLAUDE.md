@@ -14,7 +14,7 @@ Planned production layout. All three are publicly reachable, and staff access is
 |------|------|----------------------|
 | `api.deli.com` | This backend | n/a |
 | `crm.deli.com` | React + react-hook-form staff app | From the browser, with cookie auth (JWT cookies + CSRF) and CORS credentials |
-| `deli.com` | Astro static storefront, built on hosted CI | **Only at build time**, with a machine credential. Customers' browsers never call the API. |
+| `deli.com` | Astro static storefront, built on hosted CI | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
 
 Implications:
 - The CRM and the API are **same-site** (`deli.com`), so `SameSite=Strict` auth cookies still flow, but they are **cross-origin**. CORS must allow `https://crm.deli.com` with credentials.
@@ -78,11 +78,15 @@ Conventions:
 - **Constructor injection only.** Don't use field `@Autowired` in main code.
 - **Request DTOs** are records with Jakarta validation annotations. They normalize input in the compact constructor (`TextNormalizer.clean(...)`) and map to entities with a static `toEntity(...)`. Controllers take `@RequestBody @Valid`.
 - **Response DTOs** are records built with a static `from(entity)`, e.g. `UserResponse` and `CategoryResponse`. Controllers never return JPA entities: they can leak fields (`User` has the password hash) and tie the API shape to the schema.
-- **Wholesale price**: `ProductVariant.wholesalePrice` can appear in **staff (CRM) responses**. The API is internet-facing (see Deployment), so it's protected only by authentication:
-  - **Never return it from an anonymous endpoint.** `/public/**` is `permitAll`, so nothing price-bearing goes there.
-  - The storefront build reads data with its own credential and endpoints (planned: `/site/**`). Their response records should leave `wholesalePrice` out. Astro serializes props passed to `client:*` components into the page HTML, so anything the build fetches can end up public.
+- **Public endpoints (`/public/**`)** are anonymous, **`GET`-only** and **world-readable**. They serve the storefront (planned: `GET /public/catalog`). Rules:
+  - Only published data (active items). Everything returned is treated as seen by the whole internet.
+  - They use their **own** response records (planned package: `storefront`), never shared with CRM code, in either direction.
+  - **Never include `wholesalePrice`** (or cost or margin fields). Astro serializes props passed to `client:*` components into the page HTML, so anything the build fetches can end up public.
+  - Writes under `/public` aren't anonymous: only `GET` is `permitAll`, and other methods fall through to deny-by-default (`config/PublicAccessIT`).
+- **Wholesale price**: `ProductVariant.wholesalePrice` appears **only in staff (CRM) responses**, protected by authentication. The API is internet-facing (see Deployment), so it must never reach `/public/**`.
+- **Decimals in responses** (money such as `price`/`wholesalePrice`, and measurements such as `unitSize`) are sent as **2-decimal strings**, e.g. `"12.50"`, in **every** API response, CRM and public alike. Never as JSON numbers, which lose trailing zeros and invite float rounding in JS. Format in the response record's `from(...)` mapper, not with a global Jackson setting. Requests may send numbers or strings (Jackson parses both into `BigDecimal`).
 - **Authorization.** Roles are in `auth/Role` (`ADMIN`, `EDITOR`). The rules work in two layers:
-  - **Deny by default (URL level):** `SecurityConfiguration` ends with `.anyRequest().hasAnyRole("ADMIN", "EDITOR")`. Being authenticated isn't enough. A non-staff principal (e.g. the planned site-build key) only reaches paths explicitly opened to it with their own `requestMatchers`, placed **before** that line.
+  - **Deny by default (URL level):** `SecurityConfiguration` ends with `.anyRequest().hasAnyRole("ADMIN", "EDITOR")`. Being authenticated isn't enough. A non-staff principal only reaches paths explicitly opened to it with their own `requestMatchers`, placed **before** that line. The only opened paths are the `/auth/*` login flow, `GET /public/**` and `/error`.
   - **Per endpoint (method level):**
     - **Catalog writes** (categories, products, variants, ...) use `@CanManageCatalog`. Editors have the same catalog permissions as admins.
     - **User management** is the only admin-only area: `@PreAuthorize("hasRole('ADMIN')")`.

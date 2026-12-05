@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -72,11 +73,13 @@ public class SecurityConfiguration {
                         .requestMatchers("/auth/login", "/auth/forgot-password", "/auth/reset-password",
                                 "/auth/refresh")
                         .permitAll()
-                        .requestMatchers("/public/**").permitAll()
+                        // anonymous, world-readable storefront data: GET only, so a write endpoint
+                        // added under /public can never become anonymous by accident
+                        .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         // deny by default: any other request needs a staff role. Being authenticated
-                        // isn't enough, so future non-staff principals (e.g. the site-build key) only
-                        // reach the paths explicitly opened to them above.
+                        // isn't enough, so a non-staff principal only reaches the paths explicitly
+                        // opened above.
                         .anyRequest().hasAnyRole("ADMIN", "EDITOR"))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(csrfCookieFilter, BasicAuthenticationFilter.class)
