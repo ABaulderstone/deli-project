@@ -3,6 +3,10 @@ name: Backend tests
 on:
   pull_request:
     branches: [main]
+    # CRM-only or docs-only changes don't need the Java suite (crm/ has its own workflow)
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-tests.yml'
 
 concurrency:
   group: backend-tests-${{ github.ref }}
