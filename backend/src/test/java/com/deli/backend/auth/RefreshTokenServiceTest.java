@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,8 +15,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
@@ -25,11 +27,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.deli.backend.auth.entities.RefreshToken;
+import com.deli.backend.auth.entities.RevocationReason;
 import com.deli.backend.common.exceptions.InvalidTokenException;
 import com.deli.backend.common.exceptions.TokenReuseDetectedException;
 
 @ExtendWith(MockitoExtension.class)
 class RefreshTokenServiceTest {
+
+    private static final String RAW = "raw-token";
 
     @Mock
     private RefreshTokenRepository repository;
@@ -47,6 +52,26 @@ class RefreshTokenServiceTest {
         userId = UUID.randomUUID();
     }
 
+    private RefreshToken storedToken(Instant expiresAt, Instant revokedAt, RevocationReason reason) {
+        RefreshToken token = new RefreshToken();
+        token.setId(UUID.randomUUID());
+        token.setUserId(userId);
+        token.setTokenHash(TokenUtils.hash(RAW));
+        token.setExpiresAt(expiresAt);
+        token.setRevokedAt(revokedAt);
+        token.setRevokedReason(reason);
+        when(repository.findByTokenHash(TokenUtils.hash(RAW))).thenReturn(Optional.of(token));
+        return token;
+    }
+
+    private RefreshToken activeToken() {
+        return storedToken(Instant.now().plus(Duration.ofDays(1)), null, null);
+    }
+
+    private RefreshToken revokedToken(Duration revokedAgo, RevocationReason reason) {
+        return storedToken(Instant.now().plus(Duration.ofDays(1)), Instant.now().minus(revokedAgo), reason);
+    }
+
     @Test
     void issue_savesHashedTokenAndReturnsRawValue() {
         String raw = refreshTokenService.issue(userId);
@@ -59,118 +84,131 @@ class RefreshTokenServiceTest {
         assertThat(saved.getTokenHash()).isEqualTo(TokenUtils.hash(raw));
         assertThat(saved.getExpiresAt()).isAfter(Instant.now());
         assertThat(saved.getRevokedAt()).isNull();
+        assertThat(saved.getRevokedReason()).isNull();
+    }
+
+    @Nested
+    class ValidateAndRotate {
+
+        @Test
+        void validateAndRotate_activeToken_revokesItAsRotatedAndIssuesNew() {
+            RefreshToken token = activeToken();
+            when(repository.revokeIfActive(eq(token.getId()), any(Instant.class), eq(RevocationReason.ROTATED)))
+                    .thenReturn(1);
+
+            RotatedToken result = refreshTokenService.validateAndRotate(RAW);
+
+            assertThat(result.userId()).isEqualTo(userId);
+            assertThat(result.newRefreshToken()).isNotBlank().isNotEqualTo(RAW);
+            verify(repository).save(tokenCaptor.capture()); // the new token, via issue()
+            assertThat(tokenCaptor.getValue().getTokenHash()).isEqualTo(TokenUtils.hash(result.newRefreshToken()));
+        }
+
+        @Test
+        void validateAndRotate_concurrentRotationWonTheUpdate_throwsInvalidTokenAndRevokesNothingElse() {
+            RefreshToken token = activeToken();
+            // another request rotated the same token between our read and our conditional update
+            when(repository.revokeIfActive(eq(token.getId()), any(Instant.class), eq(RevocationReason.ROTATED)))
+                    .thenReturn(0);
+
+            assertThatThrownBy(() -> refreshTokenService.validateAndRotate(RAW))
+                    .isInstanceOf(InvalidTokenException.class);
+
+            verify(repository, never()).save(any());
+            verify(repository, never()).revokeAllForUser(any(), any(), any());
+        }
+
+        @Test
+        void validateAndRotate_unknownToken_throwsInvalidToken() {
+            when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> refreshTokenService.validateAndRotate("garbage"))
+                    .isInstanceOf(InvalidTokenException.class);
+        }
+
+        @Test
+        void validateAndRotate_expiredToken_throwsInvalidTokenWithoutRevoking() {
+            storedToken(Instant.now().minus(Duration.ofMinutes(1)), null, null);
+
+            assertThatThrownBy(() -> refreshTokenService.validateAndRotate(RAW))
+                    .isInstanceOf(InvalidTokenException.class);
+
+            verify(repository, never()).revokeIfActive(any(), any(), any());
+            verify(repository, never()).save(any());
+        }
+
+        @Test
+        void validateAndRotate_rotatedWithinGracePeriod_throwsInvalidTokenAndKeepsOtherSessions() {
+            revokedToken(Duration.ofSeconds(5), RevocationReason.ROTATED);
+
+            assertThatThrownBy(() -> refreshTokenService.validateAndRotate(RAW))
+                    .isInstanceOf(InvalidTokenException.class);
+
+            verify(repository, never()).revokeAllForUser(any(), any(), any());
+        }
+
+        @Test
+        void validateAndRotate_rotatedOutsideGracePeriod_isReuseAndRevokesAllSessions() {
+            revokedToken(RefreshTokenService.ROTATION_GRACE_PERIOD.plusSeconds(1), RevocationReason.ROTATED);
+
+            assertThatThrownBy(() -> refreshTokenService.validateAndRotate(RAW))
+                    .isInstanceOf(TokenReuseDetectedException.class);
+
+            verify(repository).revokeAllForUser(eq(userId), any(Instant.class), eq(RevocationReason.REUSE));
+        }
+
+        @Test
+        void validateAndRotate_revokedBeforeReasonsExisted_isTreatedAsReuse() {
+            revokedToken(Duration.ofSeconds(5), null);
+
+            assertThatThrownBy(() -> refreshTokenService.validateAndRotate(RAW))
+                    .isInstanceOf(TokenReuseDetectedException.class);
+
+            verify(repository).revokeAllForUser(eq(userId), any(Instant.class), eq(RevocationReason.REUSE));
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = RevocationReason.class, names = { "LOGOUT", "PASSWORD_RESET", "REUSE" })
+        void validateAndRotate_sessionAlreadyEnded_throwsInvalidTokenWithoutRevokingAgain(RevocationReason reason) {
+            // well outside the grace window: these are never treated as theft
+            revokedToken(Duration.ofHours(1), reason);
+
+            assertThatThrownBy(() -> refreshTokenService.validateAndRotate(RAW))
+                    .isInstanceOf(InvalidTokenException.class);
+
+            verify(repository, never()).revokeAllForUser(any(), any(), any());
+        }
+    }
+
+    @Nested
+    class Revoke {
+
+        @Test
+        void revoke_knownToken_revokesOnlyItAsLogout() {
+            RefreshToken token = activeToken();
+
+            refreshTokenService.revoke(RAW);
+
+            // conditional update: a no-op if the token was already revoked
+            verify(repository).revokeIfActive(eq(token.getId()), any(Instant.class), eq(RevocationReason.LOGOUT));
+            verify(repository, never()).revokeAllForUser(any(), any(), any());
+        }
+
+        @Test
+        void revoke_unknownToken_isANoOp() {
+            when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+
+            refreshTokenService.revoke("unknown-token");
+
+            verify(repository, never()).revokeIfActive(any(), any(), any());
+            verify(repository, never()).revokeAllForUser(any(), any(), any());
+        }
     }
 
     @Test
-    void validateAndRotate_validToken_revokesOldAndIssuesNew() {
-        String rawToken = "valid-raw-token";
-        RefreshToken storedToken = buildToken(rawToken, Instant.now().plus(Duration.ofDays(1)), null);
+    void revokeAllForUser_delegatesWithReason() {
+        refreshTokenService.revokeAllForUser(userId, RevocationReason.PASSWORD_RESET);
 
-        when(repository.findByTokenHash(TokenUtils.hash(rawToken))).thenReturn(Optional.of(storedToken));
-
-        RotatedToken result = refreshTokenService.validateAndRotate(rawToken);
-
-        assertThat(storedToken.getRevokedAt()).isNotNull();
-        assertThat(result.userId()).isEqualTo(userId);
-        assertThat(result.newRefreshToken()).isNotBlank();
-        assertThat(result.newRefreshToken()).isNotEqualTo(rawToken);
-
-        // save called twice: once to revoke the old token, once inside issue() for the
-        // new one
-        verify(repository, times(2)).save(any());
-    }
-
-    @Test
-    void validateAndRotate_unknownToken_throwsInvalidTokenException() {
-        when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> refreshTokenService.validateAndRotate("garbage"))
-                .isInstanceOf(InvalidTokenException.class);
-    }
-
-    @Test
-    void validateAndRotate_expiredToken_throwsInvalidTokenException() {
-        String rawToken = "expired-token";
-        RefreshToken expiredToken = buildToken(rawToken, Instant.now().minus(Duration.ofMinutes(1)), null);
-
-        when(repository.findByTokenHash(TokenUtils.hash(rawToken))).thenReturn(Optional.of(expiredToken));
-
-        assertThatThrownBy(() -> refreshTokenService.validateAndRotate(rawToken))
-                .isInstanceOf(InvalidTokenException.class);
-
-        verify(repository, never()).save(any());
-    }
-
-    @Test
-    void validateAndRotate_revokedToken_throwsReuseExceptionAndRevokesAllUserTokens() {
-        String rawToken = "reused-token";
-        RefreshToken revokedToken = buildToken(
-                rawToken, Instant.now().plus(Duration.ofDays(1)), Instant.now().minus(Duration.ofMinutes(1)));
-
-        when(repository.findByTokenHash(TokenUtils.hash(rawToken))).thenReturn(Optional.of(revokedToken));
-
-        assertThatThrownBy(() -> refreshTokenService.validateAndRotate(rawToken))
-                .isInstanceOf(TokenReuseDetectedException.class);
-
-        verify(repository).revokeAllForUser(eq(userId), any(Instant.class));
-    }
-
-    @Test
-    void revokeAllForUser_delegatesToRepository() {
-        refreshTokenService.revokeAllForUser(userId);
-
-        verify(repository).revokeAllForUser(eq(userId), any(Instant.class));
-    }
-
-    private RefreshToken buildToken(String rawToken, Instant expiresAt, Instant revokedAt) {
-        RefreshToken token = new RefreshToken();
-        token.setUserId(userId);
-        token.setTokenHash(TokenUtils.hash(rawToken));
-        token.setExpiresAt(expiresAt);
-        token.setRevokedAt(revokedAt);
-        return token;
-    }
-
-    @Test
-    void revoke_activeToken_setsRevokedAtAndSaves() {
-        RefreshToken token = new RefreshToken();
-        token.setUserId(userId);
-        when(repository.findByTokenHash(TokenUtils.hash("raw-token"))).thenReturn(Optional.of(token));
-
-        refreshTokenService.revoke("raw-token");
-
-        verify(repository).save(token);
-        assertThat(token.getRevokedAt()).isNotNull().isBeforeOrEqualTo(Instant.now());
-    }
-
-    @Test
-    void revoke_alreadyRevokedToken_leavesItUntouched() {
-        Instant originallyRevokedAt = Instant.now().minus(Duration.ofHours(1));
-        RefreshToken token = new RefreshToken();
-        token.setRevokedAt(originallyRevokedAt);
-        when(repository.findByTokenHash(TokenUtils.hash("raw-token"))).thenReturn(Optional.of(token));
-
-        refreshTokenService.revoke("raw-token");
-
-        verify(repository, never()).save(any());
-        assertThat(token.getRevokedAt()).isEqualTo(originallyRevokedAt);
-    }
-
-    @Test
-    void revoke_unknownToken_isANoOp() {
-        when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
-
-        refreshTokenService.revoke("unknown-token");
-
-        verify(repository, never()).save(any());
-    }
-
-    @Test
-    void revoke_neverRevokesOtherSessions() {
-        when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
-
-        refreshTokenService.revoke("raw-token");
-
-        verify(repository, never()).revokeAllForUser(any(), any());
+        verify(repository).revokeAllForUser(eq(userId), any(Instant.class), eq(RevocationReason.PASSWORD_RESET));
     }
 }

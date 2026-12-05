@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import com.deli.backend.auth.dtos.ForgotPasswordRequest;
 import com.deli.backend.auth.dtos.ResetPasswordRequest;
 import com.deli.backend.auth.entities.PasswordResetToken;
+import com.deli.backend.auth.entities.RevocationReason;
 import com.deli.backend.common.EmailService;
 import com.deli.backend.common.exceptions.InvalidTokenException;
 import com.deli.backend.common.exceptions.NotFoundException;
@@ -70,7 +71,7 @@ public class PasswordResetService {
 
             // a password reset is a strong compromise-response signal — kill all existing
             // sessions
-            refreshTokenService.revokeAllForUser(user.getId());
+            refreshTokenService.revokeAllForUser(user.getId(), RevocationReason.PASSWORD_RESET);
         } catch (NotFoundException e) {
             throw new InvalidTokenException();
 

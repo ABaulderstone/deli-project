@@ -249,7 +249,8 @@ class PatchCategoryIT extends IntegrationTestSuite {
                     .when().patch(ENDPOINT, createDairy().getId())
                     .then()
                     .statusCode(403)
-                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .body("type", endsWith("/problems/csrf-token-invalid"));
         }
     }
 

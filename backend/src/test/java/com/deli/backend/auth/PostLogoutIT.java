@@ -3,6 +3,7 @@ package com.deli.backend.auth;
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 
 import java.util.Map;
 
@@ -190,7 +191,8 @@ class PostLogoutIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(403)
-                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .body("type", endsWith("/problems/csrf-token-invalid"));
 
             assertThat(isRevoked(session.refreshToken())).isFalse();
         }

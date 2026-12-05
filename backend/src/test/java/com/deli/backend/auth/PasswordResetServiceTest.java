@@ -32,6 +32,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.deli.backend.auth.dtos.ForgotPasswordRequest;
 import com.deli.backend.auth.dtos.ResetPasswordRequest;
 import com.deli.backend.auth.entities.PasswordResetToken;
+import com.deli.backend.auth.entities.RevocationReason;
 import com.deli.backend.common.EmailService;
 import com.deli.backend.common.exceptions.InvalidTokenException;
 import com.deli.backend.common.exceptions.NotFoundException;
@@ -121,7 +122,7 @@ class PasswordResetServiceTest {
         verify(userService).resetPassword(testUser.getId(), "newPassword123!");
         verify(tokenRepository).save(storedToken);
         assertThat(storedToken.getUsedAt()).isNotNull();
-        verify(refreshTokenService).revokeAllForUser(testUser.getId());
+        verify(refreshTokenService).revokeAllForUser(testUser.getId(), RevocationReason.PASSWORD_RESET);
     }
 
     @Test
@@ -137,7 +138,7 @@ class PasswordResetServiceTest {
                 .isInstanceOf(InvalidTokenException.class);
 
         verifyNoInteractions(userService);
-        verify(refreshTokenService, never()).revokeAllForUser(any());
+        verify(refreshTokenService, never()).revokeAllForUser(any(), any());
     }
 
     @Test

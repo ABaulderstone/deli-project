@@ -16,6 +16,9 @@ public enum ProblemType {
     INVALID_TOKEN("invalid-token", "Invalid or expired token", HttpStatus.UNAUTHORIZED),
     TOKEN_REUSE_DETECTED("token-reuse-detected", "Token reuse detected", HttpStatus.UNAUTHORIZED),
     ACCESS_DENIED("access-denied", "Access denied", HttpStatus.FORBIDDEN),
+    // separate from ACCESS_DENIED so a client can safely re-fetch the token and retry once,
+    // which it must never do for a real permission denial
+    CSRF_TOKEN_INVALID("csrf-token-invalid", "Missing or invalid CSRF token", HttpStatus.FORBIDDEN),
     NOT_FOUND("not-found", "Resource not found", HttpStatus.NOT_FOUND),
     CONFLICT("conflict", "Resource conflict", HttpStatus.CONFLICT);
 

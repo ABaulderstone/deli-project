@@ -30,11 +30,15 @@ Implications:
 
 Both sides must agree on these. The backend's implementation rules are in `backend/CLAUDE.md`, and the CRM's handling is in `crm/CLAUDE.md`.
 
-- **Errors** are RFC 9457 problem details (`application/problem+json`): `{ type, title, status, detail, instance }`. `type` ends in `/problems/<slug>` (e.g. `validation-error`, `conflict`, `not-found`, `access-denied`, `authentication-required`). Validation errors add `errors`: field path → messages, with nested paths like `variants[1].price`.
+- **Errors** are RFC 9457 problem details (`application/problem+json`): `{ type, title, status, detail, instance }`. `type` ends in `/problems/<slug>` (e.g. `validation-error`, `conflict`, `not-found`, `access-denied`, `csrf-token-invalid`, `authentication-required`, `invalid-token`, `token-reuse-detected`). Validation errors add `errors`: field path → messages, with nested paths like `variants[1].price`.
 - **Decimals** (money such as `price`/`wholesalePrice`, and measurements such as `unitSize`) are **2-decimal strings** in every response, e.g. `"12.50"`. Never JSON numbers. Requests may send numbers or strings.
 - **Wholesale price** appears **only in staff (CRM) responses**, behind authentication. It must never reach `/public/**`.
 - **`/public/**`** is anonymous, `GET`-only and world-readable: published (active) data only, with its own response records. It's for the storefront build, not the CRM.
-- **Auth** is cookie-based: `access_token` (15 min) and `refresh_token` (7 days, rotated with reuse detection) are `HttpOnly`. State-changing requests send the `XSRF-TOKEN` cookie value back in the `X-XSRF-TOKEN` header. `POST /auth/logout` signs out **this device only** (it revokes the refresh token in the cookie, and other sessions stay signed in), works with an expired access token, and always returns 200 and clears the cookies. How the CRM's fetch client handles CSRF and refresh is still being designed (see ideation: fetch-client-cookies-csrf).
+- **Auth** is cookie-based: `access_token` (15 min) and `refresh_token` (7 days, rotated on every refresh) are `HttpOnly`.
+  - **CSRF:** state-changing requests send the `XSRF-TOKEN` cookie value back in the `X-XSRF-TOKEN` header. **`GET /auth/csrf`** (anonymous, 204) makes sure the cookie exists; the CRM calls it on startup. A CSRF failure is **`403 csrf-token-invalid`**, distinct from **`403 access-denied`**, so a client may re-fetch the token and retry once on the former, and must never retry the latter.
+  - **Refresh (`POST /auth/refresh`):** only one caller can rotate a given token. A token rotated **within the last 30 seconds** (another tab won, or the response was lost), or one revoked by logout or password reset, gets **`401 invalid-token`** and nothing else is revoked. Replaying a token rotated **longer ago** is treated as theft: **`401 token-reuse-detected`**, and every session for that user ends.
+  - **Logout (`POST /auth/logout`)** signs out **this device only** (it revokes the refresh token in the cookie, and other sessions stay signed in), works with an expired access token, and always returns 200 and clears the cookies.
+  - The CRM fetch client's handling (single-flight refresh, a cross-tab lock, the CSRF retry) is designed in ideation (fetch-client-cookies-csrf) and implemented in CRM Phase 2.
 
 ## Ideation notes
 

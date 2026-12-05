@@ -2,12 +2,12 @@ package com.deli.backend.auth;
 
 import java.time.Duration;
 import java.time.Instant;
-
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
 import com.deli.backend.auth.entities.RefreshToken;
+import com.deli.backend.auth.entities.RevocationReason;
 import com.deli.backend.common.exceptions.InvalidTokenException;
 import com.deli.backend.common.exceptions.TokenReuseDetectedException;
 
@@ -18,6 +18,14 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository repository;
     private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
+
+    /**
+     * How long a just-rotated token is tolerated before reusing it counts as theft. It covers two
+     * benign cases: two tabs refreshing at once with the same cookie, and a refresh response lost
+     * on the network (the server rotated, the client never got the new cookie). Inside the window
+     * the caller just gets 401 and nothing else is revoked.
+     */
+    static final Duration ROTATION_GRACE_PERIOD = Duration.ofSeconds(30);
 
     public RefreshTokenService(RefreshTokenRepository repository) {
         this.repository = repository;
@@ -35,28 +43,57 @@ public class RefreshTokenService {
         return raw;
     }
 
+    /**
+     * Exchanges a refresh token for a new one. Only one caller can ever rotate a given token: the
+     * revocation is a conditional update, so a concurrent second request loses cleanly (401) instead
+     * of also getting a valid successor.
+     */
     @Transactional(dontRollbackOn = TokenReuseDetectedException.class)
     public RotatedToken validateAndRotate(String rawToken) {
         RefreshToken token = repository.findByTokenHash(TokenUtils.hash(rawToken))
-                .orElseThrow(() -> new InvalidTokenException("No token found"));
+                .orElseThrow(() -> new InvalidTokenException("Refresh token not recognised"));
+
+        Instant now = Instant.now();
 
         if (token.getRevokedAt() != null) {
-            // token was already rotated away once — this is a reused token,
-            // which only happens if a copy exists somewhere it shouldn't
-            revokeAllForUser(token.getUserId());
-            throw new TokenReuseDetectedException("Refresh token reuse detected");
+            rejectRevoked(token, now);
         }
 
-        if (token.getExpiresAt().isBefore(Instant.now())) {
+        if (token.getExpiresAt().isBefore(now)) {
             throw new InvalidTokenException("Refresh token expired");
         }
 
-        token.setRevokedAt(Instant.now());
-        repository.save(token);
+        int revoked = repository.revokeIfActive(token.getId(), now, RevocationReason.ROTATED);
+        if (revoked == 0) {
+            // a concurrent request with the same token rotated it between our read and our update:
+            // the same benign race as the grace window, so reject without revoking anything else
+            throw new InvalidTokenException("Refresh token was just used");
+        }
 
-        String newRawToken = issue(token.getUserId());
+        return new RotatedToken(token.getUserId(), issue(token.getUserId()));
+    }
 
-        return new RotatedToken(token.getUserId(), newRawToken);
+    /** Always throws. Decides whether a revoked token is a benign leftover or a sign of theft. */
+    private void rejectRevoked(RefreshToken token, Instant now) {
+        RevocationReason reason = token.getRevokedReason();
+
+        if (reason == RevocationReason.ROTATED
+                && token.getRevokedAt().isAfter(now.minus(ROTATION_GRACE_PERIOD))) {
+            throw new InvalidTokenException("Refresh token was just used");
+        }
+
+        if (reason == RevocationReason.LOGOUT
+                || reason == RevocationReason.PASSWORD_RESET
+                || reason == RevocationReason.REUSE) {
+            // the session already ended deliberately (or was already shut down for reuse): nothing
+            // left to protect by revoking again
+            throw new InvalidTokenException("Refresh token has been revoked");
+        }
+
+        // rotated away outside the grace window, or revoked before reasons existed: someone is
+        // replaying an old token, so end every session for this user
+        revokeAllForUser(token.getUserId(), RevocationReason.REUSE);
+        throw new TokenReuseDetectedException("Refresh token reuse detected");
     }
 
     /**
@@ -66,15 +103,12 @@ public class RefreshTokenService {
     @Transactional
     public void revoke(String rawToken) {
         repository.findByTokenHash(TokenUtils.hash(rawToken))
-                .filter(token -> token.getRevokedAt() == null)
-                .ifPresent(token -> {
-                    token.setRevokedAt(Instant.now());
-                    repository.save(token);
-                });
+                .ifPresent(token -> repository.revokeIfActive(token.getId(), Instant.now(), RevocationReason.LOGOUT));
     }
 
-    public void revokeAllForUser(UUID userId) {
-        repository.revokeAllForUser(userId, Instant.now());
+    /** Ends every active session for the user, recording why. */
+    public void revokeAllForUser(UUID userId, RevocationReason reason) {
+        repository.revokeAllForUser(userId, Instant.now(), reason);
     }
 
 }

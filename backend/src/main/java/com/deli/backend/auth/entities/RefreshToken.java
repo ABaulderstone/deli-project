@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -26,6 +28,10 @@ public class RefreshToken {
     private Instant expiresAt;
 
     private Instant revokedAt; // null = active
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private RevocationReason revokedReason; // null = active, or revoked before V4
 
     private Instant createdAt = Instant.now();
 
@@ -70,6 +76,14 @@ public class RefreshToken {
 
     public void setRevokedAt(Instant revokedAt) {
         this.revokedAt = revokedAt;
+    }
+
+    public RevocationReason getRevokedReason() {
+        return revokedReason;
+    }
+
+    public void setRevokedReason(RevocationReason revokedReason) {
+        this.revokedReason = revokedReason;
     }
 
     public Instant getCreatedAt() {
