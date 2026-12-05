@@ -74,6 +74,32 @@ class PostLoginIT extends IntegrationTestSuite {
         }
     }
 
+    /**
+     * /auth/login is CSRF-exempt. What stops a cross-site page forcing a login ("login CSRF") is
+     * that it only accepts application/json: a plain HTML form can only send text/plain,
+     * form-urlencoded or multipart without a CORS preflight, and a foreign origin fails the
+     * preflight. Keep these rejected.
+     */
+    @Nested
+    class WithNonJsonBody {
+
+        @ParameterizedTest
+        @ValueSource(strings = { "text/plain", "application/x-www-form-urlencoded" })
+        void simpleRequestContentType_returns415AndSetsNoAuthCookies(String contentType) {
+            User user = createUser();
+
+            Response response = spec()
+                    .build()
+                    .contentType(contentType)
+                    .body("{\"email\":\"" + user.getEmail() + "\",\"password\":\"" + PASSWORD + "\"}")
+                    .when().post(ENDPOINT);
+
+            assertThat(response.statusCode()).isEqualTo(415);
+            assertThat(response.headers().getValues("Set-Cookie"))
+                    .noneMatch(header -> header.startsWith("access_token=") || header.startsWith("refresh_token="));
+        }
+    }
+
     @Nested
     class WithInvalidCredentials {
 

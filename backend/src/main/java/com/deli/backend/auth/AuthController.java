@@ -9,6 +9,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -75,11 +76,11 @@ public class AuthController {
         // Covering the edge case a user has been deleted or disabled but their refresh
         // token is still valid
 
+        // 401 rather than 404 for a deleted user, so the response doesn't reveal whether they exist
         User user = userService.findById(rotated.userId())
-                .orElseThrow(() -> new InvalidTokenException()); // 401 rather than 404 to not expose
-                                                                 // user not existing
+                .orElseThrow(() -> new InvalidTokenException("Refresh token is no longer valid"));
         if (!user.isActive()) {
-            throw new InvalidTokenException();
+            throw new InvalidTokenException("Refresh token is no longer valid");
         }
 
         String newAccessToken = jwtService.generateAccessToken(user);
@@ -94,6 +95,16 @@ public class AuthController {
      * applies), so an expired access token can't block signing out. Holding the refresh cookie is
      * what proves the session is yours. With no cookie it just clears cookies.
      */
+    /**
+     * Makes sure the caller has an XSRF-TOKEN cookie. The work is done by CsrfCookieFilter, which
+     * issues the cookie on any response that lacks one; this endpoint just gives the CRM a cheap,
+     * explicit call to make on startup (including on logged-out pages like forgot-password).
+     */
+    @GetMapping("/csrf")
+    public ResponseEntity<Void> csrf() {
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             @CookieValue(name = "refresh_token", required = false) String refreshToken,

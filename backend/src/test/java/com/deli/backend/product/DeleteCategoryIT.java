@@ -81,7 +81,8 @@ class DeleteCategoryIT extends IntegrationTestSuite {
                     .when().delete(ENDPOINT, category.getId())
                     .then()
                     .statusCode(403)
-                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .body("type", endsWith("/problems/csrf-token-invalid"));
 
             assertThat(exists(category)).isTrue();
         }

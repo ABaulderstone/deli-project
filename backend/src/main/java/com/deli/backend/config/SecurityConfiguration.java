@@ -75,6 +75,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/auth/login", "/auth/forgot-password", "/auth/reset-password",
                                 "/auth/refresh", "/auth/logout")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/auth/csrf").permitAll()
                         // anonymous, world-readable storefront data: GET only, so a write endpoint
                         // added under /public can never become anonymous by accident
                         .requestMatchers(HttpMethod.GET, "/public/**").permitAll()

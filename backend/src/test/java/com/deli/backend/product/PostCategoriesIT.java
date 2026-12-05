@@ -117,7 +117,8 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(403)
-                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .body("type", endsWith("/problems/csrf-token-invalid"));
         }
     }
 
