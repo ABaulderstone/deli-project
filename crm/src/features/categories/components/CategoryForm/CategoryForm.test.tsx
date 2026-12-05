@@ -121,6 +121,14 @@ describe("CategoryForm", () => {
       expect(screen.getByRole("switch", { name: "Active" })).toBeChecked();
     });
 
+    it("explains how sort order works", () => {
+      renderForm("edit", existing);
+
+      expect(screen.getByLabelText("Sort order")).toHaveAccessibleDescription(
+        "Lower numbers come first. Categories with the same number are sorted by name.",
+      );
+    });
+
     it("explains that clearing the slug regenerates it", async () => {
       const { user } = renderForm("edit", existing);
 

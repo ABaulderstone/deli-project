@@ -61,6 +61,7 @@ export default function CategoryForm({
           <Input
             label="Sort order"
             inputMode="numeric"
+            hint="Lower numbers come first. Categories with the same number are sorted by name."
             error={errors.sortOrder?.message}
             {...register("sortOrder")}
           />
