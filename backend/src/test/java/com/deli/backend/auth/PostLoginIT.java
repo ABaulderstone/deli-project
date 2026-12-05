@@ -2,6 +2,7 @@ package com.deli.backend.auth;
 
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
@@ -10,13 +11,18 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 import com.deli.backend.common.IntegrationTestSuite;
+import com.deli.backend.common.SetCookieHeaders;
 import com.deli.backend.common.TestFixture;
 import com.deli.backend.common.factory.user.UserFactoryOptions;
 import com.deli.backend.user.entities.User;
+
+import io.restassured.response.Response;
 
 class PostLoginIT extends IntegrationTestSuite {
 
@@ -48,6 +54,23 @@ class PostLoginIT extends IntegrationTestSuite {
                     .statusCode(200)
                     .cookie("access_token", notNullValue())
                     .cookie("refresh_token", notNullValue());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = { "access_token", "refresh_token" })
+        void authCookies_areSecureHttpOnlyStrictAndHostOnly(String cookieName) {
+            User user = createUser();
+
+            Response response = spec()
+                    .build()
+                    .body(Map.of("email", user.getEmail(), "password", PASSWORD))
+                    .when().post(ENDPOINT);
+
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(SetCookieHeaders.attributes(response, cookieName))
+                    .contains("Secure", "HttpOnly", "SameSite=Strict", "Path=/")
+                    // host-only: a Domain attribute would also send the JWT to every sibling subdomain
+                    .noneMatch(attribute -> attribute.regionMatches(true, 0, "Domain=", 0, 7));
         }
     }
 

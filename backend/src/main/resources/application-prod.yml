@@ -17,6 +17,23 @@ spring:
             enable: true
 
 app:
+  # SITE_DOMAIN is the real registrable domain (the name isn't decided yet; docs use deli.com as a
+  # placeholder). The values below derive from it for the standard layout: api.<domain> (this
+  # backend), crm.<domain> (CRM), <domain> (storefront). Set a specific env var to override one.
+  # SITE_DOMAIN itself has no fallback on purpose: if it's missing, startup fails instead of
+  # shipping a wrong origin, cookie domain or link.
+  frontend:
+    reset-password-url: ${FRONTEND_RESET_PASSWORD_URL:https://crm.${SITE_DOMAIN}/reset-password}
+  cookies:
+    secure: true
+    # parent domain, so crm.<domain> can read the XSRF-TOKEN cookie set by api.<domain>
+    csrf-domain: ${CSRF_COOKIE_DOMAIN:${SITE_DOMAIN}}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://crm.${SITE_DOMAIN}} # comma-separated when overriding
+  mail:
+    from: ${MAIL_FROM:no-reply@${SITE_DOMAIN}}
+  problems:
+    base-uri: ${PROBLEMS_BASE_URI:https://api.${SITE_DOMAIN}/problems/}
   jwt:
     secret: ${JWT_SECRET}
   s3:

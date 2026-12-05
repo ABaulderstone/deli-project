@@ -23,6 +23,13 @@ server:
   port: 8080
 
 app:
+  cookies:
+    # Secure flag on auth + CSRF cookies; only local dev (plain HTTP) turns this off
+    secure: true
+    # csrf-domain: unset = host-only XSRF-TOKEN cookie (set per profile when the SPA is on a sibling subdomain)
+  # cors.allowed-origins has no default: every profile must list its frontend origin(s) explicitly
+  mail:
+    from: no-reply@localhost # dev/test (Mailpit accepts anything); prod derives it from SITE_DOMAIN
   problems:
     # base for RFC 9457 problem "type" URIs (base + slug, e.g. .../problems/invalid-token)
     base-uri: ${PROBLEMS_BASE_URI:https://deli.example/problems/}

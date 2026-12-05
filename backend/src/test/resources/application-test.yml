@@ -28,6 +28,12 @@ spring:
 app:
   frontend:
     reset-password-url: http://localhost:5173/reset-password
+  # production-shaped so the cookie/CORS ITs exercise the real prod behaviour
+  cookies:
+    secure: true
+    csrf-domain: deli.test
+  cors:
+    allowed-origins: https://crm.deli.test
   jwt:
     secret: ${JWT_SECRET}
   s3:

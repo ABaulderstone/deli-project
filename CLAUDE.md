@@ -4,6 +4,38 @@ Deli project. Right now it's only the backend, in `backend/`: Spring Boot 4.1 on
 
 Run all commands from `backend/`. The Makefile loads `.env`, so copy `.env.example` to `.env` before you start.
 
+## Deployment
+
+Planned production layout. All three are publicly reachable, and staff access is protected by login.
+
+> **`deli.com` is a placeholder.** The real domain hasn't been chosen. Everywhere in these docs, read `deli.com` as "the site's domain". Code and config must **never** hard-code it: prod takes it from the `SITE_DOMAIN` env var (see the table below). Tests use `deli.test`.
+
+| Host | What | Talks to the API how |
+|------|------|----------------------|
+| `api.deli.com` | This backend | n/a |
+| `crm.deli.com` | React + react-hook-form staff app | From the browser, with cookie auth (JWT cookies + CSRF) and CORS credentials |
+| `deli.com` | Astro static storefront, built on hosted CI | **Only at build time**, with a machine credential. Customers' browsers never call the API. |
+
+Implications:
+- The CRM and the API are **same-site** (`deli.com`), so `SameSite=Strict` auth cookies still flow, but they are **cross-origin**. CORS must allow `https://crm.deli.com` with credentials.
+- The CSRF cookie is set by `api.deli.com`. JavaScript on `crm.deli.com` can only read it if the cookie is scoped to `.deli.com`, or if the token is exposed another way. Auth cookies (`access_token`, `refresh_token`) must stay **host-only** on `api.deli.com`, never `.deli.com`.
+- Environment-specific values belong in config per profile, never hard-coded. They're bound to validated records in `config/`:
+
+In prod, **`SITE_DOMAIN` is required and has no fallback**: startup fails if it's missing. Each setting below derives from it for the standard `api.`/`crm.` layout, and the named env var overrides it.
+
+| Property | Used by | dev | test | prod default (override env var) |
+|----------|---------|-----|------|------|
+| `app.cors.allowed-origins` | `CorsProperties` (exact origins only, validated at startup) | `http://localhost:5173` | `https://crm.deli.test` | `https://crm.${SITE_DOMAIN}` (`CORS_ALLOWED_ORIGINS`, comma-separated) |
+| `app.cookies.secure` | `CookieProperties` (default `true`) | `false` | `true` | `true` |
+| `app.cookies.csrf-domain` | `CookieProperties` (blank means host-only) | unset (cookies ignore ports) | `deli.test` | `${SITE_DOMAIN}` (`CSRF_COOKIE_DOMAIN`) |
+| `app.frontend.reset-password-url` | `EmailService` | `http://localhost:5173/reset-password` | same | `https://crm.${SITE_DOMAIN}/reset-password` (`FRONTEND_RESET_PASSWORD_URL`) |
+| `app.mail.from` | `EmailService` | `no-reply@localhost` | same | `no-reply@${SITE_DOMAIN}` (`MAIL_FROM`) |
+| `app.problems.base-uri` | `ProblemDetailFactory` | `https://deli.example/problems/` | same | `https://api.${SITE_DOMAIN}/problems/` (`PROBLEMS_BASE_URI`) |
+
+`config/ProdConfigTest` resolves `application-prod.yml` against fake env vars, so changes to this derivation are tested without starting the app.
+
+- The test profile is **production-shaped** (Secure cookies, a CSRF cookie domain, an https origin), so `CorsIT`, `CsrfCookieIT` and `PostLoginIT` check real production behaviour. To assert cookie attributes, read the raw `Set-Cookie` headers with `common/SetCookieHeaders`.
+
 ## Ideation notes
 
 `ideation/` (gitignored) holds local notes from idea discussions, one markdown file per idea, listed in `ideation/README.md`. Read the relevant file before picking up an idea we've discussed before, and update it when the discussion moves on. Never commit it.
@@ -46,9 +78,9 @@ Conventions:
 - **Constructor injection only.** Don't use field `@Autowired` in main code.
 - **Request DTOs** are records with Jakarta validation annotations. They normalize input in the compact constructor (`TextNormalizer.clean(...)`) and map to entities with a static `toEntity(...)`. Controllers take `@RequestBody @Valid`.
 - **Response DTOs** are records built with a static `from(entity)`, e.g. `UserResponse` and `CategoryResponse`. Controllers never return JPA entities: they can leak fields (`User` has the password hash) and tie the API shape to the schema.
-- **Wholesale price**: `ProductVariant.wholesalePrice` can be included in both public and admin API responses. The frontend is an Astro static site, rebuilt whenever the backend changes, so browsers never call the API directly. Two things must stay true for this to be safe:
-  - The backend isn't reachable from the internet, or the endpoints that return the price aren't open to anonymous callers.
-  - The Astro build never renders the price, or passes it as props into interactive components (`client:*`). Those props are serialized into the page HTML.
+- **Wholesale price**: `ProductVariant.wholesalePrice` can appear in **staff (CRM) responses**. The API is internet-facing (see Deployment), so it's protected only by authentication:
+  - **Never return it from an anonymous endpoint.** `/public/**` is `permitAll`, so nothing price-bearing goes there.
+  - The storefront build reads data with its own credential and endpoints (planned: `/site/**`). Their response records should leave `wholesalePrice` out. Astro serializes props passed to `client:*` components into the page HTML, so anything the build fetches can end up public.
 - **Authorization** goes on controller methods with `@PreAuthorize("hasRole('ADMIN')")`. Roles are in `auth/Role`.
 - Put `@Transactional` on service methods that write.
 - **Schema changes** go in a new Flyway migration, `src/main/resources/db/migration/V{n}__description.sql`. Never edit a migration that has already been applied. Hibernate runs with `ddl-auto: validate`, so entities must match the schema.

@@ -1,0 +1,79 @@
+package com.deli.backend.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.ClassPathResource;
+
+/**
+ * Resolves {@code application-prod.yml} against fake env vars, without starting the app, to check
+ * that the domain-dependent settings derive from {@code SITE_DOMAIN}, that each specific variable
+ * still overrides its setting, and that a missing {@code SITE_DOMAIN} fails instead of falling back.
+ */
+class ProdConfigTest {
+
+    private static StandardEnvironment prodEnvironment(Map<String, Object> envVars) throws IOException {
+        StandardEnvironment environment = new StandardEnvironment();
+        // drop real system env/properties so the test only sees what it passes in
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        new YamlPropertySourceLoader()
+                .load("application-prod.yml", new ClassPathResource("application-prod.yml"))
+                .forEach(environment.getPropertySources()::addLast);
+        environment.getPropertySources().addFirst(new MapPropertySource("fake-env", envVars));
+        return environment;
+    }
+
+    @Test
+    void siteDomainOnly_derivesTheStandardLayout() throws IOException {
+        StandardEnvironment env = prodEnvironment(Map.of("SITE_DOMAIN", "example.org"));
+
+        assertThat(env.getProperty("app.cors.allowed-origins")).isEqualTo("https://crm.example.org");
+        assertThat(env.getProperty("app.cookies.csrf-domain")).isEqualTo("example.org");
+        assertThat(env.getProperty("app.cookies.secure")).isEqualTo("true");
+        assertThat(env.getProperty("app.frontend.reset-password-url"))
+                .isEqualTo("https://crm.example.org/reset-password");
+        assertThat(env.getProperty("app.mail.from")).isEqualTo("no-reply@example.org");
+        assertThat(env.getProperty("app.problems.base-uri")).isEqualTo("https://api.example.org/problems/");
+    }
+
+    @Test
+    void specificVariables_overrideTheDerivedValues() throws IOException {
+        Map<String, Object> envVars = new HashMap<>();
+        envVars.put("SITE_DOMAIN", "example.org");
+        envVars.put("CORS_ALLOWED_ORIGINS", "https://admin.other.net,https://crm.example.org");
+        envVars.put("CSRF_COOKIE_DOMAIN", "other.net");
+        envVars.put("FRONTEND_RESET_PASSWORD_URL", "https://admin.other.net/reset");
+        envVars.put("MAIL_FROM", "hello@other.net");
+        envVars.put("PROBLEMS_BASE_URI", "https://docs.other.net/problems/");
+        StandardEnvironment env = prodEnvironment(envVars);
+
+        assertThat(env.getProperty("app.cors.allowed-origins"))
+                .isEqualTo("https://admin.other.net,https://crm.example.org");
+        assertThat(env.getProperty("app.cookies.csrf-domain")).isEqualTo("other.net");
+        assertThat(env.getProperty("app.frontend.reset-password-url")).isEqualTo("https://admin.other.net/reset");
+        assertThat(env.getProperty("app.mail.from")).isEqualTo("hello@other.net");
+        assertThat(env.getProperty("app.problems.base-uri")).isEqualTo("https://docs.other.net/problems/");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "app.cors.allowed-origins", "app.cookies.csrf-domain", "app.frontend.reset-password-url",
+            "app.mail.from", "app.problems.base-uri" })
+    void missingSiteDomain_failsInsteadOfFallingBack(String property) throws IOException {
+        StandardEnvironment env = prodEnvironment(Map.of());
+
+        assertThatThrownBy(() -> env.getProperty(property))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SITE_DOMAIN");
+    }
+}

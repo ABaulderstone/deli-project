@@ -2,6 +2,7 @@ package com.deli.backend.config;
 
 import java.util.List;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -33,20 +34,25 @@ import com.deli.backend.auth.RestAuthEntryPoint;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-
+@EnableConfigurationProperties({ CookieProperties.class, CorsProperties.class })
 public class SecurityConfiguration {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final CsrfCookieFilter csrfCookieFilter;
     private final RestAccessDeniedHandler accessDeniedHandler;
     private final RestAuthEntryPoint authEntryPoint;
+    private final CookieProperties cookieProperties;
+    private final CorsProperties corsProperties;
 
     public SecurityConfiguration(JwtAuthFilter jwtAuthFilter, CsrfCookieFilter csrfCookieFilter,
-            RestAccessDeniedHandler accessDeniedHandler, RestAuthEntryPoint authEntryPoint) {
+            RestAccessDeniedHandler accessDeniedHandler, RestAuthEntryPoint authEntryPoint,
+            CookieProperties cookieProperties, CorsProperties corsProperties) {
         this.jwtAuthFilter = jwtAuthFilter;
         this.csrfCookieFilter = csrfCookieFilter;
         this.accessDeniedHandler = accessDeniedHandler;
         this.authEntryPoint = authEntryPoint;
+        this.cookieProperties = cookieProperties;
+        this.corsProperties = corsProperties;
     }
 
     @Bean
@@ -82,7 +88,7 @@ public class SecurityConfiguration {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("https://admin.yourdeli.com"));
+        config.setAllowedOrigins(corsProperties.allowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         config.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN"));
         config.setAllowCredentials(true);
@@ -102,8 +108,21 @@ public class SecurityConfiguration {
         return config.getAuthenticationManager();
     }
 
+    /**
+     * Double-submit CSRF: the SPA reads {@code XSRF-TOKEN} (hence not HttpOnly) and echoes it in
+     * {@code X-XSRF-TOKEN}. {@code Secure} is set from config rather than {@code request.isSecure()},
+     * so it stays correct behind a TLS-terminating proxy. The domain is widened only when configured,
+     * so the CRM on a sibling subdomain can read the cookie. Auth cookies stay host-only.
+     */
     @Bean
     public CsrfTokenRepository csrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieCustomizer(cookie -> {
+            cookie.secure(cookieProperties.secure()).sameSite("Strict");
+            if (cookieProperties.csrfDomain() != null) {
+                cookie.domain(cookieProperties.csrfDomain());
+            }
+        });
+        return repository;
     }
 }

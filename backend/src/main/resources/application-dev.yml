@@ -17,6 +17,11 @@ spring:
 app:
   frontend:
     reset-password-url: http://localhost:5173/reset-password
+  cookies:
+    secure: false # plain HTTP on localhost
+    # no csrf-domain: cookies ignore ports, so the CRM on :5173 can already read the API's (:8080) cookie
+  cors:
+    allowed-origins: http://localhost:5173
   jwt:
     secret: ${JWT_SECRET}
   s3:
