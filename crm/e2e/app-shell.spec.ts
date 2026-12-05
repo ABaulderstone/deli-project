@@ -15,8 +15,11 @@ test.describe("app shell", () => {
       "Categories",
       "Products",
     ]);
-    // the shell makes no API calls yet: anything here would be an unexpected request
-    expect(api.requests).toEqual([]);
+    // the only call the shell makes is the session check
+    expect(api.requests.map((r) => `${r.method} ${r.path}`)).toEqual([
+      "GET /users/current",
+    ]);
+    await expect(page.getByText("Dev Editor")).toBeVisible();
   });
 
   test("navigates between sections and updates the URL and active link", async ({
@@ -69,18 +72,6 @@ test.describe("app shell", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Dashboard" }),
     ).toBeVisible();
-  });
-
-  test("login page has no app navigation", async ({ page }) => {
-    await mockApi(page);
-    await page.goto("/login");
-
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Sign in to Deli CRM" }),
-    ).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(
-      0,
-    );
   });
 
   test("on a phone-width screen the navigation is still reachable", async ({

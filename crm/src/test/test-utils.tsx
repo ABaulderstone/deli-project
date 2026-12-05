@@ -6,13 +6,13 @@ import { createQueryClient } from "../lib/query-client";
 import { routes } from "../app/routes";
 
 /**
- * Renders the real route tree at `path`, with a fresh QueryClient per test so cached data
- * never leaks between tests. Use for page-level and navigation tests. Components are still
- * tested on their own with plain `render`.
+ * Renders the real route tree at `path`, with a fresh QueryClient per test so cached data never
+ * leaks between tests (retries happen immediately). Mock the API first with `mockFetch(...)`.
+ * Pages behind the auth guard need a signed-in user, e.g. `mockFetch({ ...signedIn() })`.
  */
 export function renderRoute(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  const queryClient = createQueryClient();
+  const queryClient = createQueryClient({ retryDelay: 0 });
   const user = userEvent.setup();
 
   render(

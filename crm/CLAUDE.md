@@ -17,6 +17,7 @@ npx prettier --write . # format (CI runs `prettier --check .`)
 npm test               # Vitest in watch mode; `npx vitest run` for a single run
 npm run test:e2e       # Playwright (starts its own Vite on :5174, API fully mocked)
 npm run test:e2e:ui    # Playwright UI mode
+npm run test:smoke     # Playwright against the REAL backend (local only): first `make up` + `make run` in backend/
 npm run storybook      # Storybook on :6006
 ```
 
@@ -34,7 +35,8 @@ app/
   router.ts              # createBrowserRouter(routes)
   navigation.ts          # primary nav items, in order
   AppShell/              # signed-in layout: header, nav (sidebar ≥ md, bar below), <Outlet/>
-lib/                     # cross-cutting, framework-light: query-client, (Phase 2) api client, utils
+lib/                     # cross-cutting, framework-light: query-client, form-errors, utils
+  api/                   #   client.ts (the only way to call the API), api-error, auth-events, locks, cookies
 ui/components/<Comp>/    # the design system: Comp.tsx + Comp.stories.tsx + Comp.test.tsx
 features/<feature>/      # (from Phase 3) everything for one domain area
   api/                   #   <feature>-api.ts, <feature>-mappers.ts (+ tests)
@@ -43,6 +45,7 @@ features/<feature>/      # (from Phase 3) everything for one domain area
   types.ts               #   *Response (wire) types + domain types
 pages/<Page>/            # route components: compose features and ui, little logic of their own
 test/test-utils.tsx      # renderRoute(path): the real route tree in a memory router + fresh QueryClient
+test/mock-fetch.ts       # mockFetch(routes), respond.json/empty/problem, signedIn(), signedOut(), editor
 ```
 
 Imports are relative (no path aliases), matching the reference project.
@@ -61,24 +64,41 @@ Imports are relative (no path aliases), matching the reference project.
   - server state lives in TanStack Query (`lib/query-client.ts`: 30s `staleTime`, no retry on 4xx, one retry on network/5xx, mutations never retried). Don't copy server data into `useState`
   - mutations invalidate their feature's query keys
   - in tests, use `createQueryClient()` (or `renderRoute`) for a fresh client each time
-- **API calls (Phase 2+):** features call the central client in `lib/api/` (credentials, CSRF, refresh, problem-detail errors), never `fetch` directly. Until it exists, there are no API calls.
-- **Forms:** react-hook-form with a zod schema in the component's `schema.ts` (exporting the schema, the inferred `FormValues` type and the defaults). Server validation errors map onto fields through the `errors` paths in the problem details (`variants[1].price` → `variants.1.price`).
+- **API calls:** features call `api.get/post/put/patch/delete<T>(path, body?)` from `lib/api/client.ts`, never `fetch` directly. The client:
+  - sends cookies (`credentials: "include"`)
+  - on writes, sends `X-XSRF-TOKEN` from the `XSRF-TOKEN` cookie, read fresh each time, fetching one from `GET /auth/csrf` first if missing
+  - throws `ApiError { status, type, title, detail, fieldErrors }` (`type` is the problem slug, or `"network"`)
+  - **recovers, at most once per request:** `403 csrf-token-invalid` → new token → retry; a `401` on a non-`/auth/*` path → `POST /auth/refresh` → retry
+  - renewal is single-flight within a tab and serialised across tabs (Web Locks, plus a last-refresh timestamp in `localStorage`, so a tab skips refreshing if another tab already did after its request was sent)
+  - if renewal is rejected, it emits `"session-ended"` (`lib/api/auth-events.ts`, broadcast to every tab) and throws `SessionExpiredError`
+- **Auth:** `features/auth`.
+  - `useCurrentUser()` is the source of truth: `null` when signed out, and it's never refetched on a timer.
+  - `RequireAuth` guards the shell: it redirects to `/login?next=…`, and shows a retry screen if the API is unreachable.
+  - `AuthRoot` (top of the route tree) runs `useAuthSync()`: on `session-ended` or `logged-out` from any tab, it drops cached queries and sets the user to `null`. **Don't `clear()` the cache or remove the current-user query**: the mounted query would refetch, 401, end the session again, and loop.
+  - `safeNext()` only allows in-app paths after sign-in (no open redirects).
+  - UI role checks are UX only; the backend is the real guard.
+- **Forms:** react-hook-form with a zod schema in the component's `schema.ts` (exporting the schema, the inferred `FormValues` type, the defaults and the field list).
+  - Form components are presentational (`methods`, `onSubmit`, `submitting`), and the page wires up the mutation.
+  - On a failed mutation, call `applyServerErrors(methods.setError, error, FIELDS)` (`lib/form-errors.ts`). Field errors go to their fields (`variants[1].price` → `variants.1.price`), and everything else goes to `root.server`, which the form renders as an error `Alert`.
+  - The shared `Form` sets `noValidate`: zod gives every validation message, not the browser.
 - **Decimals are strings end to end** (`"12.50"`): wire types, form values and display. Never `parseFloat` for arithmetic. If a calculation is needed (e.g. a margin), work in integer cents.
 - **Wholesale price** may be shown in the CRM (it's staff-only), but never put it anywhere that ends up on the storefront.
 
 ## Testing
 
-| Layer           | Tool                                          | Files                              | What                                                                                                                                                                                                                                                                                   |
-| --------------- | --------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit            | Vitest                                        | `*.test.ts` next to the code       | utils, mappers, zod schemas, `lib/` (e.g. `query-client.test.ts`), API functions with `fetch` stubbed (`vi.stubGlobal`)                                                                                                                                                                |
-| Component       | Vitest + Testing Library + user-event (jsdom) | `*.test.tsx` next to the component | render in isolation; query by role/label; assert `aria-*`, callbacks, and what was submitted. Forms use a small `FormWrapper` that owns `useForm`                                                                                                                                      |
-| Routing / pages | Vitest + `renderRoute(path)`                  | e.g. `app/routes.test.tsx`         | the real route tree: navigation, active link, not-found, public vs shell pages                                                                                                                                                                                                         |
-| E2E             | Playwright (chromium)                         | `e2e/*.spec.ts`                    | the built app in a real browser. **Every API call is mocked** with `mockApi(page)` (`e2e/mock-api.ts`): an unmatched request gets a 501, `problem(...)` builds RFC 9457 errors, `deferred(...)` holds a request open to check loading states, and `api.requests` records what was sent |
-| Visual          | Storybook                                     | `*.stories.tsx`                    | every `ui/components` component, plus key feature components                                                                                                                                                                                                                           |
+| Layer           | Tool                                          | Files                                        | What                                                                                                                                                                                                                                                                                   |
+| --------------- | --------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit            | Vitest                                        | `*.test.ts` next to the code                 | utils, mappers, zod schemas, `lib/` (e.g. `query-client.test.ts`), API functions with `fetch` stubbed (`vi.stubGlobal`)                                                                                                                                                                |
+| Component       | Vitest + Testing Library + user-event (jsdom) | `*.test.tsx` next to the component           | render in isolation; query by role/label; assert `aria-*`, callbacks, and what was submitted. Forms use a small `FormWrapper` that owns `useForm`                                                                                                                                      |
+| Routing / pages | Vitest + `renderRoute(path)` + `mockFetch`    | `app/routes.test.tsx`, `pages/**/*.test.tsx` | the real route tree with the API mocked: navigation, the auth guard and redirects, session events, page flows. Start with `mockFetch({ ...signedIn(), ... })` or `signedOut()`; `test-setup.ts` seeds an `XSRF-TOKEN` cookie and clears `localStorage`                                 |
+| E2E             | Playwright (chromium)                         | `e2e/*.spec.ts`                              | the built app in a real browser. **Every API call is mocked** with `mockApi(page)` (`e2e/mock-api.ts`): an unmatched request gets a 501, `problem(...)` builds RFC 9457 errors, `deferred(...)` holds a request open to check loading states, and `api.requests` records what was sent |
+| Visual          | Storybook                                     | `*.stories.tsx`                              | every `ui/components` component, plus key feature components                                                                                                                                                                                                                           |
 
 - Write `it("...")` names as behaviour ("is marked invalid and described by the error message").
 - **jsdom can't open `<dialog>`** (`showModal` isn't implemented), so test `Modal` and anything that opens one in **Playwright**, not Vitest.
-- The e2e mock host (`http://mock-api.test`) is **cross-site** from the app, so page JavaScript can't read cookies its responses "set". How e2e tests handle auth and CSRF is decided with the API client (Phase 2). Expect at least one smoke spec against the real backend too.
+- The e2e mock host (`http://mock-api.test`) is **cross-site** from the app, so page JavaScript can't read cookies its responses "set". `mockApi(page)` therefore seeds `XSRF-TOKEN` on the app's own origin, defaults to signed in as `editor` (`.signedOut()` to switch), and records request headers, so specs can assert `x-xsrf-token`.
+- Cross-tab behaviour (logout broadcast, a single refresh across two tabs) is tested in Playwright with two pages in one `context` (`e2e/auth.spec.ts`), because jsdom can't model Web Locks between tabs.
+- **Real-backend smoke tests** (`e2e-smoke/`, `npm run test:smoke`) are **local only**, not in CI. They need `make up` + `make run` in `backend/`, use the seeded `editor@deli.dev`, and serve the CRM on `:5173` (the backend's dev CORS origin). They're the only tests that exercise real cookies, SameSite, CORS and CSRF. Run them after changing anything auth-related.
 - Vitest excludes `e2e/**`. Playwright runs its own Vite on port 5174 with `VITE_API_URL` pointed at the mock host.
 
 ## Adding a page or feature

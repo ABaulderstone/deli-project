@@ -14,13 +14,14 @@ The backend's dev profile expects the CRM on port 5173 (CORS and password-reset 
 
 ## Scripts
 
-| Script              | Does                                                                        |
-| ------------------- | --------------------------------------------------------------------------- |
-| `npm run dev`       | Vite dev server                                                             |
-| `npm run build`     | type-check (`tsc -b`) and production build                                  |
-| `npm run lint`      | ESLint                                                                      |
-| `npm test`          | Vitest (watch); `npx vitest run` for one run                                |
-| `npm run test:e2e`  | Playwright with a mocked API (first run: `npx playwright install chromium`) |
-| `npm run storybook` | component library on :6006                                                  |
+| Script               | Does                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `npm run dev`        | Vite dev server                                                                                        |
+| `npm run build`      | type-check (`tsc -b`) and production build                                                             |
+| `npm run lint`       | ESLint                                                                                                 |
+| `npm test`           | Vitest (watch); `npx vitest run` for one run                                                           |
+| `npm run test:e2e`   | Playwright with a mocked API (first run: `npx playwright install chromium`)                            |
+| `npm run storybook`  | component library on :6006                                                                             |
+| `npm run test:smoke` | Playwright against the real backend (local only; start it with `make up` + `make run` in `../backend`) |
 
 Conventions, folder structure and testing guidance are in [`CLAUDE.md`](CLAUDE.md).

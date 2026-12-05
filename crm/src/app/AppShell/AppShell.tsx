@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { NavLink, Outlet } from "react-router";
+import UserMenu from "../../features/auth/components/UserMenu/UserMenu";
 import { navItems } from "../navigation";
 
 const linkClasses = ({ isActive }: { isActive: boolean }) =>
@@ -18,8 +19,9 @@ export default function AppShell() {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="border-line bg-surface border-b md:w-60 md:shrink-0 md:border-r md:border-b-0">
-        <div className="px-4 py-4 md:px-5 md:py-5">
+        <div className="flex flex-col gap-4 px-4 py-4 md:px-5 md:py-5">
           <p className="text-heading text-lg font-semibold">Deli CRM</p>
+          <UserMenu />
         </div>
         <nav aria-label="Primary" className="px-2 pb-3 md:px-3">
           <ul className="flex gap-1 overflow-x-auto md:flex-col">

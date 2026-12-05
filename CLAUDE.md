@@ -38,7 +38,7 @@ Both sides must agree on these. The backend's implementation rules are in `backe
   - **CSRF:** state-changing requests send the `XSRF-TOKEN` cookie value back in the `X-XSRF-TOKEN` header. **`GET /auth/csrf`** (anonymous, 204) makes sure the cookie exists; the CRM calls it on startup. A CSRF failure is **`403 csrf-token-invalid`**, distinct from **`403 access-denied`**, so a client may re-fetch the token and retry once on the former, and must never retry the latter.
   - **Refresh (`POST /auth/refresh`):** only one caller can rotate a given token. A token rotated **within the last 30 seconds** (another tab won, or the response was lost), or one revoked by logout or password reset, gets **`401 invalid-token`** and nothing else is revoked. Replaying a token rotated **longer ago** is treated as theft: **`401 token-reuse-detected`**, and every session for that user ends.
   - **Logout (`POST /auth/logout`)** signs out **this device only** (it revokes the refresh token in the cookie, and other sessions stay signed in), works with an expired access token, and always returns 200 and clears the cookies.
-  - The CRM fetch client's handling (single-flight refresh, a cross-tab lock, the CSRF retry) is designed in ideation (fetch-client-cookies-csrf) and implemented in CRM Phase 2.
+  - The CRM's side (single-flight refresh, a cross-tab lock, the CSRF retry, session events across tabs) lives in `crm/src/lib/api/client.ts`. See "API calls" in `crm/CLAUDE.md`.
 
 ## Ideation notes
 

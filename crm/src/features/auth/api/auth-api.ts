@@ -1,0 +1,26 @@
+import { SessionExpiredError } from "../../../lib/api/api-error";
+import { api } from "../../../lib/api/client";
+import type { ForgotPasswordFormValues } from "../components/ForgotPasswordForm/schema";
+import type { LoginFormValues } from "../components/LoginForm/schema";
+import type { CurrentUser, CurrentUserResponse } from "../types";
+
+/** The signed-in user, or null if there's no session (the client already tried to renew it). */
+export const getCurrentUser = async (): Promise<CurrentUser | null> => {
+  try {
+    return await api.get<CurrentUserResponse>("/users/current");
+  } catch (error) {
+    if (error instanceof SessionExpiredError) return null;
+    throw error;
+  }
+};
+
+export const login = (values: LoginFormValues) =>
+  api.post<void>("/auth/login", values);
+
+export const logout = () => api.post<void>("/auth/logout");
+
+export const requestPasswordReset = (values: ForgotPasswordFormValues) =>
+  api.post<void>("/auth/forgot-password", values);
+
+export const resetPassword = (token: string, newPassword: string) =>
+  api.post<void>("/auth/reset-password", { token, newPassword });

@@ -1,30 +1,48 @@
 import type { RouteObject } from "react-router";
 import AppShell from "./AppShell/AppShell";
+import AuthRoot from "./AuthRoot";
+import RequireAuth from "../features/auth/components/RequireAuth/RequireAuth";
 import CategoriesPage from "../pages/CategoriesPage/CategoriesPage";
 import DashboardPage from "../pages/DashboardPage/DashboardPage";
 import ErrorPage from "../pages/ErrorPage/ErrorPage";
+import ForgotPasswordPage from "../pages/ForgotPasswordPage/ForgotPasswordPage";
 import LoginPage from "../pages/LoginPage/LoginPage";
 import NotFoundPage from "../pages/NotFoundPage/NotFoundPage";
 import ProductsPage from "../pages/ProductsPage/ProductsPage";
+import ResetPasswordPage from "../pages/ResetPasswordPage/ResetPasswordPage";
 
 /**
  * The route tree, shared by the browser router (router.ts) and tests (createMemoryRouter).
  *
- * - Public pages (login, and later forgot/reset password) sit outside the AppShell.
- * - Everything inside AppShell will be wrapped in a RequireAuth guard in Phase 2.
- * - The catch-all lives inside the shell, so a mistyped URL keeps the navigation visible.
+ * - AuthRoot (top) keeps every page in step with session events from any tab.
+ * - Public pages (sign in, forgot and reset password) sit outside the guard and the shell.
+ * - Everything else is behind RequireAuth, inside the AppShell.
+ * - The catch-all lives inside the shell (and so behind the guard): a mistyped URL keeps the
+ *   navigation visible, and signed-out visitors get the login page rather than a 404.
  */
 export const routes: RouteObject[] = [
-  { path: "/login", element: <LoginPage />, errorElement: <ErrorPage /> },
   {
-    path: "/",
-    element: <AppShell />,
+    element: <AuthRoot />,
     errorElement: <ErrorPage />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: "categories", element: <CategoriesPage /> },
-      { path: "products", element: <ProductsPage /> },
-      { path: "*", element: <NotFoundPage /> },
+      { path: "/login", element: <LoginPage /> },
+      { path: "/forgot-password", element: <ForgotPasswordPage /> },
+      { path: "/reset-password", element: <ResetPasswordPage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            path: "/",
+            element: <AppShell />,
+            children: [
+              { index: true, element: <DashboardPage /> },
+              { path: "categories", element: <CategoriesPage /> },
+              { path: "products", element: <ProductsPage /> },
+              { path: "*", element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
     ],
   },
 ];
