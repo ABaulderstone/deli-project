@@ -6,7 +6,9 @@ Run all commands from `backend/`. The Makefile loads `.env`, so copy `.env.examp
 
 ## Deployment
 
-Planned production layout. All three are publicly reachable, and staff access is protected by login:
+Planned production layout. All three are publicly reachable, and staff access is protected by login.
+
+> **`deli.com` is a placeholder.** The real domain hasn't been chosen. Everywhere in these docs, read `deli.com` as "the site's domain". Code and config must **never** hard-code it: prod takes it from the `SITE_DOMAIN` env var (see the table below). Tests use `deli.test`.
 
 | Host | What | Talks to the API how |
 |------|------|----------------------|
@@ -19,13 +21,18 @@ Implications:
 - The CSRF cookie is set by `api.deli.com`. JavaScript on `crm.deli.com` can only read it if the cookie is scoped to `.deli.com`, or if the token is exposed another way. Auth cookies (`access_token`, `refresh_token`) must stay **host-only** on `api.deli.com`, never `.deli.com`.
 - Environment-specific values belong in config per profile, never hard-coded. They're bound to validated records in `config/`:
 
-| Property | Record | dev | test | prod (env var, **no fallback**: startup fails if missing) |
-|----------|--------|-----|------|------|
-| `app.cors.allowed-origins` | `CorsProperties` (exact origins only, validated at startup) | `http://localhost:5173` | `https://crm.deli.test` | `CORS_ALLOWED_ORIGINS` (comma-separated) |
+In prod, **`SITE_DOMAIN` is required and has no fallback**: startup fails if it's missing. Each setting below derives from it for the standard `api.`/`crm.` layout, and the named env var overrides it.
+
+| Property | Used by | dev | test | prod default (override env var) |
+|----------|---------|-----|------|------|
+| `app.cors.allowed-origins` | `CorsProperties` (exact origins only, validated at startup) | `http://localhost:5173` | `https://crm.deli.test` | `https://crm.${SITE_DOMAIN}` (`CORS_ALLOWED_ORIGINS`, comma-separated) |
 | `app.cookies.secure` | `CookieProperties` (default `true`) | `false` | `true` | `true` |
-| `app.cookies.csrf-domain` | `CookieProperties` (blank means host-only) | unset (cookies ignore ports) | `deli.test` | `CSRF_COOKIE_DOMAIN` (e.g. `deli.com`) |
-| `app.frontend.reset-password-url` | `EmailService` | `http://localhost:5173/...` | same | `FRONTEND_RESET_PASSWORD_URL` |
-| `app.problems.base-uri` | `ProblemDetailFactory` | default | default | `PROBLEMS_BASE_URI` |
+| `app.cookies.csrf-domain` | `CookieProperties` (blank means host-only) | unset (cookies ignore ports) | `deli.test` | `${SITE_DOMAIN}` (`CSRF_COOKIE_DOMAIN`) |
+| `app.frontend.reset-password-url` | `EmailService` | `http://localhost:5173/reset-password` | same | `https://crm.${SITE_DOMAIN}/reset-password` (`FRONTEND_RESET_PASSWORD_URL`) |
+| `app.mail.from` | `EmailService` | `no-reply@localhost` | same | `no-reply@${SITE_DOMAIN}` (`MAIL_FROM`) |
+| `app.problems.base-uri` | `ProblemDetailFactory` | `https://deli.example/problems/` | same | `https://api.${SITE_DOMAIN}/problems/` (`PROBLEMS_BASE_URI`) |
+
+`config/ProdConfigTest` resolves `application-prod.yml` against fake env vars, so changes to this derivation are tested without starting the app.
 
 - The test profile is **production-shaped** (Secure cookies, a CSRF cookie domain, an https origin), so `CorsIT`, `CsrfCookieIT` and `PostLoginIT` check real production behaviour. To assert cookie attributes, read the raw `Set-Cookie` headers with `common/SetCookieHeaders`.
 

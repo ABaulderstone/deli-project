@@ -10,11 +10,15 @@ import org.springframework.stereotype.Service;
 public class EmailService {
 
     private final JavaMailSender mailSender;
-    @Value("${app.frontend.reset-password-url}")
-    private String resetPasswordUrl;
+    private final String resetPasswordUrl;
+    private final String fromAddress;
 
-    public EmailService(JavaMailSender mailSender) {
+    public EmailService(JavaMailSender mailSender,
+            @Value("${app.frontend.reset-password-url}") String resetPasswordUrl,
+            @Value("${app.mail.from}") String fromAddress) {
         this.mailSender = mailSender;
+        this.resetPasswordUrl = resetPasswordUrl;
+        this.fromAddress = fromAddress;
     }
 
     public void sendPasswordResetEmail(String toEmail, String rawToken) {
@@ -22,7 +26,7 @@ public class EmailService {
 
         SimpleMailMessage message = new SimpleMailMessage();
         message.setTo(toEmail);
-        message.setFrom("no-reply@yourdeli.com");
+        message.setFrom(fromAddress);
         message.setSubject("Reset your password");
         message.setText("""
                 You requested a password reset.

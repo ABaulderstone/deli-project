@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param secure     sets the {@code Secure} flag on auth and CSRF cookies. Defaults to {@code true};
  *                   only local dev over plain HTTP turns it off.
  * @param csrfDomain domain for the {@code XSRF-TOKEN} cookie, so a frontend on a sibling subdomain
- *                   (crm.deli.com) can read it and echo it back in {@code X-XSRF-TOKEN}. Blank means
+ *                   (the CRM) can read it and echo it back in {@code X-XSRF-TOKEN}. Blank means
  *                   host-only. Auth cookies are always host-only and never use this.
  */
 @ConfigurationProperties("app.cookies")

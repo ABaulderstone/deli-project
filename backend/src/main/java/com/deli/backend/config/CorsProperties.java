@@ -19,5 +19,5 @@ import jakarta.validation.constraints.Pattern;
 @ConfigurationProperties("app.cors")
 public record CorsProperties(
         @NotEmpty List<@Pattern(regexp = "^https?://[^/*\\s]+$",
-                message = "must be an exact origin like https://crm.deli.com (no path, trailing slash or wildcard)") String> allowedOrigins) {
+                message = "must be an exact origin like https://crm.example.com (no path, trailing slash or wildcard)") String> allowedOrigins) {
 }
