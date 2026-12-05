@@ -70,8 +70,10 @@ public class SecurityConfiguration {
                         .authenticationEntryPoint(authEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
+                        // logout is open so an expired access token can't block signing out; it
+                        // only revokes the refresh token the caller presents (CSRF still applies)
                         .requestMatchers("/auth/login", "/auth/forgot-password", "/auth/reset-password",
-                                "/auth/refresh")
+                                "/auth/refresh", "/auth/logout")
                         .permitAll()
                         // anonymous, world-readable storefront data: GET only, so a write endpoint
                         // added under /public can never become anonymous by accident

@@ -130,4 +130,47 @@ class RefreshTokenServiceTest {
         token.setRevokedAt(revokedAt);
         return token;
     }
+
+    @Test
+    void revoke_activeToken_setsRevokedAtAndSaves() {
+        RefreshToken token = new RefreshToken();
+        token.setUserId(userId);
+        when(repository.findByTokenHash(TokenUtils.hash("raw-token"))).thenReturn(Optional.of(token));
+
+        refreshTokenService.revoke("raw-token");
+
+        verify(repository).save(token);
+        assertThat(token.getRevokedAt()).isNotNull().isBeforeOrEqualTo(Instant.now());
+    }
+
+    @Test
+    void revoke_alreadyRevokedToken_leavesItUntouched() {
+        Instant originallyRevokedAt = Instant.now().minus(Duration.ofHours(1));
+        RefreshToken token = new RefreshToken();
+        token.setRevokedAt(originallyRevokedAt);
+        when(repository.findByTokenHash(TokenUtils.hash("raw-token"))).thenReturn(Optional.of(token));
+
+        refreshTokenService.revoke("raw-token");
+
+        verify(repository, never()).save(any());
+        assertThat(token.getRevokedAt()).isEqualTo(originallyRevokedAt);
+    }
+
+    @Test
+    void revoke_unknownToken_isANoOp() {
+        when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+
+        refreshTokenService.revoke("unknown-token");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void revoke_neverRevokesOtherSessions() {
+        when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+
+        refreshTokenService.revoke("raw-token");
+
+        verify(repository, never()).revokeAllForUser(any(), any());
+    }
 }

@@ -1,7 +1,6 @@
 package com.deli.backend.auth;
 
 import java.time.Duration;
-import java.util.UUID;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -9,7 +8,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -90,9 +88,19 @@ public class AuthController {
         return ResponseEntity.ok().build();
     }
 
+    /**
+     * Logs out <b>this device</b>: revokes the refresh token in the cookie (other sessions stay
+     * signed in) and clears the auth cookies. It's permitAll in SecurityConfiguration (CSRF still
+     * applies), so an expired access token can't block signing out. Holding the refresh cookie is
+     * what proves the session is yours. With no cookie it just clears cookies.
+     */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@AuthenticationPrincipal String userId, HttpServletResponse response) {
-        refreshTokenService.revokeAllForUser(UUID.fromString(userId));
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = "refresh_token", required = false) String refreshToken,
+            HttpServletResponse response) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            refreshTokenService.revoke(refreshToken);
+        }
         clearAuthCookies(response);
         return ResponseEntity.ok().build();
     }

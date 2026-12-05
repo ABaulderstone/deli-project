@@ -59,6 +59,20 @@ public class RefreshTokenService {
         return new RotatedToken(token.getUserId(), newRawToken);
     }
 
+    /**
+     * Ends one session (logout on this device): revokes the given refresh token only. Unknown or
+     * already-revoked tokens are a no-op, so logout never fails.
+     */
+    @Transactional
+    public void revoke(String rawToken) {
+        repository.findByTokenHash(TokenUtils.hash(rawToken))
+                .filter(token -> token.getRevokedAt() == null)
+                .ifPresent(token -> {
+                    token.setRevokedAt(Instant.now());
+                    repository.save(token);
+                });
+    }
+
     public void revokeAllForUser(UUID userId) {
         repository.revokeAllForUser(userId, Instant.now());
     }
