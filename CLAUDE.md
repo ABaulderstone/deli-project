@@ -81,7 +81,12 @@ Conventions:
 - **Wholesale price**: `ProductVariant.wholesalePrice` can appear in **staff (CRM) responses**. The API is internet-facing (see Deployment), so it's protected only by authentication:
   - **Never return it from an anonymous endpoint.** `/public/**` is `permitAll`, so nothing price-bearing goes there.
   - The storefront build reads data with its own credential and endpoints (planned: `/site/**`). Their response records should leave `wholesalePrice` out. Astro serializes props passed to `client:*` components into the page HTML, so anything the build fetches can end up public.
-- **Authorization** goes on controller methods with `@PreAuthorize("hasRole('ADMIN')")`. Roles are in `auth/Role`.
+- **Authorization.** Roles are in `auth/Role` (`ADMIN`, `EDITOR`). The rules work in two layers:
+  - **Deny by default (URL level):** `SecurityConfiguration` ends with `.anyRequest().hasAnyRole("ADMIN", "EDITOR")`. Being authenticated isn't enough. A non-staff principal (e.g. the planned site-build key) only reaches paths explicitly opened to it with their own `requestMatchers`, placed **before** that line.
+  - **Per endpoint (method level):**
+    - **Catalog writes** (categories, products, variants, ...) use `@CanManageCatalog`. Editors have the same catalog permissions as admins.
+    - **User management** is the only admin-only area: `@PreAuthorize("hasRole('ADMIN')")`.
+    - Reads that any staff member may make need no annotation; the URL rule already covers them.
 - Put `@Transactional` on service methods that write.
 - **Schema changes** go in a new Flyway migration, `src/main/resources/db/migration/V{n}__description.sql`. Never edit a migration that has already been applied. Hibernate runs with `ddl-auto: validate`, so entities must match the schema.
 
@@ -156,6 +161,9 @@ Key pieces:
 
   Finish the chain with `.build()`, then write RestAssured `.when()/.then()` as usual.
 - **Group tests by auth state** in `@Nested` classes: `WithAdminJwt`, `WithEditorJwt`, `WithValidJwt`, `WithExpiredJwt`, `WithInvalidJwt`, `WithoutJwt`. Protected endpoints should cover every auth state that applies, plus a missing-CSRF case on mutating endpoints.
+  - For catalog endpoints, both `WithAdminJwt` and `WithEditorJwt` **succeed**. Keep the detailed cases under admin and add an editor happy path that checks what was saved.
+  - Only admin-only endpoints get a "`WithEditorJwt` returns 403" test.
+  - For a principal that isn't staff, use `spec().withJwtForRole("SOME_ROLE")`, a validly signed token with an arbitrary role claim. See `config/DefaultAccessIT`.
 - **Validate every response body against a JSON schema** in `src/test/resources/schemas/`. That includes error responses:
   - success: the resource schema (`category.json`, `user.json`, ...)
   - 401/403/404/409: `problem-detail.json`
@@ -184,5 +192,5 @@ Build test data with factories. Don't call repositories directly, and don't hand
 2. Add a request record (validated and normalized), a response record with `from(...)`, and the service and controller methods.
 3. Add a factory and options class for any new entity, and register it in `TestFixture`.
 4. Add a JSON schema for the response in `src/test/resources/schemas/`.
-5. Write a `*Test` for the service logic with Mockito, and a `<Method><Resource>IT` that covers the happy path, validation, conflicts, and every auth state.
+5. Write a `*Test` for the service logic with Mockito, and a `<Method><Resource>IT` that covers the happy path, validation, conflicts, and every auth state. Catalog writes get `@CanManageCatalog`.
 6. Run `make test`.

@@ -256,22 +256,26 @@ class PatchCategoryIT extends IntegrationTestSuite {
     @Nested
     class WithEditorJwt {
 
+        // editors have the same catalog permissions as admins (@CanManageCatalog)
         @Test
-        void returns403AndDoesNotUpdate() {
+        void validBody_returns200AndUpdates() {
             Category dairy = createDairy();
             User editor = getTestFixture().getUserFactory()
                     .create(UserFactoryOptions.builder().role(Role.EDITOR).build());
 
             spec().withJwt(editor).withCsrf()
                     .build()
-                    .body(Map.of("name", "Cheese"))
+                    .body(Map.of("name", "Cheese", "active", false))
                     .when().patch(ENDPOINT, dairy.getId())
                     .then()
-                    .statusCode(403)
-                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
-                    .body("type", endsWith("/problems/access-denied"));
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
+                    .body("name", equalTo("Cheese"))
+                    .body("active", equalTo(false));
 
-            assertThat(reload(dairy).getName()).isEqualTo("Dairy");
+            Category reloaded = reload(dairy);
+            assertThat(reloaded.getName()).isEqualTo("Cheese");
+            assertThat(reloaded.isActive()).isFalse();
         }
     }
 

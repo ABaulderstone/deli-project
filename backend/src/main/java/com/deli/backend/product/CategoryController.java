@@ -5,7 +5,6 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.deli.backend.auth.CanManageCatalog;
 import com.deli.backend.product.dtos.CategoryResponse;
 import com.deli.backend.product.dtos.CreateCategoryRequest;
 import com.deli.backend.product.dtos.UpdateCategoryRequest;
@@ -45,7 +45,7 @@ public class CategoryController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @CanManageCatalog
     public ResponseEntity<CategoryResponse> create(@RequestBody @Valid CreateCategoryRequest data) {
         Category createdCategory = this.categoryService.create(data);
 
@@ -53,14 +53,14 @@ public class CategoryController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @CanManageCatalog
     public ResponseEntity<CategoryResponse> update(@PathVariable UUID id,
             @RequestBody @Valid UpdateCategoryRequest data) {
         return ResponseEntity.ok(CategoryResponse.from(this.categoryService.update(id, data)));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @CanManageCatalog
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         this.categoryService.delete(id);
         return ResponseEntity.noContent().build();
