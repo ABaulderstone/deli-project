@@ -8,11 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 
 import com.deli.backend.common.exceptions.ConflictException;
@@ -51,7 +54,7 @@ class CategoryServiceTest {
 
         assertThat(created.getName()).isEqualTo("Olives & Antipasti");
         assertThat(created.getSlug()).isEqualTo("olives-antipasti");
-        verify(repo).save(created);
+        verify(repo).saveAndFlush(created);
     }
 
     @Test
@@ -64,7 +67,7 @@ class CategoryServiceTest {
         assertThatThrownBy(() -> categoryService.create(request))
                 .isInstanceOf(ConflictException.class);
 
-        verify(repo, never()).save(any());
+        verify(repo, never()).saveAndFlush(any());
     }
 
     @Test
@@ -130,7 +133,6 @@ class CategoryServiceTest {
         void update_nameOnly_keepsExistingSlug() {
             Category category = existingCategory(id);
             when(repo.findById(id)).thenReturn(Optional.of(category));
-            when(repo.save(category)).thenReturn(category);
 
             Category updated = categoryService.update(id, new UpdateCategoryRequest("Dairy & Eggs", null, null, null));
 
@@ -145,7 +147,6 @@ class CategoryServiceTest {
         void update_allFields_appliesEach() {
             Category category = existingCategory(id);
             when(repo.findById(id)).thenReturn(Optional.of(category));
-            when(repo.save(category)).thenReturn(category);
             when(slugResolver.resolve(eq("cheese"), eq("Cheese"), any())).thenReturn("cheese");
 
             Category updated = categoryService.update(id, new UpdateCategoryRequest("Cheese", "cheese", 7, false));
@@ -185,7 +186,7 @@ class CategoryServiceTest {
             assertThatThrownBy(() -> categoryService.update(id, new UpdateCategoryRequest(null, "cheese", null, null)))
                     .isInstanceOf(ConflictException.class);
 
-            verify(repo, never()).save(any());
+            verify(repo, never()).saveAndFlush(any());
         }
 
         @Test
@@ -195,7 +196,50 @@ class CategoryServiceTest {
             assertThatThrownBy(() -> categoryService.update(id, new UpdateCategoryRequest("Cheese", null, null, null)))
                     .isInstanceOf(NotFoundException.class);
 
-            verify(repo, never()).save(any());
+            verify(repo, never()).saveAndFlush(any());
+        }
+    }
+
+    /** Simulates the DB rejecting a write, as it would if a concurrent request took the slug first. */
+    private static DataIntegrityViolationException violationOf(String constraintName) {
+        return new DataIntegrityViolationException("could not execute statement",
+                new ConstraintViolationException("duplicate key", new SQLException("duplicate key"), constraintName));
+    }
+
+    @Nested
+    class SlugRace {
+
+        private final UUID id = UUID.randomUUID();
+
+        @Test
+        void create_slugConstraintViolatedOnSave_throwsConflict() {
+            when(slugResolver.resolve(any(), any(), any())).thenReturn("dairy");
+            when(repo.saveAndFlush(any())).thenThrow(violationOf("uq_categories_slug"));
+
+            assertThatThrownBy(() -> categoryService.create(new CreateCategoryRequest("Dairy", null)))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("dairy");
+        }
+
+        @Test
+        void update_slugConstraintViolatedOnSave_throwsConflict() {
+            when(repo.findById(id)).thenReturn(Optional.of(existingCategory(id)));
+            when(slugResolver.resolve(any(), any(), any())).thenReturn("cheese");
+            when(repo.saveAndFlush(any())).thenThrow(violationOf("uq_categories_slug"));
+
+            assertThatThrownBy(() -> categoryService.update(id, new UpdateCategoryRequest(null, "cheese", null, null)))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("cheese");
+        }
+
+        @Test
+        void otherConstraintViolatedOnSave_propagatesUnchanged() {
+            DataIntegrityViolationException other = violationOf("some_other_constraint");
+            when(slugResolver.resolve(any(), any(), any())).thenReturn("dairy");
+            when(repo.saveAndFlush(any())).thenThrow(other);
+
+            assertThatThrownBy(() -> categoryService.create(new CreateCategoryRequest("Dairy", null)))
+                    .isSameAs(other);
         }
     }
 

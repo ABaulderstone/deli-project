@@ -83,6 +83,18 @@ class PostCategoriesIT extends IntegrationTestSuite {
         }
 
         @Test
+        void blankSlug_generatesFromName() {
+            spec().withJwt(createAdmin()).withCsrf()
+                    .build()
+                    .body(Map.of("name", "Olives & Antipasti", "slug", "   "))
+                    .when().post(ENDPOINT)
+                    .then()
+                    .statusCode(201)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
+                    .body("slug", equalTo("olives-antipasti"));
+        }
+
+        @Test
         void blankName_returns400() {
             spec().withJwt(createAdmin()).withCsrf()
                     .build()

@@ -108,6 +108,83 @@ class PatchCategoryIT extends IntegrationTestSuite {
         }
 
         @Test
+        void blankSlug_regeneratesFromCurrentName() {
+            Category category = getTestFixture().getCategoryFactory()
+                    .create(CategoryFactoryOptions.builder().name("Olives & Antipasti").slug("old-olives").build());
+
+            spec().withJwt(createAdmin()).withCsrf()
+                    .build()
+                    .body(Map.of("slug", ""))
+                    .when().patch(ENDPOINT, category.getId())
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
+                    .body("slug", equalTo("olives-antipasti"));
+
+            assertThat(reload(category).getSlug()).isEqualTo("olives-antipasti");
+        }
+
+        @Test
+        void whitespaceSlug_isTreatedAsBlank() {
+            Category category = getTestFixture().getCategoryFactory()
+                    .create(CategoryFactoryOptions.builder().name("Olives").slug("old-olives").build());
+
+            spec().withJwt(createAdmin()).withCsrf()
+                    .build()
+                    .body(Map.of("slug", "   "))
+                    .when().patch(ENDPOINT, category.getId())
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
+                    .body("slug", equalTo("olives"));
+        }
+
+        @Test
+        void blankSlugWithNewName_regeneratesFromNewName() {
+            Category dairy = createDairy();
+
+            spec().withJwt(createAdmin()).withCsrf()
+                    .build()
+                    .body(Map.of("name", "Fine Cheese", "slug", ""))
+                    .when().patch(ENDPOINT, dairy.getId())
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
+                    .body("name", equalTo("Fine Cheese"))
+                    .body("slug", equalTo("fine-cheese"));
+        }
+
+        @Test
+        void blankSlugCollidingWithAnotherCategory_appendsSuffixInsteadOf409() {
+            getTestFixture().getCategoryFactory().create(CategoryFactoryOptions.builder().slug("cheese").build());
+            Category category = getTestFixture().getCategoryFactory()
+                    .create(CategoryFactoryOptions.builder().name("Cheese").slug("old-cheese").build());
+
+            spec().withJwt(createAdmin()).withCsrf()
+                    .build()
+                    .body(Map.of("slug", ""))
+                    .when().patch(ENDPOINT, category.getId())
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
+                    .body("slug", equalTo("cheese-2"));
+        }
+
+        @Test
+        void blankSlugRegeneratingOwnSlug_keepsItWithoutSuffix() {
+            Category dairy = createDairy(); // name "Dairy", slug "dairy"
+
+            spec().withJwt(createAdmin()).withCsrf()
+                    .build()
+                    .body(Map.of("slug", ""))
+                    .when().patch(ENDPOINT, dairy.getId())
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
+                    .body("slug", equalTo("dairy"));
+        }
+
+        @Test
         void slugTakenByAnotherCategory_returns409AndDoesNotUpdate() {
             Category dairy = createDairy();
             getTestFixture().getCategoryFactory().create(CategoryFactoryOptions.builder().slug("cheese").build());
