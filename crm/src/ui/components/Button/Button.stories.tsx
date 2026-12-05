@@ -1,0 +1,20 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import Button from "./Button";
+import { fn } from "storybook/test";
+
+const meta = {
+  title: "UI/Button",
+  component: Button,
+  args: {
+    children: "Save",
+    onClick: fn(),
+  },
+} satisfies Meta<typeof Button>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Primary: Story = {};
+export const Secondary: Story = { args: { variant: "secondary" } };
+export const Danger: Story = { args: { variant: "danger" } };
+export const Warning: Story = { args: { variant: "warning" } };

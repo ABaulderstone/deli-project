@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: #fdfcf9;
+  --color-surface: #ffffff;
+  --color-body: #6b6068;
+  --color-heading: #1c1820;
+  --color-line: #e6e2da;
+  --color-field-line: #d6d4cc;
+  --color-accent: #7c4ee4;
+  --shadow-card:
+    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-body antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply text-heading;
+  }
+}
+
+/* .test {
+  @apply text-page text-surface text-body text-heading text-line text-field-line text-accent;
+} */
