@@ -34,7 +34,7 @@ Both sides must agree on these. The backend's implementation rules are in `backe
 - **Decimals** (money such as `price`/`wholesalePrice`, and measurements such as `unitSize`) are **2-decimal strings** in every response, e.g. `"12.50"`. Never JSON numbers. Requests may send numbers or strings.
 - **Wholesale price** appears **only in staff (CRM) responses**, behind authentication. It must never reach `/public/**`.
 - **`/public/**`** is anonymous, `GET`-only and world-readable: published (active) data only, with its own response records. It's for the storefront build, not the CRM.
-- **Auth** is cookie-based: `access_token` (15 min) and `refresh_token` (7 days, rotated with reuse detection) are `HttpOnly`. State-changing requests send the `XSRF-TOKEN` cookie value back in the `X-XSRF-TOKEN` header. How the CRM's fetch client handles CSRF and refresh is still being designed (see ideation: fetch-client-cookies-csrf).
+- **Auth** is cookie-based: `access_token` (15 min) and `refresh_token` (7 days, rotated with reuse detection) are `HttpOnly`. State-changing requests send the `XSRF-TOKEN` cookie value back in the `X-XSRF-TOKEN` header. `POST /auth/logout` signs out **this device only** (it revokes the refresh token in the cookie, and other sessions stay signed in), works with an expired access token, and always returns 200 and clears the cookies. How the CRM's fetch client handles CSRF and refresh is still being designed (see ideation: fetch-client-cookies-csrf).
 
 ## Ideation notes
 
