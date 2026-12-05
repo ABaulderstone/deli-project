@@ -51,6 +51,12 @@ public class RequestBuilder {
         return this;
     }
 
+    /** A validly signed JWT whose role claim is {@code role}, which need not be a real {@code Role}. */
+    public RequestBuilder withJwtForRole(String role) {
+        requestSpecBuilder.addCookie("access_token", this.accessTokenFactory.createWithRole(role));
+        return this;
+    }
+
     public RequestBuilder withInvalidJwt() {
         requestSpecBuilder.addCookie("access_token", "not-a-valid-jwt");
         return this;

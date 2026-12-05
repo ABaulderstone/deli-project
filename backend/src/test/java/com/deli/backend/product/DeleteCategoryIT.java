@@ -90,8 +90,9 @@ class DeleteCategoryIT extends IntegrationTestSuite {
     @Nested
     class WithEditorJwt {
 
+        // editors have the same catalog permissions as admins (@CanManageCatalog)
         @Test
-        void returns403AndDoesNotDelete() {
+        void existingCategory_returns204AndDeletes() {
             Category category = getTestFixture().getCategoryFactory().create();
             User editor = getTestFixture().getUserFactory()
                     .create(UserFactoryOptions.builder().role(Role.EDITOR).build());
@@ -100,11 +101,10 @@ class DeleteCategoryIT extends IntegrationTestSuite {
                     .build()
                     .when().delete(ENDPOINT, category.getId())
                     .then()
-                    .statusCode(403)
-                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
-                    .body("type", endsWith("/problems/access-denied"));
+                    .statusCode(204)
+                    .body(emptyString());
 
-            assertThat(exists(category)).isTrue();
+            assertThat(exists(category)).isFalse();
         }
     }
 

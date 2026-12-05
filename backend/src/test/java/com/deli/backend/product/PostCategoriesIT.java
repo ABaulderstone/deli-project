@@ -124,8 +124,9 @@ class PostCategoriesIT extends IntegrationTestSuite {
     @Nested
     class WithEditorJwt {
 
+        // editors have the same catalog permissions as admins (@CanManageCatalog)
         @Test
-        void returns403AndDoesNotCreateCategory() {
+        void validBody_returns201AndCreatesCategory() {
             User editor = getTestFixture().getUserFactory()
                     .create(UserFactoryOptions.builder().role(Role.EDITOR).build());
 
@@ -134,12 +135,12 @@ class PostCategoriesIT extends IntegrationTestSuite {
                     .body(Map.of("name", "Dairy"))
                     .when().post(ENDPOINT)
                     .then()
-                    .statusCode(403)
-                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
-                    .body("type", endsWith("/problems/access-denied"))
-                    .body("detail", equalTo("You do not have permission to access this resource"));
+                    .statusCode(201)
+                    .body(matchesJsonSchemaInClasspath("schemas/category.json"))
+                    .body("name", equalTo("Dairy"))
+                    .body("slug", equalTo("dairy"));
 
-            assertThat(getTestFixture().getCategoryFactory().repoEmpty()).isTrue();
+            assertThat(getTestFixture().getCategoryFactory().repoEmpty()).isFalse();
         }
     }
 

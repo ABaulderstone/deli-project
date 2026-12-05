@@ -42,4 +42,21 @@ public class AccessTokenFactory {
                 .signWith(key)
                 .compact();
     }
+
+    /**
+     * A valid, unexpired token for an arbitrary role claim, which may not exist in {@code Role}
+     * (e.g. {@code SITE_BUILD}). Simulates a non-staff principal so tests can check that access
+     * rules deny anything that isn't explicitly allowed.
+     */
+    public String createWithRole(String role) {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .subject(UUID.randomUUID().toString())
+                .claim("role", role)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(Duration.ofMinutes(15))))
+                .signWith(key)
+                .compact();
+    }
 }

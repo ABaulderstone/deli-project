@@ -74,7 +74,10 @@ public class SecurityConfiguration {
                         .permitAll()
                         .requestMatchers("/public/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .anyRequest().authenticated())
+                        // deny by default: any other request needs a staff role. Being authenticated
+                        // isn't enough, so future non-staff principals (e.g. the site-build key) only
+                        // reach the paths explicitly opened to them above.
+                        .anyRequest().hasAnyRole("ADMIN", "EDITOR"))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(csrfCookieFilter, BasicAuthenticationFilter.class)
                 .headers(headers -> headers

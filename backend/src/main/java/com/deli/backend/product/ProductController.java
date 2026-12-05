@@ -3,6 +3,7 @@ package com.deli.backend.product;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.deli.backend.auth.CanManageCatalog;
 import com.deli.backend.product.dtos.CreateProductRequest;
 import com.deli.backend.product.entities.Product;
 
@@ -23,6 +24,7 @@ public class ProductController {
     }
 
     @PostMapping()
+    @CanManageCatalog
     public ResponseEntity<Product> create(@RequestBody @Valid CreateProductRequest data) {
         Product createdProduct = this.productService.create(data);
         return ResponseEntity.ok(createdProduct);
