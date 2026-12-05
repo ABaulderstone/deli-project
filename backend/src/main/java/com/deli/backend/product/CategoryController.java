@@ -3,6 +3,7 @@ package com.deli.backend.product;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.deli.backend.product.dtos.CategoryResponse;
 import com.deli.backend.product.dtos.CreateCategoryRequest;
 import com.deli.backend.product.entities.Category;
 
@@ -25,10 +26,10 @@ public class CategoryController {
 
     @PostMapping()
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Category> create(@RequestBody @Valid CreateCategoryRequest data) {
+    public ResponseEntity<CategoryResponse> create(@RequestBody @Valid CreateCategoryRequest data) {
         Category createdCategory = this.categoryService.create(data);
 
-        return new ResponseEntity<>(createdCategory, HttpStatus.CREATED);
+        return new ResponseEntity<>(CategoryResponse.from(createdCategory), HttpStatus.CREATED);
     }
 
 }

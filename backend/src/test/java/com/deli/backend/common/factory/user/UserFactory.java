@@ -25,7 +25,8 @@ public class UserFactory extends BaseFactory {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public User create(UserFactoryOptions options) {
+    /** Builds an unsaved user. */
+    public User build(UserFactoryOptions options) {
         User created = new User();
         String name = options.getName() != null ? options.getName() : faker().name().fullName();
         String email = options.getEmail() != null ? options.getEmail() : generateUniqueEmail(name);
@@ -42,13 +43,20 @@ public class UserFactory extends BaseFactory {
         created.setActive(isActive);
         created.setPasswordHash(hashedPassword);
         created.setRecoveryEmail(recoveryEmail);
-        this.userRepository.saveAndFlush(created);
         return created;
     }
 
+    public User build() {
+        return build(UserFactoryOptions.builder().build());
+    }
+
+    /** Builds and persists a user. */
+    public User create(UserFactoryOptions options) {
+        return userRepository.saveAndFlush(build(options));
+    }
+
     public User create() {
-        UserFactoryOptions emptyOptions = UserFactoryOptions.builder().build();
-        return create(emptyOptions);
+        return create(UserFactoryOptions.builder().build());
     }
 
     @Override
