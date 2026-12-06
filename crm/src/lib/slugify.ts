@@ -1,14 +1,30 @@
+/** Lower-case letters NFD doesn't decompose into a base letter plus marks (as the backend). */
+const SPECIAL_LETTERS: Record<string, string> = {
+  ß: "ss",
+  æ: "ae",
+  œ: "oe",
+  ø: "o",
+  ł: "l",
+  đ: "d",
+  ð: "d",
+  þ: "th",
+};
+
 /**
  * Mirrors the backend's `SlugUtils.slugify`, so the form can preview the slug the server will
- * generate. Keep the two in step.
+ * generate. Both are tested against `shared/slug-cases.json`: add cases there, and change both
+ * together.
  *
- * Note the backend drops (rather than transliterates) anything outside a–z, 0–9, whitespace and
- * hyphens, so "Crème fraîche" becomes "crme-frache". The server may also append "-2", "-3", ...
- * if a generated slug is already taken.
+ * Accented letters are transliterated ("Crème fraîche" → "creme-fraiche"): decompose (NFD), then
+ * drop the combining marks. Anything else outside a–z, 0–9, whitespace and hyphens is dropped.
+ * The server may also append "-2", "-3", ... if a generated slug is already taken.
  */
 export const slugify = (input: string): string =>
   input
     .toLowerCase()
+    .replace(/[ßæœøłđðþ]/g, (letter) => SPECIAL_LETTERS[letter])
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
     .trim()
     // Java's \s (no UNICODE flag) is ASCII whitespace only; match that, not JS's wider \s
     .replace(/[^a-z0-9 \t\n\v\f\r-]/g, "")

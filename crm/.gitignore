@@ -35,3 +35,6 @@ playwright/.cache
 
 # Env files (VITE_* values are public anyway, but keep local config out of git)
 .env
+
+# JUnit reports for the README test badge (CI only)
+reports

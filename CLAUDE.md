@@ -6,6 +6,7 @@ Deli project monorepo:
 |--------|------|---------|
 | `backend/` | The API: Spring Boot 4.1 on Java 21, SQL Server, Flyway, JWT auth stored in cookies, RFC 9457 problem-detail errors | **`backend/CLAUDE.md`** |
 | `crm/` | The staff CRM: React 19 + TypeScript (Vite), React Router, TanStack Query, react-hook-form + zod, Tailwind | **`crm/CLAUDE.md`** |
+| `shared/` | Test data both apps check themselves against, e.g. `slug-cases.json` (the backend's `SlugUtils` and the CRM's slug preview must agree) | n/a |
 
 This file holds what applies across both: the deployment layout, the API contract they share, ideation notes and the git workflow. Read the folder's own `CLAUDE.md` before working in it.
 
@@ -61,7 +62,13 @@ Each app has its own workflow, triggered only by PRs to `main` that touch its fo
 
 | Workflow | Runs on changes to | Does |
 |----------|--------------------|------|
-| `.github/workflows/backend-tests.yml` | `backend/**` | Maven unit + integration tests against SQL Server and Mailpit containers |
-| `.github/workflows/crm-tests.yml` | `crm/**` | lint, Prettier check, type-check + build, Vitest, Playwright (mocked API), Storybook build |
+| `.github/workflows/backend-tests.yml` | `backend/**`, `shared/**` | Maven unit + integration tests against SQL Server and Mailpit containers |
+| `.github/workflows/crm-tests.yml` | `crm/**`, `shared/**` | lint, Prettier check, type-check + build, Vitest, Playwright (mocked API), Storybook build |
 
-A PR that only changes root files (e.g. this `CLAUDE.md`) runs neither.
+Both also run on changes to `shared/**`. A PR that only changes other root files (e.g. this `CLAUDE.md`) runs neither.
+
+Both workflows also run on **pushes to `main`** (so `main` is tested after every merge). On those runs a separate `badge` job (the only job with `contents: write`) counts the passing tests from the JUnit reports with `.github/scripts/test-badge.py` and commits a shields.io JSON file to the **`badges` branch**, which the README's count badges read. Never delete the `badges` branch when cleaning up. The CRM writes JUnit only in CI (Vitest via CLI flags in the workflow, Playwright via its CI reporter list).
+
+## README
+
+The root `README.md` is the project's public overview (it's used as a portfolio piece) and the maintainer's reference: getting running, the tech overview, design decisions and walkthroughs of key code (refresh rotation, deny-by-default security, the variant row lock, the public catalog projection, the CRM's HTTP client, form error mapping, the unsaved-changes prompt, optimistic reorder). It's written impersonally (no "I"). When a change alters something it describes or quotes, update it in the same PR.

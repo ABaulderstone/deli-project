@@ -52,7 +52,7 @@ public class ProductSeeder {
                     new V("200 g", "200", "G", "12.50", "7.80"),
                     new V("Half wheel", "1.5", "KG", "89.00", "58.00"),
                     new V("Whole wheel", "3", "KG", "165.00", "110.00", false))),
-            new P("cheese", "Comte 24 Month", "Nutty, crystalline Alpine cheese aged for two years.", List.of(
+            new P("cheese", "Comté 24 Month", "Nutty, crystalline Alpine cheese aged for two years.", List.of(
                     new V("150 g", "150", "G", "12.00", "7.50"),
                     new V("500 g", "500", "G", "36.00", "23.00"))),
             new P("cheese", "Gorgonzola Dolce", "Creamy, mild blue from Lombardy.", List.of(
@@ -66,7 +66,7 @@ public class ProductSeeder {
                     new V("Whole leg", "7", "KG", null, null))),
             new P("charcuterie", "Finocchiona", "Tuscan salami with fennel seed.", List.of(
                     new V("Standard", "150", "G", "14.00", "8.40"))),
-            new P("charcuterie", "Jamon Serrano", null, List.of(
+            new P("charcuterie", "Jamón Serrano", null, List.of(
                     new V("Standard", "100", "G", "8.50", "5.00"))),
             new P("olives-antipasti", "Kalamata Olives", "Plump Greek olives in red wine vinegar brine.", List.of(
                     new V("250 g", "250", "G", "6.50", "3.60"),

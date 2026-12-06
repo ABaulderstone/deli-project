@@ -2,6 +2,8 @@
 
 Staff app for managing the deli's catalogue (categories, products, variants). It talks to the API in `../backend`.
 
+The project overview, design decisions and key code walkthroughs are in the [root README](../README.md).
+
 ## Getting started
 
 ```bash

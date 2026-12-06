@@ -1,24 +1,15 @@
 import { describe, expect, it } from "vitest";
+import sharedCases from "../../../shared/slug-cases.json";
 import { slugHint, slugify } from "./slugify";
 
-describe("slugify (mirrors backend SlugUtils)", () => {
-  it.each([
-    ["Kalamata Olives", "kalamata-olives"],
-    ["Olives & Antipasti", "olives-antipasti"],
-    ["  Fine   Cheese  ", "fine-cheese"],
-    ["Custom--Slug", "custom-slug"],
-    ["-leading and trailing-", "leading-and-trailing"],
-    ["Brie de Meaux 200g", "brie-de-meaux-200g"],
-    // accents are dropped, not transliterated, exactly like the backend
-    ["Crème fraîche", "crme-frache"],
-    ["!!!", ""],
-  ])("%s → %s", (input, expected) => {
-    expect(slugify(input)).toBe(expected);
-  });
-
-  it("treats a non-breaking space like the backend does (dropped, not a separator)", () => {
-    expect(slugify("olive oil")).toBe("oliveoil");
-  });
+// the same table the backend's SlugUtilsTest reads, so the preview always matches the server
+describe("slugify (shared/slug-cases.json, mirrors backend SlugUtils)", () => {
+  it.each(sharedCases.cases as [string, string][])(
+    "%j → %j",
+    (input, expected) => {
+      expect(slugify(input)).toBe(expected);
+    },
+  );
 });
 
 describe("slugHint", () => {
