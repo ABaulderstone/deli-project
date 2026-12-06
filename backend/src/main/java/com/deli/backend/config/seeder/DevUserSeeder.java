@@ -33,4 +33,5 @@ public class DevUserSeeder implements CommandLineRunner {
         userService.create(requestBody);
         System.out.println("User seeded with email " + email);
     }
+
 }

@@ -37,4 +37,18 @@ describe("Input", () => {
       screen.getByLabelText("Slug").id,
     );
   });
+
+  it("is described by its hint, and by both hint and error when invalid", () => {
+    render(
+      <Input
+        label="Slug"
+        hint="Generated from the name"
+        error="Already taken"
+      />,
+    );
+
+    expect(screen.getByLabelText("Slug")).toHaveAccessibleDescription(
+      "Generated from the name Already taken",
+    );
+  });
 });
