@@ -17,6 +17,16 @@ export interface VariantResponse {
   active: boolean;
 }
 
+/**
+ * A product's image (one per product). `url` is public and anonymous (Blob Storage), and never
+ * changes for a given image. `altText` is `null` when staff haven't written one: the storefront
+ * then uses the product name.
+ */
+export interface ProductImage {
+  url: string;
+  altText: string | null;
+}
+
 /** Backend `ProductResponse` (GET /products, GET /products/{id}, POST /products). */
 export interface ProductResponse {
   id: string;
@@ -29,6 +39,7 @@ export interface ProductResponse {
   createdAt: string;
   /** in sort order */
   variants: VariantResponse[];
+  image: ProductImage | null;
 }
 
 export type Product = ProductResponse;
@@ -79,4 +90,31 @@ export interface UpdateVariantRequest {
   price: string | null;
   wholesalePrice: string | null;
   active: boolean;
+}
+
+/** POST /products/{id}/image/uploads: describes the file about to be uploaded (checked again later). */
+export interface CreateImageUploadRequest {
+  contentType: string;
+  sizeBytes: number;
+}
+
+/**
+ * Where to upload: `PUT uploadUrl` with the file as the body and every entry of `headers`, before
+ * `expiresAt`. The URL goes straight to Blob Storage (not the API) and works for one upload only.
+ */
+export interface ImageUploadResponse {
+  uploadId: string;
+  uploadUrl: string;
+  expiresAt: string;
+  headers: Record<string, string>;
+  maxBytes: number;
+}
+
+/**
+ * PUT /products/{id}/image: publishes the upload as the product's image, replacing any current
+ * one. A full replacement: leaving out `altText` means none.
+ */
+export interface AttachImageRequest {
+  uploadId: string;
+  altText?: string;
 }

@@ -45,6 +45,7 @@ const product = (overrides: Partial<ProductResponse>): ProductResponse => ({
   active: true,
   createdAt: "2026-12-06T09:00:00Z",
   variants: [variant({})],
+  image: null,
   ...overrides,
 });
 

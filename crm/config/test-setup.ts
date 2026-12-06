@@ -23,6 +23,13 @@ if (
   };
 }
 
+/** jsdom has no object URLs; the image upload dialog uses one for its preview. */
+if (typeof URL.createObjectURL !== "function") {
+  let next = 0;
+  URL.createObjectURL = () => `blob:preview-${++next}`;
+  URL.revokeObjectURL = () => {};
+}
+
 beforeEach(() => {
   // the API client reads this before every write; real browsers get it from GET /auth/csrf
   document.cookie = "XSRF-TOKEN=test-csrf-token; path=/";

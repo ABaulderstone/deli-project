@@ -87,7 +87,8 @@ export function mockFetch(routes: Record<string, Handler | Handler[]>) {
         method,
         path,
         headers: (init.headers ?? {}) as Record<string, string>,
-        body: init.body ? JSON.parse(String(init.body)) : undefined,
+        // JSON for API calls; anything else (e.g. the File PUT to Blob Storage) as it was sent
+        body: typeof init.body === "string" ? JSON.parse(init.body) : init.body,
       };
       requests.push(request);
 

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   addVariant,
   createProduct,
@@ -10,6 +11,13 @@ import {
   updateProduct,
   updateVariant,
 } from "../api/product-api";
+import {
+  attachImage,
+  createImageUpload,
+  deleteImage,
+  updateImageAltText,
+  uploadToBlobStorage,
+} from "../api/product-image-api";
 import type {
   CreateVariantRequest,
   Product,
@@ -26,7 +34,7 @@ export function useProduct(id: string) {
   return useQuery({ queryKey: productKey(id), queryFn: () => getProduct(id) });
 }
 
-/** The list shows names, statuses and variant counts, so every product write refetches it. */
+/** The list shows names, thumbnails, statuses and variant counts, so every product write refetches it. */
 const invalidateList = (queryClient: ReturnType<typeof useQueryClient>) =>
   queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY, exact: true });
 
@@ -138,5 +146,61 @@ export function useReorderVariants(productId: string) {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
       return queryClient.invalidateQueries({ queryKey: key });
     },
+  });
+}
+
+/** Which step of an image upload is running, for the dialog to say. */
+export type ImageUploadPhase = "idle" | "uploading" | "processing";
+
+/**
+ * The three-step upload: ask for an upload URL, PUT the file to Blob Storage, then confirm, when
+ * the API checks and processes it (upright, metadata removed, resized). The response is the
+ * product with its new image, so the detail query takes it as is.
+ */
+export function useUploadProductImage(productId: string) {
+  const queryClient = useQueryClient();
+  const [phase, setPhase] = useState<ImageUploadPhase>("idle");
+  const mutation = useMutation({
+    mutationFn: async ({ file, altText }: { file: File; altText: string }) => {
+      setPhase("uploading");
+      try {
+        const upload = await createImageUpload(productId, {
+          contentType: file.type,
+          sizeBytes: file.size,
+        });
+        await uploadToBlobStorage(upload, file);
+        setPhase("processing");
+        return await attachImage(productId, {
+          uploadId: upload.uploadId,
+          ...(altText ? { altText } : {}),
+        });
+      } finally {
+        setPhase("idle");
+      }
+    },
+    onSuccess: (product) => {
+      queryClient.setQueryData(productKey(productId), product);
+      return invalidateList(queryClient);
+    },
+  });
+  return { mutation, phase };
+}
+
+export function useUpdateImageAltText(productId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (altText: string) => updateImageAltText(productId, altText),
+    onSuccess: (product) => {
+      queryClient.setQueryData(productKey(productId), product);
+    },
+  });
+}
+
+/** The list shows thumbnails, so removing one refetches it too. */
+export function useDeleteProductImage(productId: string) {
+  const invalidate = useInvalidateProduct(productId);
+  return useMutation({
+    mutationFn: () => deleteImage(productId),
+    onSuccess: invalidate,
   });
 }

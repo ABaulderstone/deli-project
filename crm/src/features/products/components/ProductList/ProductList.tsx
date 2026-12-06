@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import Badge from "../../../../ui/components/Badge/Badge";
 import type { Product } from "../../types";
+import ProductThumbnail from "../ProductThumbnail/ProductThumbnail";
 
 interface ProductListProps {
   /** already sorted by the backend (sort order, then name) */
@@ -23,6 +24,8 @@ export default function ProductList({ products }: ProductListProps) {
           key={product.id}
           className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
         >
+          {/* decorative: the product's name is the link right next to it */}
+          <ProductThumbnail image={product.image} alt="" size="sm" />
           <div className="min-w-0 flex-1">
             <Link
               to={`/products/${product.id}`}
