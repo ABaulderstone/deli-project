@@ -55,7 +55,61 @@ npm run dev                  # http://localhost:5173 (pinned: the API's dev CORS
 
 Sign in with either seeded account.
 
-### 3. Useful commands
+### 3. Trying image uploads
+
+Images need nothing extra: `make up` already started **Azurite**, the local stand-in for Azure Blob Storage, and the API prepares it on startup (its two containers, plus a CORS rule that lets the CRM on `:5173` upload to it).
+
+**In the CRM**
+1. With the API (`make run`) and the CRM (`npm run dev`) running, sign in as `editor@deli.dev`.
+2. Open **Products**, pick a product, and in its **Image** section choose **Upload image**.
+3. Choose a JPEG, PNG or WebP (up to 20 MB). A preview appears straight away. It's made in the browser, so nothing has been sent yet. Optionally add alt text, then press **Upload image**.
+4. The button shows **Uploading…** (the browser sends the file straight to Azurite) and then **Processing…** (the API turns it upright, strips its metadata, resizes it to at most 2400 px and re-encodes it). The processed image replaces the placeholder, and **Open full size** opens it in a new tab.
+5. Back on **Products**, the list shows it as a thumbnail. Products without an image show a placeholder.
+
+**From the terminal**, without the CRM (`backend/`, with `make run` going):
+
+```bash
+make upload-image                                   # lists products and their ids
+make upload-image PRODUCT=<id> FILE=~/Pictures/brie.jpg ALT="A wedge of brie"
+```
+
+It signs in as the dev editor, runs the same three steps and prints the published URL.
+
+**Where the files end up**
+
+Everything lives in the `deli-azurite` container, stored in the Docker volume `backend_azurite_data`, under Azurite's development account `devstoreaccount1`:
+
+| Container | Access | What's in it | Named | Removed when |
+|-----------|--------|--------------|-------|--------------|
+| `uploads` | private | the file exactly as the browser sent it | `<productId>/<uploadId>` | the upload is confirmed or rejected. One that's never confirmed stays until the volume is wiped (in production a lifecycle rule deletes them after a day) |
+| `product-images` | anyone can read | the processed image the CRM and storefront use | `<uuid>.jpg`, or `.png` if it has transparency | the image is replaced or removed, or the product is deleted |
+
+A published image's URL is `http://127.0.0.1:10000/devstoreaccount1/product-images/<uuid>.jpg`. It's in `GET /products/{id}` as `image.url`, behind **Open full size** in the CRM, and printed by `make upload-image`. It opens in any browser without signing in.
+
+To **browse the containers**, including `uploads`, use [Azure Storage Explorer](https://azure.microsoft.com/products/storage/storage-explorer/) (free): *Connect* → *Local storage emulator* → keep the default ports. Then open *Emulator › Blob Containers*. The VS Code Azurite or Azure Storage extensions work too. Azurite has no web console like MinIO's.
+
+To **check the processing** on a published image (macOS):
+
+```bash
+curl -s "<image url>" -o processed.jpg
+sips -g pixelWidth -g pixelHeight processed.jpg   # longest side at most 2400
+exiftool processed.jpg                            # if installed: no GPS, camera or EXIF fields
+```
+
+**Starting over:** `make db-clear-dev` deletes the database rows but leaves the files (harmless orphans). To wipe the images too, from `backend/`:
+
+```bash
+docker compose rm -sf azurite && docker volume rm backend_azurite_data && make up
+```
+
+Products whose files were wiped this way show **Image unavailable** until a new image is uploaded.
+
+**If something goes wrong**
+- **"Couldn't reach image storage"** in the CRM: Azurite isn't running (`make up`), or the CRM isn't on `http://localhost:5173`, the only origin the dev CORS rule allows.
+- **The API won't start** and says "Could not set up Blob Storage … Is Azurite running?": run `make up`.
+- **A 400 explaining the problem** (wrong type, too big, over 25 megapixels): the API's checks, shown in the upload dialog. iPhone HEIC photos aren't accepted. Set the camera to *Most Compatible*, or export as JPEG.
+
+### 4. Useful commands
 
 | Where | Command | Does |
 |-------|---------|------|
@@ -393,6 +447,7 @@ public Product attach(UUID productId, AttachImageRequest data) {
 - **Server state lives only in TanStack Query**: a 30 s stale time, no retries on 4xx, one retry on network errors or 5xx, and mutations never retried. Mutations invalidate their feature's keys. When another feature's responses embed this data, its keys are invalidated too: product responses include the category's name, so category writes also refetch products.
 - **One API client** (`lib/api/client.ts`) is the only way to call the API; see [key code](#the-http-client).
 - **Decimals stay strings end to end** (wire, form values, display). Arithmetic such as a margin works in integer cents.
+- **Image uploads go straight to Blob Storage.** `useUploadProductImage` asks the API for a signed URL, `PUT`s the file to it, then confirms, reporting each phase ("Uploading…", "Processing…") to the dialog. That `PUT` is the one request that bypasses the API client, because it must carry no cookies and no CSRF token. The preview is an object URL, made before anything is sent and released afterwards. Thumbnails fall back to a placeholder when a product has no image or its image fails to load.
 
 **Forms**
 - react-hook-form with a zod schema per form. **Form components are presentational** (`methods`, `onSubmit`, `submitting`); the page or dialog container owns the mutation.
@@ -584,12 +639,13 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 - **Catalogue in the CRM:**
   - categories: create, edit, delete
   - products: create with variants, then edit (details, variants, reorder) and delete
+  - product images: upload with a preview, replace, alt text, remove; thumbnails and placeholders in the list
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
 - **Product images (API):** direct-to-Blob-Storage uploads with signed URLs, type checking from the file's bytes, processing (upright, metadata stripped, resized, re-encoded) and cleanup after commit.
 - **Development:** dev seeding of users and a sample catalogue.
 
 **Next**
-- **Product images in the CRM:** upload, replace, alt text and remove on the product edit page.
+- **Lighter list thumbnails:** the list loads each full 2400 px image (a few hundred KB each). A small rendition made at upload would cut that.
 - **A storefront rebuild trigger:** a delayed deploy hook or a CRM "Publish" button, depending on hosting.
 - **Before go-live:** login rate limiting, refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.

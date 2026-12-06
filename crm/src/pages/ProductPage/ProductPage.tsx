@@ -4,10 +4,14 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useCategories } from "../../features/categories/hooks/category-hooks";
 import AddVariantDialog from "../../features/products/components/AddVariantDialog/AddVariantDialog";
+import DeleteImageDialog from "../../features/products/components/DeleteImageDialog/DeleteImageDialog";
 import DeleteProductDialog from "../../features/products/components/DeleteProductDialog/DeleteProductDialog";
 import DeleteVariantDialog from "../../features/products/components/DeleteVariantDialog/DeleteVariantDialog";
+import EditImageAltTextDialog from "../../features/products/components/EditImageAltTextDialog/EditImageAltTextDialog";
 import EditProductDetails from "../../features/products/components/EditProductDetails/EditProductDetails";
 import EditVariantDialog from "../../features/products/components/EditVariantDialog/EditVariantDialog";
+import ProductImageCard from "../../features/products/components/ProductImageCard/ProductImageCard";
+import UploadImageDialog from "../../features/products/components/UploadImageDialog/UploadImageDialog";
 import VariantTable from "../../features/products/components/VariantTable/VariantTable";
 import { MAX_VARIANTS } from "../../features/products/components/ProductForm/schema";
 import {
@@ -30,7 +34,10 @@ type ModalState =
   | { type: "add-variant" }
   | { type: "edit-variant"; variant: Variant }
   | { type: "delete-variant"; variant: Variant }
-  | { type: "delete-product" };
+  | { type: "delete-product" }
+  | { type: "upload-image" }
+  | { type: "edit-image-alt" }
+  | { type: "delete-image" };
 
 const backLink = (
   <ButtonLink to="/products" variant="secondary">
@@ -89,8 +96,9 @@ interface ProductEditorProps {
 }
 
 /**
- * The edit page once the product has loaded: its details (one form, saved together) and its
- * variants (each change saved on its own, through a dialog or the move buttons).
+ * The edit page once the product has loaded: its details (one form, saved together), its image
+ * (uploaded, described or removed through dialogs) and its variants (each change saved on its
+ * own, through a dialog or the move buttons).
  */
 function ProductEditor({ product, justCreated }: ProductEditorProps) {
   const navigate = useNavigate();
@@ -132,7 +140,7 @@ function ProductEditor({ product, justCreated }: ProductEditorProps) {
       {justCreated && (
         <div className="mb-6">
           <Alert variant="info" title="Product created">
-            You can keep editing it here. Images are coming soon.
+            You can keep editing it here, and add an image below.
           </Alert>
         </div>
       )}
@@ -166,6 +174,18 @@ function ProductEditor({ product, justCreated }: ProductEditorProps) {
               />
             </div>
           )}
+        </section>
+
+        <section aria-labelledby="image-heading">
+          <h2 id="image-heading" className="mb-3 text-lg font-semibold">
+            Image
+          </h2>
+          <ProductImageCard
+            product={product}
+            onUpload={() => setModal({ type: "upload-image" })}
+            onEditAltText={() => setModal({ type: "edit-image-alt" })}
+            onRemove={() => setModal({ type: "delete-image" })}
+          />
         </section>
 
         <section aria-labelledby="variants-heading">
@@ -241,6 +261,27 @@ function ProductEditor({ product, justCreated }: ProductEditorProps) {
             onDone={close}
           />
         )}
+      </Modal>
+      <Modal
+        title={product.image ? "Replace image" : "Upload image"}
+        open={modal?.type === "upload-image"}
+        onClose={close}
+      >
+        <UploadImageDialog product={product} onDone={close} />
+      </Modal>
+      <Modal
+        title="Edit alt text"
+        open={modal?.type === "edit-image-alt"}
+        onClose={close}
+      >
+        <EditImageAltTextDialog product={product} onDone={close} />
+      </Modal>
+      <Modal
+        title="Remove image?"
+        open={modal?.type === "delete-image"}
+        onClose={close}
+      >
+        <DeleteImageDialog product={product} onDone={close} />
       </Modal>
       <Modal
         title={`Delete ${product.name}?`}

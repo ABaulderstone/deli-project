@@ -39,6 +39,26 @@ describe("ProductsPage", () => {
     expect(rows[1]).toHaveTextContent("Inactive");
   });
 
+  it("shows each product's image as a thumbnail, or a placeholder", async () => {
+    const url = "http://127.0.0.1:10000/devstoreaccount1/product-images/a.jpg";
+    mockFetch({
+      ...signedIn(),
+      "GET /products": respond.json(200, [
+        productResponse({ image: { url, altText: "A wedge of brie" } }),
+        productResponse({ id: "p-edam", name: "Edam" }),
+      ]),
+    });
+    renderRoute("/products");
+
+    const [brie, edam] = within(await list()).getAllByRole("listitem");
+    // decorative: the name is the link beside it, so it isn't read twice
+    const thumbnail = brie.querySelector("img");
+    expect(thumbnail).toHaveAttribute("src", url);
+    expect(thumbnail).toHaveAttribute("alt", "");
+    expect(edam.querySelector("img")).toBeNull();
+    expect(edam.querySelector("[aria-hidden='true']")).not.toBeNull();
+  });
+
   it("links to the add-product page", async () => {
     mockFetch({ ...signedIn(), "GET /products": respond.json(200, []) });
     renderRoute("/products");

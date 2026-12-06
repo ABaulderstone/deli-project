@@ -43,5 +43,6 @@ export const productResponse = (
   active: true,
   createdAt: "2026-12-06T09:00:00Z",
   variants: [variantResponse()],
+  image: null,
   ...overrides,
 });

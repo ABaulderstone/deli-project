@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { mockFetch, respond, signedIn } from "../../test/mock-fetch";
 import {
@@ -389,6 +390,262 @@ describe("ProductPage", () => {
         await screen.findByText("Couldn't save the new order"),
       ).toBeInTheDocument();
       expect(variantRows()[0]).toHaveTextContent("200 g");
+    });
+  });
+
+  describe("image", () => {
+    const IMAGE_URL =
+      "http://127.0.0.1:10000/devstoreaccount1/product-images/abc.jpg";
+    const BLOB_PATH = "/devstoreaccount1/uploads/p-brie/u-1";
+    const upload = {
+      uploadId: "u-1",
+      uploadUrl: `http://127.0.0.1:10000${BLOB_PATH}?sig=signed`,
+      expiresAt: "2026-12-06T10:10:00Z",
+      headers: { "x-ms-blob-type": "BlockBlob", "Content-Type": "image/jpeg" },
+      maxBytes: 20971520,
+    };
+    const photo = () =>
+      new File([new Uint8Array(2048)], "brie.jpg", { type: "image/jpeg" });
+    const withImage = (altText: string | null) => ({
+      ...brie,
+      image: { url: IMAGE_URL, altText },
+    });
+
+    it("shows a placeholder and offers an upload when there's no image", async () => {
+      await openPage();
+
+      const section = screen.getByRole("region", { name: "Image" });
+      expect(
+        within(section).getByRole("img", { name: "No image" }),
+      ).toBeInTheDocument();
+      expect(
+        within(section).getByRole("button", { name: "Upload image" }),
+      ).toBeInTheDocument();
+      expect(
+        within(section).queryByRole("button", { name: "Remove image" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows the image, and says the product name stands in for missing alt text", async () => {
+      await openPage({}, withImage(null));
+
+      const section = screen.getByRole("region", { name: "Image" });
+      expect(
+        within(section).getByRole("img", { name: "Brie" }),
+      ).toHaveAttribute("src", IMAGE_URL);
+      expect(section).toHaveTextContent(
+        "None: the storefront uses the product name, “Brie”.",
+      );
+      expect(
+        within(section).getByRole("link", { name: "Open full size" }),
+      ).toHaveAttribute("href", IMAGE_URL);
+    });
+
+    it("previews the chosen file, uploads it straight to storage, then shows the processed image", async () => {
+      let finishProcessing!: () => void;
+      const processing = new Promise<void>((resolve) => {
+        finishProcessing = resolve;
+      });
+      const { api, user } = await openPage({
+        "POST /products/p-brie/image/uploads": respond.json(200, upload),
+        [`PUT ${BLOB_PATH}`]: respond.empty(201),
+        // held open, so the "Processing…" state can be checked
+        "PUT /products/p-brie/image": async (request) => {
+          await processing;
+          return respond.json(200, withImage("A wedge of brie"))(request);
+        },
+        "GET /products": respond.json(200, []),
+      });
+
+      await user.click(screen.getByRole("button", { name: "Upload image" }));
+      const uploadDialog = dialog("Upload image");
+      const file = photo();
+      await user.upload(
+        within(uploadDialog).getByLabelText("Image file"),
+        file,
+      );
+
+      // the preview is local: nothing has been sent yet
+      expect(
+        within(uploadDialog).getByRole("img", {
+          name: "Preview of the chosen image",
+        }),
+      ).toHaveAttribute("src", expect.stringMatching(/^blob:/));
+      expect(uploadDialog).toHaveTextContent("brie.jpg · 2 KB");
+      expect(api.to("POST /products/p-brie/image/uploads")).toHaveLength(0);
+
+      await user.type(
+        within(uploadDialog).getByLabelText("Alt text (optional)"),
+        "A wedge of brie",
+      );
+      await user.click(
+        within(uploadDialog).getByRole("button", { name: "Upload image" }),
+      );
+
+      expect(
+        await within(uploadDialog).findByRole("button", {
+          name: "Processing…",
+        }),
+      ).toBeDisabled();
+      expect(within(uploadDialog).getByRole("status")).toHaveTextContent(
+        /removing location data/,
+      );
+      finishProcessing();
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+
+      expect(api.to("POST /products/p-brie/image/uploads")[0].body).toEqual({
+        contentType: "image/jpeg",
+        sizeBytes: 2048,
+      });
+      // the file goes to storage with the listed headers, and no CSRF token
+      const [blobPut] = api.to(`PUT ${BLOB_PATH}`);
+      expect(blobPut.body).toBe(file);
+      expect(blobPut.headers).toEqual(upload.headers);
+      expect(api.to("PUT /products/p-brie/image")[0].body).toEqual({
+        uploadId: "u-1",
+        altText: "A wedge of brie",
+      });
+      const section = screen.getByRole("region", { name: "Image" });
+      expect(
+        within(section).getByRole("img", { name: "A wedge of brie" }),
+      ).toHaveAttribute("src", IMAGE_URL);
+    });
+
+    it("refuses an unsupported file before uploading anything", async () => {
+      const { api } = await openPage();
+      // the file picker's accept filter can be bypassed (drag and drop, "All files")
+      const user = userEvent.setup({ applyAccept: false });
+
+      await user.click(screen.getByRole("button", { name: "Upload image" }));
+      const uploadDialog = dialog("Upload image");
+      const input = within(uploadDialog).getByLabelText("Image file");
+      await user.upload(
+        input,
+        new File(["x"], "IMG_0001.HEIC", { type: "image/heic" }),
+      );
+
+      expect(input).toHaveAccessibleDescription(/HEIC photos aren't supported/);
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(
+        within(uploadDialog).queryByRole("img", {
+          name: "Preview of the chosen image",
+        }),
+      ).not.toBeInTheDocument();
+      await user.click(
+        within(uploadDialog).getByRole("button", { name: "Upload image" }),
+      );
+      expect(input).toHaveAccessibleDescription(/Choose an image to upload/);
+      expect(api.to("POST /products/p-brie/image/uploads")).toHaveLength(0);
+    });
+
+    it("shows why the API refused the file, and keeps the dialog open", async () => {
+      const { user } = await openPage({
+        "POST /products/p-brie/image/uploads": respond.json(200, upload),
+        [`PUT ${BLOB_PATH}`]: respond.empty(201),
+        "PUT /products/p-brie/image": respond.problem(400, "validation-error", {
+          errors: {
+            uploadId: [
+              "the image is 36.2 megapixels; the most allowed is 25.0",
+            ],
+          },
+        }),
+      });
+
+      await user.click(screen.getByRole("button", { name: "Upload image" }));
+      const uploadDialog = dialog("Upload image");
+      await user.upload(
+        within(uploadDialog).getByLabelText("Image file"),
+        photo(),
+      );
+      await user.click(
+        within(uploadDialog).getByRole("button", { name: "Upload image" }),
+      );
+
+      expect(
+        await within(uploadDialog).findByText(
+          "The image is 36.2 megapixels; the most allowed is 25.0.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(uploadDialog).getByRole("button", { name: "Upload image" }),
+      ).toBeEnabled();
+    });
+
+    it("says when storage refused the upload", async () => {
+      const { user, api } = await openPage({
+        "POST /products/p-brie/image/uploads": respond.json(200, upload),
+        [`PUT ${BLOB_PATH}`]: respond.empty(403),
+      });
+
+      await user.click(screen.getByRole("button", { name: "Upload image" }));
+      const uploadDialog = dialog("Upload image");
+      await user.upload(
+        within(uploadDialog).getByLabelText("Image file"),
+        photo(),
+      );
+      await user.click(
+        within(uploadDialog).getByRole("button", { name: "Upload image" }),
+      );
+
+      expect(
+        await within(uploadDialog).findByText(
+          "The upload link expired before the file was sent. Try again.",
+        ),
+      ).toBeInTheDocument();
+      expect(api.to("PUT /products/p-brie/image")).toHaveLength(0);
+    });
+
+    it("edits the alt text, and blank clears it", async () => {
+      const { api, user } = await openPage(
+        {
+          "PATCH /products/p-brie/image": [respond.json(200, withImage(null))],
+        },
+        withImage("Old text"),
+      );
+
+      await user.click(screen.getByRole("button", { name: "Edit alt text" }));
+      const edit = dialog("Edit alt text");
+      const field = within(edit).getByLabelText("Alt text");
+      expect(field).toHaveValue("Old text");
+      await user.clear(field);
+      await user.click(within(edit).getByRole("button", { name: "Save" }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+      expect(api.to("PATCH /products/p-brie/image")[0].body).toEqual({
+        altText: "",
+      });
+      expect(screen.getByRole("region", { name: "Image" })).toHaveTextContent(
+        /None: the storefront uses the product name/,
+      );
+    });
+
+    it("removes the image after confirming, leaving the placeholder", async () => {
+      const { api, user } = await openPage({
+        "GET /products/p-brie": [
+          respond.json(200, withImage("A wedge of brie")),
+          respond.json(200, brie),
+        ],
+        "DELETE /products/p-brie/image": respond.empty(204),
+        "GET /products": respond.json(200, []),
+      });
+
+      await user.click(screen.getByRole("button", { name: "Remove image" }));
+      const confirm = dialog("Remove image?");
+      expect(
+        within(confirm).getByRole("button", { name: "Cancel" }),
+      ).toHaveFocus();
+      await user.click(
+        within(confirm).getByRole("button", { name: "Remove image" }),
+      );
+
+      expect(
+        await screen.findByRole("img", { name: "No image" }),
+      ).toBeInTheDocument();
+      expect(api.to("DELETE /products/p-brie/image")).toHaveLength(1);
     });
   });
 
