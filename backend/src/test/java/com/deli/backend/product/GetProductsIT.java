@@ -19,9 +19,11 @@ import com.deli.backend.auth.JwtService;
 import com.deli.backend.auth.Role;
 import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
+import com.deli.backend.common.factory.product.CategoryFactoryOptions;
 import com.deli.backend.common.factory.product.ProductFactoryOptions;
 import com.deli.backend.common.factory.product.ProductVariantFactoryOptions;
 import com.deli.backend.common.factory.user.UserFactoryOptions;
+import com.deli.backend.product.entities.Category;
 import com.deli.backend.user.entities.User;
 
 class GetProductsIT extends IntegrationTestSuite {
@@ -47,7 +49,10 @@ class GetProductsIT extends IntegrationTestSuite {
             var products = getTestFixture().getProductFactory();
             products.create(ProductFactoryOptions.builder().name("Olives").slug("olives").sortOrder(2)
                     .variants(List.of(labelled("Small"), labelled("Large"), labelled("Jar"))).build());
-            products.create(ProductFactoryOptions.builder().name("Brie").slug("brie").sortOrder(1).build());
+            Category cheese = getTestFixture().getCategoryFactory()
+                    .create(CategoryFactoryOptions.builder().name("Cheese").build());
+            products.create(ProductFactoryOptions.builder().name("Brie").slug("brie").sortOrder(1).category(cheese)
+                    .build());
             // inactive products are part of the staff view
             products.create(ProductFactoryOptions.builder().name("Anchovies").slug("anchovies").sortOrder(2)
                     .active(false).build());
@@ -61,6 +66,7 @@ class GetProductsIT extends IntegrationTestSuite {
                     // fetching variants in the same query must not repeat a product per variant
                     .body("$", hasSize(3))
                     .body("slug", contains("brie", "anchovies", "olives"))
+                    .body("[0].category.name", equalTo("Cheese"))
                     .body("[1].active", equalTo(false))
                     .body("[2].variants.label", contains("Small", "Large", "Jar"));
         }

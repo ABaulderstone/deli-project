@@ -16,13 +16,14 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     long countByCategoryId(UUID categoryId);
 
     /**
-     * Every product with its variants fetched in the same query (variants are lazy, and
+     * Every product with its category and variants fetched in the same query (both are lazy, and
      * {@code open-in-view} is off, so mapping to {@code ProductResponse} outside a transaction
-     * needs them loaded). Not paginated: fine for a deli's catalog size.
+     * needs them loaded; fetching the category here also avoids one query per product). Not
+     * paginated: fine for a deli's catalog size.
      */
-    @EntityGraph(attributePaths = "variants")
+    @EntityGraph(attributePaths = { "category", "variants" })
     List<Product> findAllWithVariantsBy(Sort sort);
 
-    @EntityGraph(attributePaths = "variants")
+    @EntityGraph(attributePaths = { "category", "variants" })
     Optional<Product> findWithVariantsById(UUID id);
 }

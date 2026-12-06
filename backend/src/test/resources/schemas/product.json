@@ -2,10 +2,19 @@
   "$schema": "http://json-schema.org/draft-04/schema#",
   "title": "Product (staff view, with variants)",
   "type": "object",
-  "required": ["id", "categoryId", "name", "slug", "description", "sortOrder", "active", "createdAt", "variants"],
+  "required": ["id", "category", "name", "slug", "description", "sortOrder", "active", "createdAt", "variants"],
   "properties": {
     "id": { "$ref": "#/definitions/uuid" },
-    "categoryId": { "$ref": "#/definitions/uuid" },
+    "category": {
+      "type": "object",
+      "required": ["id", "name", "active"],
+      "properties": {
+        "id": { "$ref": "#/definitions/uuid" },
+        "name": { "type": "string", "minLength": 1 },
+        "active": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
     "name": { "type": "string", "minLength": 1 },
     "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
     "description": { "type": ["string", "null"] },

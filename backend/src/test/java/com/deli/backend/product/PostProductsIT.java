@@ -115,7 +115,8 @@ class PostProductsIT extends IntegrationTestSuite {
                     .then()
                     .statusCode(201)
                     .body(matchesJsonSchemaInClasspath("schemas/product.json"))
-                    .body("categoryId", equalTo(category.getId().toString()))
+                    .body("category.id", equalTo(category.getId().toString()))
+                    .body("category.name", equalTo(category.getName()))
                     .body("name", equalTo("Brie de Meaux"))
                     .body("slug", equalTo("brie-de-meaux"))
                     .body("description", equalTo("Soft cow's milk cheese.\nFrom Meaux."))
@@ -203,7 +204,8 @@ class PostProductsIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(201)
-                    .body("categoryId", equalTo(inactive.getId().toString()));
+                    .body("category.id", equalTo(inactive.getId().toString()))
+                    .body("category.active", equalTo(false));
         }
 
         @Test
