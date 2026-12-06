@@ -42,7 +42,7 @@ On startup the dev profile applies the Flyway migrations and seeds:
 - three staff accounts, all with password `Dev-password-123!`:
   - `editor@deli.dev` and `admin@deli.dev`
   - `maintainer@deli.dev`, the support role, which also needs a **two-factor code**. In dev, enter **`000000`**. To try a real authenticator app instead, add the setup key `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` to it (Google Authenticator, Microsoft Authenticator, 1Password, …) and enter the code it shows. Staging and production only accept real codes.
-- a sample catalogue (7 categories, 18 products), but only when the catalogue is empty. It includes deliberate edge cases: an inactive category, an empty category, an inactive product, an inactive variant and variants without prices.
+- a sample catalogue (7 categories, 18 products, 9 with an image), but only when the catalogue is empty. It includes deliberate edge cases: an inactive category, an empty category, an inactive product, an inactive variant, variants without prices, and images that are a transparent PNG, oversized (scaled down), portrait, or on hidden products. The images are drawn on startup (a coloured card with the product's name) and go through the real two-step upload into Azurite.
 
 Password-reset emails go to Mailpit at http://localhost:8025.
 
@@ -98,13 +98,7 @@ sips -g pixelWidth -g pixelHeight processed.jpg   # longest side at most 2400
 exiftool processed.jpg                            # if installed: no GPS, camera or EXIF fields
 ```
 
-**Starting over:** `make db-clear-dev` deletes the database rows but leaves the files (harmless orphans). To wipe the images too, from `backend/`:
-
-```bash
-docker compose rm -sf azurite && docker volume rm backend_azurite_data && make up
-```
-
-Products whose files were wiped this way show **Image unavailable** until a new image is uploaded.
+**Starting over:** `make wipe-dev` (from `backend/`) wipes everything: the dev database, every Azurite blob and Mailpit's emails. Restart `make run` and it migrates and reseeds, sample images included. (`make db-clear-dev` deletes only the database rows and leaves the files behind as harmless orphans.)
 
 **If something goes wrong**
 - **"Couldn't reach image storage"** in the CRM: Azurite isn't running (`make up`), or the CRM isn't on `http://localhost:5173`, the only origin the dev CORS rule allows.
@@ -117,7 +111,8 @@ Products whose files were wiped this way show **Image unavailable** until a new 
 |-------|---------|------|
 | `backend/` | `make test` | unit + integration tests against the SQL Server container |
 | `backend/` | `make test-unit` | unit tests only, no infrastructure needed |
-| `backend/` | `make db-clear-dev` | delete all dev data but keep the schema; the next `make run` reseeds |
+| `backend/` | `make wipe-dev` | wipe all dev data (database, Azurite blobs, Mailpit), e.g. after the smoke tests; restart `make run` to reseed. `npm run smoke:wipe` in `crm/` does the same |
+| `backend/` | `make db-clear-dev` | delete the dev database rows but keep the schema (blobs stay); the next `make run` reseeds |
 | `backend/` | `make db-reset-dev` | drop and recreate the dev database; the next `make run` migrates and reseeds |
 | `backend/` | `make upload-image PRODUCT=<id> FILE=<path>` | the two-step image upload against the running dev API (no arguments: lists products). Published images open in a browser; Azure Storage Explorer browses Azurite's containers |
 | `backend/` | `make help` | every target |
