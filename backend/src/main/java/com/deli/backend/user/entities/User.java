@@ -42,6 +42,10 @@ public class User {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** {@code null} while an invite is pending: the owner hasn't chosen a password yet. */
+    @Column(name = "password_set_at")
+    private Instant passwordSetAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -110,5 +114,18 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getPasswordSetAt() {
+        return passwordSetAt;
+    }
+
+    public void setPasswordSetAt(Instant passwordSetAt) {
+        this.passwordSetAt = passwordSetAt;
+    }
+
+    /** Invited, but hasn't followed the link to choose a password yet. */
+    public boolean isInvitePending() {
+        return passwordSetAt == null;
     }
 }

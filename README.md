@@ -191,6 +191,12 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 - **The database is the final guard.** Up-front checks (is this slug free?) can lose a race, so writes that could break a known unique constraint use `saveAndFlush` inside a `try` and translate that constraint's violation into the same 409 the up-front check gives. Several ITs mock a collaborator to force the race and prove a 409, not a 500, comes back.
 
 **Security**
+- **User management with rules a role check can't express.** `@CanManageUsers` admits admins and the maintainer. The service then decides which accounts each may change:
+  - admins manage editors (and can only switch the support account off or on)
+  - only the maintainer grants or removes ADMIN
+  - nobody can lock themselves out, and the last active admin can't be removed (409, under row locks)
+
+  Accounts are invited, not given passwords: the new person chooses their own through an emailed link. Deactivating someone revokes their sessions immediately.
 - **Two layers of authorisation, three roles.** `MAINTAINER > ADMIN > EDITOR` is a Spring role hierarchy, so each role has the permissions of the ones below it. At the URL level the filter chain ends with `anyRequest().hasRole("EDITOR")`: deny by default, where being authenticated isn't enough. At the method level, catalogue writes carry `@CanManageCatalog` and user management is admin-only.
 - **Two-factor sign-in for the maintainer** (the support account that can do the most):
   - TOTP codes from an authenticator app, implemented in about 40 lines and checked against RFC 6238's test vectors.
@@ -630,6 +636,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - Cookies are `HttpOnly`, and every write sends the CSRF header.
   - **`POST /auth/refresh`:** a token rotated in the last 30 s gets `401 invalid-token` and nothing else is revoked. Replaying an older rotated token gets `401 token-reuse-detected` and ends every session for that user.
   - **`POST /auth/logout`** signs out this device only.
+  - **Users:** `GET /users`, `POST /users` (invite), `PATCH /users/{id}`, plus resend-invite and send-password-reset. Admins and the maintainer only, with the per-account rules above.
   - **`POST /auth/login`** returns `{ status }`: `SIGNED_IN`, or for the maintainer `MFA_REQUIRED` / `MFA_SETUP_REQUIRED` with a short-lived pending cookie for `POST /auth/mfa/verify` (or `/setup` then `/confirm` the first time).
 - **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }], images: [{ url, alt, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
 
@@ -644,6 +651,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - password reset by email
   - deny-by-default roles, with a maintainer > admin > editor hierarchy
   - two-factor sign-in (TOTP) for the maintainer, and a first-account bootstrap for production
+  - user management API: invites by email, deactivation that ends sessions, and per-role rules (the CRM screens are next)
   - per-environment configuration
 - **CRM foundation:** the shell, the cookie-aware API client with cross-tab session handling, and the sign-in and password-reset pages.
 - **Catalogue in the CRM:**

@@ -1,6 +1,5 @@
 package com.deli.backend.config.bootstrap;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -8,16 +7,14 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.deli.backend.auth.PasswordResetService;
 import com.deli.backend.auth.Role;
-import com.deli.backend.auth.dtos.ForgotPasswordRequest;
 import com.deli.backend.user.UserRepository;
 import com.deli.backend.user.UserService;
-import com.deli.backend.user.dtos.CreateUserRequest;
+import com.deli.backend.user.entities.User;
 
 @ExtendWith(MockitoExtension.class)
 class MaintainerBootstrapTest {
@@ -34,16 +31,14 @@ class MaintainerBootstrapTest {
     }
 
     @Test
-    void run_noMaintainerYet_createsOneAndEmailsAResetLink() {
+    void run_noMaintainerYet_createsOneAndEmailsAnInvite() {
         when(userRepository.existsByRole(Role.MAINTAINER)).thenReturn(false);
+        User maintainer = new User("support@example.org", "hash", "Maintainer", Role.MAINTAINER);
+        when(userService.createInvited("support@example.org", "Maintainer", Role.MAINTAINER)).thenReturn(maintainer);
 
-        bootstrap(" support@example.org ").run(null);
+        bootstrap(" Support@Example.org ").run(null);
 
-        ArgumentCaptor<CreateUserRequest> created = ArgumentCaptor.forClass(CreateUserRequest.class);
-        verify(userService).create(created.capture());
-        assertThat(created.getValue().email()).isEqualTo("support@example.org");
-        assertThat(created.getValue().role()).isEqualTo(Role.MAINTAINER);
-        verify(passwordResetService).requestReset(new ForgotPasswordRequest("support@example.org", false));
+        verify(passwordResetService).sendInvite(maintainer);
     }
 
     @Test
@@ -52,8 +47,8 @@ class MaintainerBootstrapTest {
 
         bootstrap("support@example.org").run(null);
 
-        verify(userService, never()).create(any());
-        verify(passwordResetService, never()).requestReset(any());
+        verify(userService, never()).createInvited(any(), any(), any());
+        verify(passwordResetService, never()).sendInvite(any());
     }
 
     @Test
@@ -61,15 +56,6 @@ class MaintainerBootstrapTest {
         bootstrap("").run(null);
 
         verify(userRepository, never()).existsByRole(any());
-        verify(userService, never()).create(any());
-    }
-
-    @Test
-    void unusablePassword_meetsThePasswordRulesAndIsRandom() {
-        String password = MaintainerBootstrap.unusablePassword();
-
-        assertThat(password).hasSizeBetween(8, 128)
-                .matches("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!]).*$");
-        assertThat(MaintainerBootstrap.unusablePassword()).isNotEqualTo(password);
+        verify(userService, never()).createInvited(any(), any(), any());
     }
 }

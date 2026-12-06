@@ -2,7 +2,7 @@ package com.deli.backend.auth.entities;
 
 /**
  * Why a refresh token was revoked. Stored as text in {@code refresh_tokens.revoked_reason} (values
- * are fixed by a CHECK constraint in V4, so add new ones in a migration too).
+ * are fixed by a CHECK constraint, V4 then V10, so add new ones in a migration too).
  */
 public enum RevocationReason {
     /** Replaced by a new token on a successful /auth/refresh. */
@@ -12,5 +12,7 @@ public enum RevocationReason {
     /** Every session ended because the password was reset. */
     PASSWORD_RESET,
     /** Every session ended because a rotated-away token was presented again (possible theft). */
-    REUSE
+    REUSE,
+    /** Every session ended because an admin (or the maintainer) deactivated the account (V10). */
+    DEACTIVATED
 }
