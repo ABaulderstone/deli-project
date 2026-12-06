@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Login / two-factor step result",
+  "type": "object",
+  "required": ["status"],
+  "properties": {
+    "status": { "enum": ["SIGNED_IN", "MFA_REQUIRED", "MFA_SETUP_REQUIRED"] }
+  },
+  "additionalProperties": false
+}

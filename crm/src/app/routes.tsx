@@ -12,12 +12,15 @@ import NotFoundPage from "../pages/NotFoundPage/NotFoundPage";
 import ProductPage from "../pages/ProductPage/ProductPage";
 import ProductsPage from "../pages/ProductsPage/ProductsPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage/ResetPasswordPage";
+import TwoFactorPage from "../pages/TwoFactorPage/TwoFactorPage";
+import TwoFactorSetupPage from "../pages/TwoFactorSetupPage/TwoFactorSetupPage";
 
 /**
  * The route tree, shared by the browser router (router.ts) and tests (createMemoryRouter).
  *
  * - AuthRoot (top) keeps every page in step with session events from any tab.
- * - Public pages (sign in, forgot and reset password) sit outside the guard and the shell.
+ * - Public pages (sign in and its two-factor steps, forgot and reset password) sit outside the
+ *   guard and the shell.
  * - Everything else is behind RequireAuth, inside the AppShell.
  * - The catch-all lives inside the shell (and so behind the guard): a mistyped URL keeps the
  *   navigation visible, and signed-out visitors get the login page rather than a 404.
@@ -28,6 +31,8 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     children: [
       { path: "/login", element: <LoginPage /> },
+      { path: "/login/two-factor", element: <TwoFactorPage /> },
+      { path: "/login/two-factor/setup", element: <TwoFactorSetupPage /> },
       { path: "/forgot-password", element: <ForgotPasswordPage /> },
       { path: "/reset-password", element: <ResetPasswordPage /> },
       {

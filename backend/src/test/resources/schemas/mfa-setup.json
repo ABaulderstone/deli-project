@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Two-factor setup (POST /auth/mfa/setup)",
+  "type": "object",
+  "required": ["secret", "otpauthUri"],
+  "properties": {
+    "secret": { "type": "string", "pattern": "^[A-Z2-7]{32}$" },
+    "otpauthUri": { "type": "string", "pattern": "^otpauth://totp/.+\\?secret=[A-Z2-7]{32}&issuer=.+&algorithm=SHA1&digits=6&period=30$" }
+  },
+  "additionalProperties": false
+}

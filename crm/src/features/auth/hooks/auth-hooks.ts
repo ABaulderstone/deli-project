@@ -2,8 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { emitAuthEvent, onAuthEvent } from "../../../lib/api/auth-events";
 import {
+  confirmMfaSetup,
   getCurrentUser,
   login,
+  startMfaSetup,
+  verifyMfa,
   logout,
   requestPasswordReset,
   resetPassword,
@@ -46,14 +49,60 @@ export function useAuthSync() {
   );
 }
 
+/** Re-reads who's signed in; the sign-in pages redirect as soon as there's a user. */
+const refreshCurrentUser = (queryClient: ReturnType<typeof useQueryClient>) =>
+  queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY });
+
+/**
+ * Most accounts are signed in by the password. The maintainer's response says a second step is
+ * needed instead (`MFA_REQUIRED` / `MFA_SETUP_REQUIRED`), and the page moves on to it.
+ */
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: login,
-    // refetch who's signed in; the login page redirects as soon as there's a user
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY }),
+    onSuccess: (response) =>
+      response.status === "SIGNED_IN"
+        ? refreshCurrentUser(queryClient)
+        : undefined,
   });
+}
+
+export function useVerifyMfa() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: verifyMfa,
+    onSuccess: () => refreshCurrentUser(queryClient),
+  });
+}
+
+/**
+ * The setup secret, fetched once per visit. A query rather than a mutation: React's StrictMode
+ * runs effects twice in development, and two setup calls would replace the secret behind the QR
+ * code. Queries with the same key are deduplicated, and it's never refetched.
+ */
+export function useMfaSetup() {
+  return useQuery({
+    queryKey: ["auth", "mfa-setup"],
+    queryFn: startMfaSetup,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Doesn't refresh the current user itself: the page shows the recovery codes first, and calls
+ * `refreshCurrentUser` (via `useFinishSignIn`) when they've been saved.
+ */
+export function useConfirmMfaSetup() {
+  return useMutation({ mutationFn: confirmMfaSetup });
+}
+
+export function useFinishSignIn() {
+  const queryClient = useQueryClient();
+  return () => refreshCurrentUser(queryClient);
 }
 
 export function useLogout() {

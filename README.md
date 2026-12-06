@@ -39,7 +39,9 @@ make run                 # http://localhost:8080 (dev profile)
 
 On startup the dev profile applies the Flyway migrations and seeds:
 
-- two staff accounts: `admin@deli.dev` and `editor@deli.dev`, both with password `Dev-password-123!`
+- three staff accounts, all with password `Dev-password-123!`:
+  - `editor@deli.dev` and `admin@deli.dev`
+  - `maintainer@deli.dev`, the support role, which also needs a **two-factor code**. In dev, enter **`000000`**. To try a real authenticator app instead, add the setup key `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` to it (Google Authenticator, Microsoft Authenticator, 1Password, …) and enter the code it shows. Staging and production only accept real codes.
 - a sample catalogue (7 categories, 18 products), but only when the catalogue is empty. It includes deliberate edge cases: an inactive category, an empty category, an inactive product, an inactive variant and variants without prices.
 
 Password-reset emails go to Mailpit at http://localhost:8025.
@@ -189,7 +191,13 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 - **The database is the final guard.** Up-front checks (is this slug free?) can lose a race, so writes that could break a known unique constraint use `saveAndFlush` inside a `try` and translate that constraint's violation into the same 409 the up-front check gives. Several ITs mock a collaborator to force the race and prove a 409, not a 500, comes back.
 
 **Security**
-- **Two layers of authorisation.** At the URL level the filter chain ends with `anyRequest().hasAnyRole("ADMIN", "EDITOR")`: deny by default, where being authenticated isn't enough. At the method level, catalogue writes carry `@CanManageCatalog` and user management is admin-only.
+- **Two layers of authorisation, three roles.** `MAINTAINER > ADMIN > EDITOR` is a Spring role hierarchy, so each role has the permissions of the ones below it. At the URL level the filter chain ends with `anyRequest().hasRole("EDITOR")`: deny by default, where being authenticated isn't enough. At the method level, catalogue writes carry `@CanManageCatalog` and user management is admin-only.
+- **Two-factor sign-in for the maintainer** (the support account that can do the most):
+  - TOTP codes from an authenticator app, implemented in about 40 lines and checked against RFC 6238's test vectors.
+  - The password alone only earns a 5-minute pending cookie, whose JWT is signed with a key derived from (not equal to) the access-token key, so it can never act as a session.
+  - Codes are replay-proof, five wrong ones lock for 15 minutes, the secret is AES-GCM encrypted at rest, and recovery codes are hashed.
+  - The CRM draws the setup QR code itself, so the secret never reaches a third party.
+  - **In dev only**, a fixed code (`000000`) is also accepted, behind a dev-profile bean. Every other profile refuses to start if it's configured, and a test fails if either annotation is removed.
 - **Cookies, not headers.** The access token (15 minutes) and refresh token (7 days, rotated on every use) are `HttpOnly`, `SameSite=Strict`, `Secure` (everywhere except plain-HTTP local dev) and **host-only** on the API's domain. The CSRF cookie is the one cookie scoped to the parent domain, so the CRM's JavaScript can read it and echo it in `X-XSRF-TOKEN`.
 - **Distinguishable 403s.** A CSRF failure is `403 csrf-token-invalid` and a permission failure is `403 access-denied`, so a client may safely fetch a new token and retry once on the first, and must never retry the second.
 - **Refresh token rotation with reuse detection**; see [key code](#refresh-token-rotation-and-reuse-detection).
@@ -622,6 +630,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - Cookies are `HttpOnly`, and every write sends the CSRF header.
   - **`POST /auth/refresh`:** a token rotated in the last 30 s gets `401 invalid-token` and nothing else is revoked. Replaying an older rotated token gets `401 token-reuse-detected` and ends every session for that user.
   - **`POST /auth/logout`** signs out this device only.
+  - **`POST /auth/login`** returns `{ status }`: `SIGNED_IN`, or for the maintainer `MFA_REQUIRED` / `MFA_SETUP_REQUIRED` with a short-lived pending cookie for `POST /auth/mfa/verify` (or `/setup` then `/confirm` the first time).
 - **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }], images: [{ url, alt, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
 
 ---
@@ -633,7 +642,8 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - cookie JWT auth with refresh rotation and reuse detection
   - CSRF
   - password reset by email
-  - deny-by-default roles
+  - deny-by-default roles, with a maintainer > admin > editor hierarchy
+  - two-factor sign-in (TOTP) for the maintainer, and a first-account bootstrap for production
   - per-environment configuration
 - **CRM foundation:** the shell, the cookie-aware API client with cross-tab session handling, and the sign-in and password-reset pages.
 - **Catalogue in the CRM:**

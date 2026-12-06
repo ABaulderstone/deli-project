@@ -96,6 +96,21 @@ class ProdConfigTest {
         assertThat(env.getProperty("app.storage.connection-string")).isNull(); // managed identity in prod
     }
 
+    @Test
+    void mfa_keyIsRequired_devCodeIsNeverSet_andBootstrapIsOff() throws IOException {
+        StandardEnvironment env = prodEnvironment(Map.of("SITE_DOMAIN", "example.org", "MFA_ENCRYPTION_KEY", "a-key"));
+
+        assertThat(env.getProperty("app.mfa.encryption-key")).isEqualTo("a-key");
+        assertThat(env.getProperty("app.mfa.dev-code")).isNull();
+        assertThat(env.getProperty("app.bootstrap.maintainer-email")).isEmpty();
+        assertThat(env.getProperty("app.bootstrap.maintainer-name")).isEqualTo("Maintainer");
+
+        StandardEnvironment withoutKey = prodEnvironment(Map.of("SITE_DOMAIN", "example.org"));
+        assertThatThrownBy(() -> withoutKey.getProperty("app.mfa.encryption-key"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("MFA_ENCRYPTION_KEY");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "app.cors.allowed-origins", "app.cookies.csrf-domain", "app.frontend.reset-password-url",
             "app.mail.from", "app.problems.base-uri" })

@@ -52,6 +52,8 @@ class PostLoginIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/login-response.json"))
+                    .body("status", equalTo("SIGNED_IN"))
                     .cookie("access_token", notNullValue())
                     .cookie("refresh_token", notNullValue());
         }
@@ -71,6 +73,68 @@ class PostLoginIT extends IntegrationTestSuite {
                     .contains("Secure", "HttpOnly", "SameSite=Strict", "Path=/")
                     // host-only: a Domain attribute would also send the JWT to every sibling subdomain
                     .noneMatch(attribute -> attribute.regionMatches(true, 0, "Domain=", 0, 7));
+        }
+    }
+
+    /**
+     * The maintainer's password only opens the second step: no session cookies, just a 5-minute
+     * mfa_pending cookie scoped to /auth/mfa.
+     */
+    @Nested
+    class AsMaintainer {
+
+        private User createMaintainer() {
+            return getTestFixture().getUserFactory().create(
+                    UserFactoryOptions.builder().rawPassword(PASSWORD).role(Role.MAINTAINER).build());
+        }
+
+        @Test
+        void enrolled_returnsMfaRequired_withAPendingCookieButNoSession() {
+            User maintainer = createMaintainer();
+            getTestFixture().getUserMfaFactory().enrol(maintainer.getId());
+
+            Response response = spec()
+                    .build()
+                    .body(Map.of("email", maintainer.getEmail(), "password", PASSWORD))
+                    .when().post(ENDPOINT);
+
+            response.then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/login-response.json"))
+                    .body("status", equalTo("MFA_REQUIRED"));
+            assertThat(response.headers().getValues("Set-Cookie"))
+                    .noneMatch(header -> header.startsWith("access_token=") || header.startsWith("refresh_token="));
+            assertThat(SetCookieHeaders.attributes(response, "mfa_pending"))
+                    .contains("Secure", "HttpOnly", "SameSite=Strict", "Path=/auth/mfa", "Max-Age=300")
+                    .noneMatch(attribute -> attribute.regionMatches(true, 0, "Domain=", 0, 7));
+        }
+
+        @Test
+        void notYetEnrolled_returnsMfaSetupRequired() {
+            User maintainer = createMaintainer();
+
+            spec()
+                    .build()
+                    .body(Map.of("email", maintainer.getEmail(), "password", PASSWORD))
+                    .when().post(ENDPOINT)
+                    .then()
+                    .statusCode(200)
+                    .body("status", equalTo("MFA_SETUP_REQUIRED"))
+                    .cookie("mfa_pending", notNullValue());
+        }
+
+        @Test
+        void wrongPassword_returns401WithoutAPendingCookie() {
+            User maintainer = createMaintainer();
+
+            Response response = spec()
+                    .build()
+                    .body(Map.of("email", maintainer.getEmail(), "password", "wrong-password"))
+                    .when().post(ENDPOINT);
+
+            assertThat(response.statusCode()).isEqualTo(401);
+            assertThat(response.headers().getValues("Set-Cookie"))
+                    .noneMatch(header -> header.startsWith("mfa_pending="));
         }
     }
 

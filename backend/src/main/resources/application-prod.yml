@@ -47,6 +47,14 @@ app:
     base-uri: ${PROBLEMS_BASE_URI:https://api.${SITE_DOMAIN}/problems/}
   jwt:
     secret: ${JWT_SECRET}
+  mfa:
+    # base64 of 32 random bytes (e.g. `openssl rand -base64 32`). Encrypts the maintainer's TOTP
+    # secret at rest. No fallback: startup fails without it. app.mfa.dev-code must never be set here.
+    encryption-key: ${MFA_ENCRYPTION_KEY}
+  bootstrap:
+    # first deploy only: creates the maintainer account if none exists and emails it a reset link
+    maintainer-email: ${BOOTSTRAP_MAINTAINER_EMAIL:}
+    maintainer-name: ${BOOTSTRAP_MAINTAINER_NAME:Maintainer}
   storage:
     # Azure Blob Storage, e.g. https://<account>.blob.core.windows.net. Prod authenticates with the
     # container app's managed identity, so there is no connection string or key.

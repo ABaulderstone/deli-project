@@ -20,7 +20,7 @@ test.describe("signing in and out", () => {
     api.signedOut().on("POST", "/auth/login", (route) => {
       // after a successful login the session check succeeds
       api.on("GET", "/users/current", json(editor));
-      return empty(200)(route);
+      return json({ status: "SIGNED_IN" })(route);
     });
 
     await page.goto("/categories");
