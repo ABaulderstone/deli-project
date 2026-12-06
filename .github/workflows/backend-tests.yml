@@ -7,6 +7,16 @@ on:
     paths:
       - 'backend/**'
       - '.github/workflows/backend-tests.yml'
+      - '.github/scripts/test-badge.py'
+      - 'shared/**' # test data both apps read, e.g. slug-cases.json
+  # main is tested again after each merge; that run also updates the README's test badge
+  push:
+    branches: [main]
+    paths: # keep in step with pull_request.paths
+      - 'backend/**'
+      - '.github/workflows/backend-tests.yml'
+      - '.github/scripts/test-badge.py'
+      - 'shared/**' # test data both apps read, e.g. slug-cases.json
 
 concurrency:
   group: backend-tests-${{ github.ref }}
@@ -67,6 +77,20 @@ jobs:
       - name: Run tests
         run: ./mvnw -B verify -Dspring.profiles.active=test
 
+      - name: Count tests for the badge
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        run: |
+          python3 ../.github/scripts/test-badge.py "backend tests" backend-tests.json \
+            target/surefire-reports target/failsafe-reports
+
+      - name: Upload badge data
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-badge
+          path: backend/backend-tests.json
+          retention-days: 1
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -80,3 +104,40 @@ jobs:
       - name: Container logs
         if: failure()
         run: docker compose logs --no-color
+
+  # Publishes the test count for the README badge. Only on main, and a separate job so the
+  # write permission never reaches the test job (which runs PR code).
+  badge:
+    name: Publish test badge
+    needs: test
+    if: ${{ always() && github.event_name == 'push' && needs.test.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-badge
+      - name: Push to the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: backend-tests.json
+        run: |
+          git clone --quiet --depth 1 --branch badges \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges \
+            || { git init --quiet -b badges badges \
+                 && git -C badges remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"; }
+          cp "$FILE" badges/
+          cd badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$FILE"
+          git diff --cached --quiet && { echo "Badge unchanged"; exit 0; }
+          git commit --quiet -m "Update $FILE for ${GITHUB_SHA::7}"
+          # the other app's workflow may push at the same moment: rebase and retry
+          for attempt in 1 2 3; do
+            git push --quiet origin badges && exit 0
+            git pull --quiet --rebase origin badges
+          done
+          exit 1

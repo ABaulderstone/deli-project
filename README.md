@@ -1,0 +1,547 @@
+# Deli
+
+A catalogue management system for a delicatessen: a **Spring Boot API**, a **React staff CRM** for managing categories, products and their variants, and a public, read-only catalogue endpoint that a static **Astro storefront** builds from.
+
+[![Backend tests](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml)
+[![backend test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/backend-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml)
+[![CRM tests](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml)
+[![CRM test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/crm-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml)
+
+## Contents
+
+- [Getting running](#getting-running)
+- [Tech overview](#tech-overview)
+- [Backend](#backend): [design decisions](#backend-design-decisions), [key code](#backend-key-code)
+- [CRM](#crm): [design decisions](#crm-design-decisions), [key code](#crm-key-code)
+- [The shared API contract](#the-shared-api-contract)
+- [Status and roadmap](#status-and-roadmap)
+
+---
+
+## Getting running
+
+### Prerequisites
+
+| Tool | Version | For |
+|------|---------|-----|
+| Docker (with Compose) | recent | SQL Server, MinIO and Mailpit containers |
+| Java | 21 | the API (the Maven wrapper is included) |
+| Node | 24 | the CRM |
+
+### 1. Start the API
+
+```bash
+cd backend
+cp .env.example .env     # fill in DB_PASSWORD, DB_NAME, DB_NAME_TEST, MinIO values and JWT_SECRET (32+ bytes)
+make up                  # SQL Server 2022, MinIO and Mailpit in Docker
+make run                 # http://localhost:8080 (dev profile)
+```
+
+On startup the dev profile applies the Flyway migrations and seeds:
+
+- two staff accounts: `admin@deli.dev` and `editor@deli.dev`, both with password `Dev-password-123!`
+- a sample catalogue (7 categories, 18 products), but only when the catalogue is empty. It includes deliberate edge cases: an inactive category, an empty category, an inactive product, an inactive variant and variants without prices.
+
+Password-reset emails go to Mailpit at http://localhost:8025.
+
+### 2. Start the CRM
+
+```bash
+cd crm
+npm install
+cp .env.example .env.local   # VITE_API_URL=http://localhost:8080
+npm run dev                  # http://localhost:5173 (pinned: the API's dev CORS origin expects it)
+```
+
+Sign in with either seeded account.
+
+### 3. Useful commands
+
+| Where | Command | Does |
+|-------|---------|------|
+| `backend/` | `make test` | unit + integration tests against the SQL Server container |
+| `backend/` | `make test-unit` | unit tests only, no infrastructure needed |
+| `backend/` | `make db-clear-dev` | delete all dev data but keep the schema; the next `make run` reseeds |
+| `backend/` | `make db-reset-dev` | drop and recreate the dev database; the next `make run` migrates and reseeds |
+| `backend/` | `make help` | every target |
+| `crm/` | `npx vitest run` | unit, component and page tests |
+| `crm/` | `npm run test:e2e` | Playwright with the API fully mocked (first run: `npx playwright install chromium`) |
+| `crm/` | `npm run test:smoke` | Playwright against the **real** API (local only; needs `make up` + `make run`) |
+| `crm/` | `npm run storybook` | the component library on :6006 |
+| `crm/` | `npm run lint && npx prettier --check . && npm run build` | what CI checks besides the tests |
+
+---
+
+## Tech overview
+
+```mermaid
+flowchart LR
+    staff([Staff browser]) -->|"cookies + CSRF header<br/>CORS with credentials"| crm["CRM<br/>crm.domain<br/>React SPA"]
+    crm --> api["API<br/>api.domain<br/>Spring Boot"]
+    api --> db[(SQL Server)]
+    api -.->|images, planned| s3[(S3 / MinIO)]
+    api -->|password reset| mail[SMTP / Mailpit]
+    build["Astro build<br/>(hosted CI)"] -->|"anonymous GET /public/catalog<br/>at build time only"| api
+    build --> site["Static storefront<br/>domain"]
+    customer([Customer browser]) --> site
+```
+
+The CRM and API are **same-site but cross-origin** (`crm.<domain>` and `api.<domain>`), so `SameSite=Strict` auth cookies still flow while CORS must allow the CRM with credentials. Customers' browsers never call the API: the storefront is static and only its build reads the public endpoint.
+
+| Area | Backend (`backend/`) | CRM (`crm/`) |
+|------|----------------------|--------------|
+| Language / runtime | Java 21 | TypeScript 6, React 19 |
+| Framework | Spring Boot 4.1 (Web, Security, Data JPA, Validation, Mail) | Vite 8, React Router 8 (library mode) |
+| Data | SQL Server 2022, Hibernate (`ddl-auto: validate`), Flyway migrations | TanStack Query 5 for all server state |
+| Forms / validation | Jakarta Bean Validation on request records | react-hook-form 7 + zod 4 |
+| Auth | JWT access token + rotating refresh token, both `HttpOnly` cookies; CSRF double-submit cookie | Cookie-based client with CSRF handling and cross-tab session renewal |
+| Errors | RFC 9457 problem details everywhere | `ApiError` parsed from problem details, mapped onto form fields |
+| Styling | n/a | Tailwind CSS 4, Font Awesome, an in-house UI kit |
+| Testing | JUnit 5, Mockito, AssertJ, RestAssured with JSON Schema validation | Vitest 5 + Testing Library, Playwright 1.65, Storybook 10 |
+| CI | GitHub Actions: SQL Server and Mailpit containers, `mvn verify` | GitHub Actions: lint, Prettier, type-check + build, Vitest, Playwright, Storybook build |
+
+### Repository layout
+
+```
+backend/   the API (Spring Boot)                       → backend/CLAUDE.md for conventions
+crm/       the staff CRM (React)                       → crm/CLAUDE.md for conventions
+shared/    test data both apps check themselves against (e.g. slug-cases.json)
+.github/   CI workflows and the test-badge script
+```
+
+Each app has its own CI workflow, triggered only by changes to that app (or to `shared/`). Both also run on every push to `main`, and that run publishes the test counts shown in the badges above.
+
+---
+
+## Backend
+
+[![Backend tests](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml)
+[![backend test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/backend-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml)
+
+### Backend design decisions
+
+**Structure**
+- **Feature packages** (`auth`, `user`, `product`, `storefront`), each with its controller, service and repository at the root, `dtos/` for request and response records, and `entities/` for JPA entities. Cross-cutting code lives in `common` and `config`.
+- **Records at the edges.** Requests are validated, normalising records (`TextNormalizer.clean` in the compact constructor, `toEntity` to map). Responses are records built with `from(entity)`. Controllers never return entities, so fields like a password hash can't leak and the API shape isn't tied to the schema.
+- **Constructor injection only**, and `@Transactional` on every writing service method.
+
+**Errors**
+- Every error is an **RFC 9457 problem detail** (`application/problem+json`). Services throw typed `ApiException`s; each maps to a `ProblemType` that fixes the `type` slug, `title` and status. Validation errors add an `errors` map of field path to messages, with nested paths like `variants[1].price`, so the CRM can put a server error on the exact input.
+- **The database is the final guard.** Up-front checks (is this slug free?) can lose a race, so writes that could break a known unique constraint use `saveAndFlush` inside a `try` and translate that constraint's violation into the same 409 the up-front check gives. Several ITs mock a collaborator to force the race and prove a 409, not a 500, comes back.
+
+**Security**
+- **Two layers of authorisation.** At the URL level the filter chain ends with `anyRequest().hasAnyRole("ADMIN", "EDITOR")`: deny by default, where being authenticated isn't enough. At the method level, catalogue writes carry `@CanManageCatalog` and user management is admin-only.
+- **Cookies, not headers.** The access token (15 minutes) and refresh token (7 days, rotated on every use) are `HttpOnly`, `SameSite=Strict`, `Secure` (everywhere except plain-HTTP local dev) and **host-only** on the API's domain. The CSRF cookie is the one cookie scoped to the parent domain, so the CRM's JavaScript can read it and echo it in `X-XSRF-TOKEN`.
+- **Distinguishable 403s.** A CSRF failure is `403 csrf-token-invalid` and a permission failure is `403 access-denied`, so a client may safely fetch a new token and retry once on the first, and must never retry the second.
+- **Refresh token rotation with reuse detection**; see [key code](#refresh-token-rotation-and-reuse-detection).
+- **Configuration per environment.** Production derives every domain-specific setting (CORS origin, CSRF cookie domain, reset link, sender address, problem `type` base URI) from one required `SITE_DOMAIN` variable and fails at startup without it. A unit test resolves the production config against fake environment variables.
+
+**Data**
+- **Flyway owns the schema**; Hibernate only validates it. CHECK constraints back enums (units of measure, token revocation reasons), so bad values can't reach the database by any route.
+- **Decimals are 2-decimal strings in every response** (`"12.50"`), never JSON numbers, to avoid float rounding and lost trailing zeros in JavaScript. Requests may send numbers or strings.
+- **Prices are optional and staff-only.** The client chose not to publish prices, so `price` and `wholesalePrice` are nullable. They appear only in authenticated CRM responses; the public catalogue's records can't carry them (see below).
+- **Products are created atomically.** `POST /products` takes the product with all its variants in one transaction, so a product can never exist with zero or partial variants. After that, variants have their own endpoints (add, replace, delete, reorder), so the CRM edits one row at a time and a nested update can't silently delete a variant that was left out.
+- **A product always keeps at least one active variant.** Deleting the only variant, or deleting or deactivating the last active one, is a 409, enforced under a row lock; see [key code](#an-invariant-across-rows-the-last-active-variant).
+
+**The public catalogue**
+- `GET /public/catalog` is anonymous and world-readable, for the storefront build. Only `GET` is open under `/public/**`, so a write endpoint added there can never become anonymous by accident.
+- It has **its own response records** (`storefront/dtos/Public*`), never shared with the CRM, so a field added to a CRM response can't reach the internet. It returns no prices, no ids (the site routes by slug) and nothing inactive.
+- It reads only publishable columns through a **projection query**; see [key code](#the-public-catalogue-a-projection-that-cant-leak-prices).
+- Responses are cacheable (`Cache-Control: public, max-age=60` plus an ETag, so revalidation is a body-less 304).
+
+**Testing**
+- **Unit tests** (`*Test`, Surefire): JUnit 5 + Mockito, no Spring context. **Integration tests** (`*IT`, Failsafe): the full app on a random port against a real SQL Server database, one class per endpoint, grouped by auth state (`WithAdminJwt`, `WithEditorJwt`, `WithExpiredJwt`, `WithInvalidJwt`, `WithoutJwt`), with a missing-CSRF case on every write.
+- **Every response body is validated against a JSON Schema** with `additionalProperties: false`, including error responses, so an unexpected field fails the build.
+- **Test data comes from factories** with immutable option builders (`ProductFactoryOptions.builder().active(false).build()`), registered in a `TestFixture`; a cleanup script empties the tables after every test.
+- **Concurrency is tested, and the tests are proven meaningful.** `RefreshTokenRaceIT` and `LastActiveVariantRaceIT` fire simultaneous requests; the latter was run with the lock removed and failed 10 out of 10 times.
+
+### Backend key code
+
+#### Refresh token rotation and reuse detection
+
+Refresh tokens are stored hashed and rotated on every use. The rotation has to tolerate two harmless races (two tabs refreshing with the same cookie, or a refresh response lost on the network) while still treating a genuinely replayed old token as theft.
+
+```mermaid
+flowchart TD
+    A[POST /auth/refresh] --> B{token known?}
+    B -- no --> X1[401 invalid-token]
+    B -- yes --> C{already revoked?}
+    C -- "rotated < 30 s ago" --> X2["401 invalid-token<br/>(benign race: nothing else revoked)"]
+    C -- "logout / password reset / reuse" --> X3["401 invalid-token<br/>(session already ended)"]
+    C -- "rotated > 30 s ago" --> X4["401 token-reuse-detected<br/>every session for the user ends"]
+    C -- no --> D{expired?}
+    D -- yes --> X1
+    D -- no --> E["conditional UPDATE … WHERE revoked_at IS NULL"]
+    E -- "0 rows (a concurrent request won)" --> X2
+    E -- 1 row --> F["issue a new token → 200"]
+```
+
+<details>
+<summary><code>RefreshTokenService.validateAndRotate</code> and the atomic revoke</summary>
+
+```java
+@Transactional(dontRollbackOn = TokenReuseDetectedException.class)
+public RotatedToken validateAndRotate(String rawToken) {
+    RefreshToken token = repository.findByTokenHash(TokenUtils.hash(rawToken))
+            .orElseThrow(() -> new InvalidTokenException("Refresh token not recognised"));
+    Instant now = Instant.now();
+
+    if (token.getRevokedAt() != null) {
+        rejectRevoked(token, now);           // always throws; decides benign vs theft
+    }
+    if (token.getExpiresAt().isBefore(now)) {
+        throw new InvalidTokenException("Refresh token expired");
+    }
+
+    int revoked = repository.revokeIfActive(token.getId(), now, RevocationReason.ROTATED);
+    if (revoked == 0) {
+        // a concurrent request rotated it between our read and our update: same benign race
+        throw new InvalidTokenException("Refresh token was just used");
+    }
+    return new RotatedToken(token.getUserId(), issue(token.getUserId()));
+}
+
+private void rejectRevoked(RefreshToken token, Instant now) {
+    RevocationReason reason = token.getRevokedReason();
+    if (reason == RevocationReason.ROTATED
+            && token.getRevokedAt().isAfter(now.minus(ROTATION_GRACE_PERIOD))) {   // 30 s
+        throw new InvalidTokenException("Refresh token was just used");
+    }
+    if (reason == RevocationReason.LOGOUT || reason == RevocationReason.PASSWORD_RESET
+            || reason == RevocationReason.REUSE) {
+        throw new InvalidTokenException("Refresh token has been revoked");
+    }
+    // an old rotated token is being replayed: end every session for this user
+    revokeAllForUser(token.getUserId(), RevocationReason.REUSE);
+    throw new TokenReuseDetectedException("Refresh token reuse detected");
+}
+```
+
+```java
+// RefreshTokenRepository: only one caller can ever revoke (and so rotate) a given token
+@Modifying
+@Query("UPDATE RefreshToken t SET t.revokedAt = :revokedAt, t.revokedReason = :reason "
+        + "WHERE t.id = :id AND t.revokedAt IS NULL")
+int revokeIfActive(@Param("id") UUID id, @Param("revokedAt") Instant revokedAt,
+        @Param("reason") RevocationReason reason);
+```
+
+</details>
+
+Points worth noting:
+- **Every revocation records why** (`ROTATED`, `LOGOUT`, `PASSWORD_RESET`, `REUSE`, fixed by a CHECK constraint). That is what lets logout and password reset end a session without a later stray refresh being misread as theft.
+- `dontRollbackOn` keeps the "revoke everything" write when the reuse exception is thrown.
+- **Logout** revokes only the refresh token in the caller's cookie (this device), works with an expired access token, and always returns 200 and clears the cookies.
+
+#### Deny by default
+
+```java
+.authorizeHttpRequests(auth -> auth
+        .requestMatchers("/auth/login", "/auth/forgot-password", "/auth/reset-password",
+                "/auth/refresh", "/auth/logout").permitAll()
+        .requestMatchers(HttpMethod.GET, "/auth/csrf").permitAll()
+        // anonymous storefront data: GET only, so a write added under /public can't be anonymous
+        .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
+        .requestMatchers("/error").permitAll()
+        // everything else needs a staff role; being authenticated isn't enough
+        .anyRequest().hasAnyRole("ADMIN", "EDITOR"))
+```
+
+```java
+/** Editors have the same catalogue permissions as admins. Only user management is admin-only. */
+@Target({ ElementType.METHOD, ElementType.TYPE })
+@Retention(RetentionPolicy.RUNTIME)
+@PreAuthorize("hasAnyRole('ADMIN', 'EDITOR')")
+public @interface CanManageCatalog {
+}
+```
+
+`DefaultAccessIT` signs a token with an arbitrary non-staff role and checks it reaches nothing beyond the explicitly opened paths. `PublicAccessIT` checks every write method under `/public` is rejected before routing.
+
+#### An invariant across rows: the last active variant
+
+"A product keeps at least one active variant" spans several rows, so checking it and then writing is a race. Two staff members each removing one of the last two active variants would both see "two active" and both succeed. Every variant write therefore starts by locking the product row:
+
+```java
+// ProductRepository
+@Lock(LockModeType.PESSIMISTIC_WRITE)            // UPDLOCK, HOLDLOCK on SQL Server
+Optional<Product> findForUpdateById(UUID id);
+
+// ProductVariantService
+@Transactional
+public void delete(UUID productId, UUID variantId) {
+    Product product = lockProduct(productId);     // a concurrent write to this product waits here
+    ProductVariant variant = findVariant(product, variantId);
+    if (product.getVariants().size() == 1) {
+        throw new ConflictException("'" + variant.getLabel() + "' is the only variant of '"
+                + product.getName() + "'. A product needs at least one variant");
+    }
+    if (variant.isActive() && isLastActive(product)) {
+        throw new ConflictException("'" + variant.getLabel() + "' is the only active variant of '"
+                + product.getName() + "'. Activate another variant first");
+    }
+    product.getVariants().remove(variant);        // orphanRemoval deletes the row
+    productRepo.flush();
+}
+```
+
+The same lock protects case-insensitive label uniqueness (SQL Server's default collation treats `Large` and `large` as equal) and the full-list reorder endpoint.
+
+#### Turning a constraint race into a 409
+
+```java
+private Category saveHandlingSlugConflict(Category category) {
+    try {
+        repo.saveAndFlush(category);   // flush now, so the SQL runs inside this try (not at commit)
+        return category;
+    } catch (DataIntegrityViolationException ex) {
+        if (ConstraintViolations.isViolationOf(ex, "uq_categories_slug")) {
+            throw new ConflictException("Slug '" + category.getSlug() + "' already exists");
+        }
+        throw ex;
+    }
+}
+```
+
+#### The public catalogue: a projection that can't leak prices
+
+The catalogue is built from one JPQL **constructor projection** of only the publishable columns, so price columns are never read at all, rather than read and then left out. The visibility rules live in the joins and the WHERE clause, so an inactive variant, a product with no active variants and an empty category simply have no rows:
+
+```java
+@Query("""
+        select new com.deli.backend.storefront.CatalogRow(
+            c.name, c.slug, c.sortOrder,
+            p.name, p.slug, p.description, p.sortOrder,
+            v.label, v.unitSize, v.unitSizeUom, v.sortOrder)
+        from ProductVariant v
+            join v.product p
+            join p.category c
+        where v.active = true and p.active = true and c.active = true
+        order by c.sortOrder, c.name, c.slug, p.sortOrder, p.name, p.slug, v.sortOrder, v.label
+        """)
+List<CatalogRow> findVisibleRows();
+```
+
+The service groups the ordered rows into categories, products and variants in one pass. This avoids partly loaded entity collections, N+1 queries and Hibernate's `MultipleBagFetchException`.
+
+Leaks are guarded at three levels:
+1. **The JSON Schema** forbids extra properties at every level.
+2. **An IT** seeds a retail price of `1234.56` and a wholesale price of `9876.54`, then asserts that neither number, nor "price", "wholesale", any id, `active` or `createdAt`, appears anywhere in the raw body.
+3. **`PublicRecordsTest`** reflects over every record in `storefront.dtos` and fails if a component name looks private. It also asserts that the scan finds the records and that the pattern matches what it should, so the guard can't pass vacuously.
+
+---
+
+## CRM
+
+[![CRM tests](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml)
+[![CRM test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/crm-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml)
+
+### CRM design decisions
+
+**Structure**
+- `features/<feature>/` holds everything for one domain area: `api/` (calls and mappers), `hooks/` (TanStack Query wrappers and query keys), `components/` (each with its zod `schema.ts`, tests and stories) and `types.ts`. Pages in `pages/` compose features and the UI kit and hold little logic of their own.
+- **An in-house UI kit** (`ui/components`: Button, ButtonLink, IconButton, Modal, Alert, Badge, Switch, form controls, …), each with a Storybook story and a test. Features use the kit instead of styling raw elements.
+- **Accessibility is part of each component's contract**: labels tied to inputs, `aria-invalid` and `aria-describedby` on errors, `role="status"`/`"alert"` for messages, visible focus, and focus moved deliberately (into dialogs, onto a newly added row, onto the moved row after a reorder). Tests query by role and label, so regressions fail tests.
+
+**Data**
+- **Server state lives only in TanStack Query**: a 30 s stale time, no retries on 4xx, one retry on network errors or 5xx, and mutations never retried. Mutations invalidate their feature's keys. When another feature's responses embed this data, its keys are invalidated too: product responses include the category's name, so category writes also refetch products.
+- **One API client** (`lib/api/client.ts`) is the only way to call the API; see [key code](#the-http-client).
+- **Decimals stay strings end to end** (wire, form values, display). Arithmetic such as a margin works in integer cents.
+
+**Forms**
+- react-hook-form with a zod schema per form. **Form components are presentational** (`methods`, `onSubmit`, `submitting`); the page or dialog container owns the mutation.
+- **Server errors land on the right input**: `variants[1].price` from the API becomes the form path `variants.1.price`, and anything that can't be placed becomes a form-level alert.
+- **PATCH requests send only what changed**, compared against the last-saved values rather than react-hook-form's `dirtyFields`. That's a Proxy which only tracks fields read during render, so reading it only inside `onSubmit` silently reports nothing.
+- **The client mirrors server rules to explain, not to enforce.** Duplicate variant labels (ignoring case), size/unit pairing, 2-decimal money and the last-active-variant rule are checked in the browser for immediate feedback. Where an action would be refused, the UI explains why instead of offering it; the server remains the authority, and its 409 still surfaces if a race slips past.
+- **Slug previews match the server.** The CRM's `slugify` mirrors the backend's, and both are tested against the same table, `shared/slug-cases.json`.
+
+**Pages**
+- **CRUD in modals** for short forms (categories), with one modal per action and a Cancel-focused delete confirmation. **Long forms get their own page** (products), guarded by an unsaved-changes prompt.
+- **The product edit page** combines both: a details form saved together, then each variant changed through its own dialog, plus an optimistic reorder.
+
+**Testing**
+
+| Layer | Tool | What it covers |
+|-------|------|----------------|
+| Unit | Vitest | mappers, zod schemas, decimal maths, the API client with `fetch` stubbed |
+| Component | Vitest + Testing Library | components in isolation, queried by role and label |
+| Page | Vitest + `renderRoute` + `mockFetch` | the **real route tree** in a memory router with the API mocked: navigation, the auth guard, session events, complete page flows and the exact request bodies sent |
+| End to end | Playwright (Chromium) | the built app in a real browser with **every API call mocked**: focus, Escape, dialogs and cross-tab behaviour that jsdom can't model |
+| Smoke | Playwright, local only | the real API: real cookies, SameSite, CORS and CSRF, plus full category and product lifecycles that clean up after themselves |
+| Visual | Storybook | every UI-kit component and key feature components |
+
+### CRM key code
+
+#### The HTTP client
+
+Every request goes through one client that handles cookies, CSRF and session renewal, so features call `api.get/post/put/patch/delete` and never think about auth.
+
+<details>
+<summary><code>createApiClient</code>: the request path</summary>
+
+```ts
+const request = async <T>(method: Method, path: string, body?: unknown): Promise<T> => {
+  const unsafe = UNSAFE_METHODS.has(method);
+  if (unsafe && !read(CSRF_COOKIE)) await fetchCsrfToken();   // GET /auth/csrf, single-flight
+
+  let sentAt = now();
+  let response = await send(method, path, body);   // credentials: "include", X-XSRF-TOKEN on writes
+
+  if (response.status === 403 && unsafe) {
+    const error = await toApiError(response);
+    if (error.type !== "csrf-token-invalid") throw error;   // a real denial: never retry
+    await fetchCsrfToken();
+    sentAt = now();
+    response = await send(method, path, body);
+  }
+
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    await renewSession(sentAt);                    // POST /auth/refresh, then retry once
+    response = await send(method, path, body);
+  }
+
+  if (!response.ok) throw await toApiError(response);   // ApiError from the problem details
+  return parseBody<T>(response);
+};
+```
+
+</details>
+
+Each recovery happens **at most once per request**. Retrying a write is safe here because a 401 or a CSRF 403 is rejected before any handler runs.
+
+**Session renewal has to work across tabs.** Tabs share one cookie jar, and the backend treats a replayed old refresh token as theft. If two tabs each refreshed on their own, the second would present a token the first had just rotated. So renewal is:
+
+```ts
+const renewSession = (requestSentAt: number): Promise<void> => {
+  renewalInFlight ??= lock(REFRESH_LOCK, async () => {     // Web Locks: one tab at a time
+    // another tab (or this one) renewed after this request was sent: the retry will carry the
+    // new cookie, so don't rotate again
+    if (marker.get() > requestSentAt) return;              // timestamp shared via localStorage
+
+    const response = await send("POST", "/auth/refresh");
+    if (response.ok) { marker.set(now()); return; }
+    if (response.status >= 500) throw await toApiError(response);
+    emit("session-ended");                                 // BroadcastChannel → every tab
+    throw new SessionExpiredError();
+  }).finally(() => { renewalInFlight = null; });
+  return renewalInFlight;
+};
+```
+
+- **Single-flight within a tab:** concurrent 401s share one `renewalInFlight` promise.
+- **Serialised across tabs:** a Web Lock, plus a last-renewed timestamp in `localStorage`, so a tab that waited for the lock skips refreshing when another tab already did.
+- **Session end is broadcast:** `"session-ended"` goes to every open tab. Each one drops its cached data and returns to sign-in, remembering where the user was going.
+- **Testable:** dependencies (`fetch`, cookie reader, lock, clock, event emitter, timestamp store) are injectable. Two Playwright specs open two pages in one browser context to check one refresh across tabs and logout broadcasting.
+
+#### Server errors onto form fields
+
+```ts
+export function applyServerErrors<T extends FieldValues>(
+  setError: UseFormSetError<T>, error: unknown, knownFields: readonly string[],
+): void {
+  // variants[1].price (backend) → variants.1.price (react-hook-form)
+  for (const [serverPath, messages] of Object.entries(apiError?.fieldErrors ?? {})) {
+    const path = toFormPath(serverPath);
+    if (knownFields.some((f) => path === f || path.startsWith(`${f}.`))) {
+      setError(path as Path<T>, { type: "server", message: messages.join(" ") });
+    } else {
+      unplaced.push(...messages.map((m) => `${serverPath}: ${m}`));
+    }
+  }
+  // no field errors, unknown fields or a network failure → one form-level alert ("root.server")
+}
+```
+
+Features wrap it to place known conflicts first. For example, `applyProductErrors` puts a 409 "slug already exists" on the slug field.
+
+#### Unsaved changes, and navigating after a save
+
+```tsx
+const blocker = useBlocker(
+  ({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname,
+);
+// …plus a beforeunload listener while `when` is true, and a "Discard changes?" dialog
+// with Keep editing focused
+```
+
+A subtle ordering issue: if a page navigated inside the mutation's `onSuccess`, the blocker would still see `when = true` and prompt about changes that were just saved. Pages therefore store the result and **navigate in an effect**, after the re-render that turns the guard off:
+
+```tsx
+const onSubmit = (values: ProductFormValues) =>
+  createProduct.mutate(toCreateProductRequest(values), {
+    onSuccess: (product) => setCreatedId(product.id),            // 1. guard turns off on re-render
+    onError: (error) => applyProductErrors(methods.setError, error),
+  });
+
+useEffect(() => {
+  if (createdId) navigate(`/products/${createdId}`, { state: { created: true } });   // 2. then go
+}, [createdId, navigate]);
+```
+
+The created product is also seeded into the detail query (`setQueryData`), so the next page renders without a second request.
+
+#### Optimistic reorder with rollback
+
+```ts
+useMutation({
+  mutationFn: (variantIds: string[]) => reorderVariants(productId, variantIds),
+  onMutate: async (variantIds) => {
+    await queryClient.cancelQueries({ queryKey: key });
+    const previous = queryClient.getQueryData<Product>(key);
+    if (previous) {
+      const byId = new Map(previous.variants.map((v) => [v.id, v]));
+      queryClient.setQueryData<Product>(key, {
+        ...previous, variants: variantIds.flatMap((id) => byId.get(id) ?? []),
+      });
+    }
+    return { previous };
+  },
+  onSuccess: (product) => queryClient.setQueryData(key, product),   // the server's saved order
+  onError: (_e, _ids, context) => {
+    if (context?.previous) queryClient.setQueryData(key, context.previous);
+    return queryClient.invalidateQueries({ queryKey: key });         // e.g. a stale list: 400
+  },
+});
+```
+
+While a reorder is saving, the move buttons use `aria-disabled` rather than `disabled`, because disabling the focused button would drop keyboard focus to the page. Focus then follows the moved row, switching to the opposite arrow when the row reaches the top or bottom.
+
+---
+
+## The shared API contract
+
+Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
+
+- **Errors** are RFC 9457 problem details. `type` ends in `/problems/<slug>`, for example `validation-error`, `conflict`, `not-found`, `access-denied`, `csrf-token-invalid`, `authentication-required`, `invalid-token` or `token-reuse-detected`. Validation errors add `errors`, a map of field path to messages.
+- **Decimals** are 2-decimal strings in every response.
+- **Prices** are optional, staff-only and never in `/public/**`.
+- **Products:** created with all their variants in one request; afterwards `PATCH /products/{id}` changes the product's own fields and `/products/{id}/variants` handles variants one at a time. A product always keeps at least one active variant (409 otherwise).
+- **Auth:**
+  - Cookies are `HttpOnly`, and every write sends the CSRF header.
+  - **`POST /auth/refresh`:** a token rotated in the last 30 s gets `401 invalid-token` and nothing else is revoked. Replaying an older rotated token gets `401 token-reuse-detected` and ends every session for that user.
+  - **`POST /auth/logout`** signs out this device only.
+- **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
+
+---
+
+## Status and roadmap
+
+**Built**
+- **Auth and security:**
+  - cookie JWT auth with refresh rotation and reuse detection
+  - CSRF
+  - password reset by email
+  - deny-by-default roles
+  - per-environment configuration
+- **CRM foundation:** the shell, the cookie-aware API client with cross-tab session handling, and the sign-in and password-reset pages.
+- **Catalogue in the CRM:**
+  - categories: create, edit, delete
+  - products: create with variants, then edit (details, variants, reorder) and delete
+- **Public:** the read-only catalogue endpoint for the storefront.
+- **Development:** dev seeding of users and a sample catalogue.
+
+**Next**
+- **Product images:** upload to S3 from the edit page, then add an `images` field to the public catalogue.
+- **A storefront rebuild trigger:** a delayed deploy hook or a CRM "Publish" button, depending on hosting.
+- **Before go-live:** login rate limiting, refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
+- **Waiting on the client:** whether products may exist without a category.
