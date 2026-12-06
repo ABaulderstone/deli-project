@@ -1,0 +1,25 @@
+{
+  "description": "Expected slugs, shared by backend SlugUtilsTest and crm src/lib/slugify.test.ts so the two implementations can't drift. Add a case here, not in one test.",
+  "cases": [
+    ["Kalamata Olives", "kalamata-olives"],
+    ["Olives & Antipasti", "olives-antipasti"],
+    ["  Fine   Cheese  ", "fine-cheese"],
+    ["Custom--Slug", "custom-slug"],
+    ["-leading and trailing-", "leading-and-trailing"],
+    ["Brie de Meaux 200g", "brie-de-meaux-200g"],
+    ["Crème fraîche", "creme-fraiche"],
+    ["Comté 24 Month", "comte-24-month"],
+    ["Jamón Ibérico", "jamon-iberico"],
+    ["Ÿ Señor Niño", "y-senor-nino"],
+    ["Gruyère AOP", "gruyere-aop"],
+    ["Smørrebrød", "smorrebrod"],
+    ["Käsespätzle & Weißwurst", "kasespatzle-weisswurst"],
+    ["Œufs en cœur", "oeufs-en-coeur"],
+    ["Æbleskiver", "aebleskiver"],
+    ["Łódź Pierogi", "lodz-pierogi"],
+    ["İstanbul Simit", "istanbul-simit"],
+    ["olive oil", "oliveoil"],
+    ["寿司", ""],
+    ["!!!", ""]
+  ]
+}
