@@ -61,7 +61,7 @@ Imports are relative (no path aliases), matching the reference project.
 - **Routing:**
   - add routes in `app/routes.tsx`
   - public pages (login, forgot/reset password) sit **outside** `AppShell`, and everything else is a child of it (wrapped in an auth guard from Phase 2)
-  - add a nav entry in `app/navigation.ts`
+  - add a nav entry in `app/navigation.ts`. An item with `roles` only shows for those roles (`navItemsFor(role)`, used by `AppShell`; e.g. Users for `ADMIN` and `MAINTAINER`). That's UX only: the page also checks, and the API is the guard
   - each page has exactly one `h1`, via `PageHeader`
 - **Data:**
   - server state lives in TanStack Query (`lib/query-client.ts`: 30s `staleTime`, no retry on 4xx, one retry on network/5xx, mutations never retried). Don't copy server data into `useState`
@@ -85,6 +85,12 @@ Imports are relative (no path aliases), matching the reference project.
     - `401 invalid-token` on these pages means the 5-minute pending sign-in expired, so they say "Sign in again" (`isSignInTimedOut`).
     - The code field's "Dev: … 000000" hint is behind `import.meta.env.DEV`, so production builds (staging, prod) leave it out.
   - UI role checks are UX only; the backend is the real guard.
+  - **Users** (`features/users`, `pages/UsersPage`): the CRUD-page pattern.
+    - `utils/user-permissions.ts` mirrors the API's rules so each row only offers what the signed-in user may do (`userActions(actor, target)`, `assignableRoles`): admins manage editors and may only deactivate/reactivate the support account; the maintainer manages everyone and gives ADMIN; you edit only your own details.
+    - When the API would refuse (the only active admin), the dialog explains instead (`isOnlyActiveAdmin`). The API's 403/409 reason is still shown if it happens anyway.
+    - Edits PATCH only what changed (`toUpdateUserRequest`). A taken email (409) goes on the email field (`applyUserErrors`).
+    - An editor who types `/users` sees a short explanation, and no request is made.
+    - `ResetPasswordPage` with `&welcome=1` (the invite link) is worded as choosing a first password.
 - **Forms:** react-hook-form with a zod schema in the component's `schema.ts` (exporting the schema, the inferred `FormValues` type, the defaults and the field list).
   - Form components are presentational (`methods`, `onSubmit`, `submitting`), and the page wires up the mutation.
   - On a failed mutation, call `applyServerErrors(methods.setError, error, FIELDS)` (`lib/form-errors.ts`). Field errors go to their fields (`variants[1].price` → `variants.1.price`), and everything else goes to `root.server`, which the form renders as an error `Alert`.
@@ -128,7 +134,7 @@ Imports are relative (no path aliases), matching the reference project.
 - **jsdom has no `<dialog>.showModal()`.** `config/test-setup.ts` adds a minimal stand-in (toggles `open`, fires `close`), so page tests can open and close modals. It doesn't model focus, Escape or backdrop clicks, so cover those in **Playwright** (see `e2e/categories.spec.ts`).
 - The e2e mock host (`http://mock-api.test`) is **cross-site** from the app, so page JavaScript can't read cookies its responses "set". `mockApi(page)` therefore seeds `XSRF-TOKEN` on the app's own origin, defaults to signed in as `editor` (`.signedOut()` to switch), and records request headers, so specs can assert `x-xsrf-token`.
 - Cross-tab behaviour (logout broadcast, a single refresh across two tabs) is tested in Playwright with two pages in one `context` (`e2e/auth.spec.ts`), because jsdom can't model Web Locks between tabs.
-- **Real-backend smoke tests** (`e2e-smoke/`, `npm run test:smoke`) are **local only**, not in CI. They need `make up` + `make run` in `backend/`, use the seeded `editor@deli.dev`, and serve the CRM on `:5173` (the backend's dev CORS origin). They're the only tests that exercise real cookies, SameSite, CORS and CSRF. Run them after changing anything auth-related. `products.smoke.spec.ts` creates a category and a product, edits both, and deletes them, so it leaves nothing behind. `product-images.smoke.spec.ts` does the same around an image upload, description and removal (it needs Azurite, which `make up` starts). `two-factor.smoke.spec.ts` signs in as `maintainer@deli.dev` with the dev code `000000` and with a real TOTP code computed from the seeded secret.
+- **Real-backend smoke tests** (`e2e-smoke/`, `npm run test:smoke`) are **local only**, not in CI. They need `make up` + `make run` in `backend/`, use the seeded `editor@deli.dev`, and serve the CRM on `:5173` (the backend's dev CORS origin). They're the only tests that exercise real cookies, SameSite, CORS and CSRF. Run them after changing anything auth-related. `products.smoke.spec.ts` creates a category and a product, edits both, and deletes them, so it leaves nothing behind. `product-images.smoke.spec.ts` does the same around an image upload, description and removal (it needs Azurite, which `make up` starts). `users.smoke.spec.ts` runs the whole invite as admin: the invite email is read from Mailpit's API, the invitee sets a password in a second browser context and signs in, then is deactivated and loses the session. Users can't be deleted, so each run leaves one deactivated "Smoke Invitee". `two-factor.smoke.spec.ts` signs in as `maintainer@deli.dev` with the dev code `000000` and with a real TOTP code computed from the seeded secret.
 - **Images in tests:** `test-setup.ts` stubs `URL.createObjectURL` (jsdom has none). `mockFetch` passes non-JSON bodies through as sent, so a test can assert the `File` that was `PUT` to the mocked storage path (e.g. `PUT /devstoreaccount1/uploads/p-brie/u-1`). In Playwright, `e2e/product-images.spec.ts` mocks a storage host with `page.route` and serves a real PNG, so previews and thumbnails really decode. `e2e-smoke/product-images.smoke.spec.ts` uploads to the real Azurite through a real signed URL, the only test of the storage CORS rule and SAS.
 - Vitest excludes `e2e/**`. Playwright runs its own Vite on port 5174 with `VITE_API_URL` pointed at the mock host.
 

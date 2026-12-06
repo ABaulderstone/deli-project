@@ -9,6 +9,8 @@ export interface CurrentUserResponse {
   name: string;
   role: Role;
   active: boolean;
+  /** invited, but they haven't followed the emailed link to choose a password yet */
+  invitePending: boolean;
   createdAt: string;
 }
 

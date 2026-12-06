@@ -1,9 +1,15 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { emitAuthEvent } from "../lib/api/auth-events";
-import { mockFetch, respond, signedIn, signedOut } from "../test/mock-fetch";
+import {
+  editor,
+  mockFetch,
+  respond,
+  signedIn,
+  signedOut,
+} from "../test/mock-fetch";
 import { renderRoute } from "../test/test-utils";
-import { navItems } from "./navigation";
+import { navItems, navItemsFor } from "./navigation";
 
 const primaryNav = () => screen.findByRole("navigation", { name: "Primary" });
 const heading = (name: string) =>
@@ -21,8 +27,19 @@ describe("routes", () => {
       expect(screen.getByText("Editor")).toBeInTheDocument();
     });
 
-    it("lists every nav item as a link, in order", async () => {
+    it("lists the nav items an editor sees, in order (no Users)", async () => {
       mockFetch(signedIn());
+      renderRoute("/");
+
+      const links = within(await primaryNav())
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+      expect(links).toEqual(navItemsFor("EDITOR").map((item) => item.label));
+      expect(links).not.toContain("Users");
+    });
+
+    it("lists every nav item for an admin, Users included", async () => {
+      mockFetch(signedIn({ ...editor, role: "ADMIN" }));
       renderRoute("/");
 
       const links = within(await primaryNav())

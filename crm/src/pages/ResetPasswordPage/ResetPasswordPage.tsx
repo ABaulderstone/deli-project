@@ -15,10 +15,17 @@ import { ApiError } from "../../lib/api/api-error";
 import { applyServerErrors, ROOT_SERVER_ERROR } from "../../lib/form-errors";
 import Alert from "../../ui/components/Alert/Alert";
 
-/** Reached from the emailed link: /reset-password?token=… (backend app.frontend.reset-password-url). */
+/**
+ * Reached from the emailed link: /reset-password?token=… (backend app.frontend.reset-password-url).
+ * An invite uses the same page with `&welcome=1`, worded as choosing a first password.
+ */
 export default function ResetPasswordPage() {
   const [params] = useSearchParams();
   const token = params.get("token");
+  const welcome = params.get("welcome") === "1";
+  const title = welcome
+    ? "Welcome! Choose your password"
+    : "Set a new password";
   const reset = useResetPassword();
   const methods = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordFormSchema),
@@ -33,7 +40,7 @@ export default function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <AuthPageLayout title="Set a new password">
+      <AuthPageLayout title={title}>
         <Alert variant="error">
           This reset link is incomplete. Use the link from your email, or
           request a new one.
@@ -51,8 +58,9 @@ export default function ResetPasswordPage() {
           if (error instanceof ApiError && error.type === "invalid-token") {
             methods.setError(ROOT_SERVER_ERROR, {
               type: "server",
-              message:
-                "This reset link is invalid, has expired or was already used.",
+              message: welcome
+                ? "This invite link is invalid, has expired or was already used. Ask your admin to send a new invite."
+                : "This reset link is invalid, has expired or was already used.",
             });
             return;
           }
@@ -62,12 +70,13 @@ export default function ResetPasswordPage() {
     );
 
   return (
-    <AuthPageLayout title="Set a new password">
+    <AuthPageLayout title={title}>
       {reset.isSuccess ? (
         <>
           <Alert variant="info">
-            Your password has been changed, and you've been signed out
-            everywhere. Sign in with your new password.
+            {welcome
+              ? "Your password is set. Sign in to get started."
+              : "Your password has been changed, and you've been signed out everywhere. Sign in with your new password."}
           </Alert>
           <p className="mt-4 text-center">
             <Link to="/login" className={authLinkClasses}>

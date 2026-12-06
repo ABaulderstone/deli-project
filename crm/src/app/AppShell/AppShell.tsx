@@ -1,7 +1,8 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { NavLink, Outlet } from "react-router";
 import UserMenu from "../../features/auth/components/UserMenu/UserMenu";
-import { navItems } from "../navigation";
+import { useCurrentUser } from "../../features/auth/hooks/auth-hooks";
+import { navItemsFor } from "../navigation";
 
 const linkClasses = ({ isActive }: { isActive: boolean }) =>
   `focus-visible:ring-accent/40 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
@@ -16,6 +17,7 @@ const linkClasses = ({ isActive }: { isActive: boolean }) =>
  * NavLink sets aria-current="page" on the active item.
  */
 export default function AppShell() {
+  const { data: user } = useCurrentUser();
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="border-line bg-surface border-b md:w-60 md:shrink-0 md:border-r md:border-b-0">
@@ -25,7 +27,7 @@ export default function AppShell() {
         </div>
         <nav aria-label="Primary" className="px-2 pb-3 md:px-3">
           <ul className="flex gap-1 overflow-x-auto md:flex-col">
-            {navItems.map((item) => (
+            {navItemsFor(user?.role).map((item) => (
               <li key={item.to}>
                 <NavLink to={item.to} end={item.end} className={linkClasses}>
                   <FontAwesomeIcon icon={item.icon} className="w-4" />

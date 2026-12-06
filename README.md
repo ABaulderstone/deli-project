@@ -461,6 +461,7 @@ public Product attach(UUID productId, AttachImageRequest data) {
 - **Server state lives only in TanStack Query**: a 30 s stale time, no retries on 4xx, one retry on network errors or 5xx, and mutations never retried. Mutations invalidate their feature's keys. When another feature's responses embed this data, its keys are invalidated too: product responses include the category's name, so category writes also refetch products.
 - **One API client** (`lib/api/client.ts`) is the only way to call the API; see [key code](#the-http-client).
 - **Decimals stay strings end to end** (wire, form values, display). Arithmetic such as a margin works in integer cents.
+- **Role-aware UI, server-enforced rules.** Nav items can be limited to roles (Users is only shown to admins and the maintainer), and the Users page offers each row only the actions the API would allow (`userActions`). Where the API would refuse, for example deactivating the only active admin, the dialog explains why instead of offering the button. The API stays the guard: a refused change still shows its 403 or 409 reason.
 - **Image uploads go straight to Blob Storage.** `useUploadProductImage` asks the API for a signed URL, `PUT`s the file to it, then confirms, reporting each phase ("Uploading…", "Processing…") to the dialog. That `PUT` is the one request that bypasses the API client, because it must carry no cookies and no CSRF token. The preview is an object URL, made before anything is sent and released afterwards. Thumbnails fall back to a placeholder when a product has no image or its image fails to load.
 
 **Forms**
@@ -651,7 +652,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - password reset by email
   - deny-by-default roles, with a maintainer > admin > editor hierarchy
   - two-factor sign-in (TOTP) for the maintainer, and a first-account bootstrap for production
-  - user management API: invites by email, deactivation that ends sessions, and per-role rules (the CRM screens are next)
+  - user management: invites by email (a welcome link to choose a password), deactivation that ends sessions, and per-role rules, with a Users page in the CRM
   - per-environment configuration
 - **CRM foundation:** the shell, the cookie-aware API client with cross-tab session handling, and the sign-in and password-reset pages.
 - **Catalogue in the CRM:**
