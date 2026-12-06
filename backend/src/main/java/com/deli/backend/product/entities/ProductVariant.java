@@ -8,6 +8,8 @@ import org.hibernate.annotations.UuidGenerator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -33,14 +35,16 @@ public class ProductVariant {
     @Column(name = "unit_size")
     private BigDecimal unitSize;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "unit_size_uom")
-    private String unitSizeUom;
+    private UnitOfMeasure unitSizeUom;
 
-    @Column(nullable = false)
+    /** Optional: prices aren't published to the storefront (see V6). */
+    @Column
     private BigDecimal price;
 
-    /** Not shown to customers. See "Wholesale price" in CLAUDE.md for why API responses may include it. */
-    @Column(name = "wholesale_price", nullable = false)
+    /** Optional. Staff only, never shown to customers: see "Wholesale price" in CLAUDE.md. */
+    @Column(name = "wholesale_price")
     private BigDecimal wholesalePrice;
 
     @Column(name = "sort_order", nullable = false)
@@ -87,11 +91,11 @@ public class ProductVariant {
         this.unitSize = unitSize;
     }
 
-    public String getUnitSizeUom() {
+    public UnitOfMeasure getUnitSizeUom() {
         return unitSizeUom;
     }
 
-    public void setUnitSizeUom(String unitSizeUom) {
+    public void setUnitSizeUom(UnitOfMeasure unitSizeUom) {
         this.unitSizeUom = unitSizeUom;
     }
 

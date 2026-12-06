@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Product list",
+  "description": "Array of product.json items.",
+  "type": "array",
+  "items": { "$ref": "product.json" }
+}
