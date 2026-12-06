@@ -7,7 +7,7 @@ import {
   useWatch,
   type UseFormReturn,
 } from "react-hook-form";
-import { slugify } from "../../../../lib/slugify";
+import { slugHint, slugify } from "../../../../lib/slugify";
 import Alert from "../../../../ui/components/Alert/Alert";
 import Button from "../../../../ui/components/Button/Button";
 import Form from "../../../../ui/components/Form/Form";
@@ -72,11 +72,7 @@ export default function ProductForm({
   const [removed, setRemoved] = useState<Removed | null>(null);
 
   const generated = slugify(name ?? "");
-  const slugHint = slug?.trim()
-    ? "Lower-case letters, numbers and hyphens. Must be unique."
-    : generated
-      ? `Will be "${generated}" (a number is added if it's taken).`
-      : "Leave blank to generate it from the name.";
+  const hint = slugHint(name, slug, "create");
 
   const removeVariant = (index: number) => {
     setRemoved({ index, values: getValues(`variants.${index}`) });
@@ -134,7 +130,7 @@ export default function ProductForm({
         <Input
           label="Slug"
           placeholder={generated || undefined}
-          hint={slugHint}
+          hint={hint}
           error={errors.slug?.message}
           {...register("slug")}
         />
@@ -238,7 +234,11 @@ export default function ProductForm({
           </div>
         ) : (
           <div onKeyDown={keepEnterInRows}>
-            <VariantFields methods={methods} index={0} showLabel={false} />
+            <VariantFields
+              methods={methods}
+              prefix="variants.0"
+              showLabel={false}
+            />
           </div>
         )}
       </section>

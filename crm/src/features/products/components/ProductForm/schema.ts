@@ -13,38 +13,47 @@ const decimal = (message: string) =>
     .refine((value) => value === "" || DECIMAL_PATTERN.test(value), message);
 
 /**
- * One variant row, as the inputs hold it: every value is a string, "" meaning "not given". The
- * mapper turns that into the request. `label` is checked in the product-level refinement because
+ * A variant's size and price inputs, as the inputs hold them: every value is a string, "" meaning
+ * "not given". Shared by the create form's rows and the edit page's variant dialog.
+ */
+export const variantFieldShape = {
+  unitSize: decimal("Use a number like 250 or 0.5").refine(
+    (value) => value === "" || /[1-9]/.test(value),
+    "Must be more than 0",
+  ),
+  unitSizeUom: z.union([z.literal(""), z.enum(UNITS)]),
+  price: decimal("Use an amount like 12.50"),
+  wholesalePrice: decimal("Use an amount like 12.50"),
+};
+
+/** Mirrors the API's @UnitSizePair: size and unit together, reported on whichever is missing. */
+export const checkUnitSizePair = (
+  variant: { unitSize: string; unitSizeUom: string },
+  ctx: z.RefinementCtx,
+) => {
+  if (variant.unitSize && !variant.unitSizeUom) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["unitSizeUom"],
+      message: "Choose a unit for this size",
+    });
+  }
+  if (variant.unitSizeUom && !variant.unitSize) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["unitSize"],
+      message: "Enter a size for this unit",
+    });
+  }
+};
+
+/**
+ * One variant row of the create form. `label` is checked in the product-level refinement because
  * it only matters when the product has several variants (otherwise it's "Standard").
  */
 export const variantFormSchema = z
-  .object({
-    label: z.string().trim(),
-    unitSize: decimal("Use a number like 250 or 0.5").refine(
-      (value) => value === "" || /[1-9]/.test(value),
-      "Must be more than 0",
-    ),
-    unitSizeUom: z.union([z.literal(""), z.enum(UNITS)]),
-    price: decimal("Use an amount like 12.50"),
-    wholesalePrice: decimal("Use an amount like 12.50"),
-  })
-  .superRefine((variant, ctx) => {
-    // mirrors the API's @UnitSizePair: report on whichever half is missing
-    if (variant.unitSize && !variant.unitSizeUom) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["unitSizeUom"],
-        message: "Choose a unit for this size",
-      });
-    }
-    if (variant.unitSizeUom && !variant.unitSize) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["unitSize"],
-        message: "Enter a size for this unit",
-      });
-    }
-  });
+  .object({ label: z.string().trim(), ...variantFieldShape })
+  .superRefine(checkUnitSizePair);
 
 export const productFormSchema = z
   .object({

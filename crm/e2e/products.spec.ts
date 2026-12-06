@@ -4,7 +4,15 @@ import type {
   ProductResponse,
   VariantResponse,
 } from "../src/features/products/types";
-import { deferred, E2E_CSRF_TOKEN, json, mockApi, problem } from "./mock-api";
+import {
+  deferred,
+  E2E_CSRF_TOKEN,
+  empty,
+  json,
+  mockApi,
+  problem,
+  sequence,
+} from "./mock-api";
 
 const cheese: CategoryResponse = {
   id: "c-cheese",
@@ -202,5 +210,154 @@ test.describe("products", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Products" }),
     ).toBeVisible();
+  });
+
+  test.describe("edit page", () => {
+    const small = variant({
+      id: "v-small",
+      label: "200 g",
+      unitSize: "200.00",
+      unitSizeUom: "G",
+      price: "10.00",
+      wholesalePrice: "6.00",
+    });
+    const wheel = variant({
+      id: "v-wheel",
+      label: "Whole wheel",
+      sortOrder: 1,
+    });
+    const brie = product({ variants: [small, wheel] });
+    const rows = (page: Page) =>
+      page
+        .getByRole("table")
+        .getByRole("row")
+        .filter({ hasNot: page.getByRole("columnheader") });
+
+    test("saves details, then adds, edits and moves variants", async ({
+      page,
+    }) => {
+      const half = variant({ id: "v-half", label: "Half wheel", sortOrder: 2 });
+      const renamed = { ...brie, name: "Brie de Meaux" };
+      const api = await mockApi(page);
+      api
+        .on("GET", "/categories", json([cheese]))
+        .on("GET", "/products", json([brie]))
+        .on(
+          "GET",
+          "/products/p-brie",
+          sequence(
+            json(brie),
+            json({ ...renamed, variants: [small, wheel, half] }),
+            json({
+              ...renamed,
+              variants: [small, wheel, { ...half, price: "45.00" }],
+            }),
+          ),
+        )
+        .on("PATCH", "/products/p-brie", json(renamed))
+        .on("POST", "/products/p-brie/variants", json(half, 201))
+        .on("PUT", "/products/p-brie/variants/v-half", json(half))
+        .on(
+          "PUT",
+          "/products/p-brie/variants/order",
+          json({
+            ...renamed,
+            variants: [small, { ...half, price: "45.00" }, wheel],
+          }),
+        );
+
+      await page.goto("/products/p-brie");
+      await page.getByLabel("Name").fill("Brie de Meaux");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Brie de Meaux" }),
+      ).toBeVisible();
+      await expect(page.getByText("Changes saved.")).toBeVisible();
+      const [patch] = api.to("PATCH", "/products/p-brie");
+      expect(patch.headers["x-xsrf-token"]).toBe(E2E_CSRF_TOKEN);
+      expect(patch.body).toEqual({ name: "Brie de Meaux" });
+
+      // add: the dialog opens with its label focused; Escape closes without saving
+      await page.getByRole("button", { name: "Add variant" }).click();
+      const add = page.getByRole("dialog", { name: "Add variant" });
+      await expect(add.getByLabel("Label")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(add).toBeHidden();
+      await page.getByRole("button", { name: "Add variant" }).click();
+      await page.keyboard.type("Half wheel");
+      // Enter saves (a short form)
+      await page.keyboard.press("Enter");
+      await expect(add).toBeHidden();
+      await expect(rows(page)).toHaveCount(3);
+      expect(api.to("POST", "/products/p-brie/variants")[0].body).toEqual({
+        label: "Half wheel",
+      });
+
+      // edit
+      await page.getByRole("button", { name: "Edit Half wheel" }).click();
+      const edit = page.getByRole("dialog", { name: "Edit Half wheel" });
+      await expect(edit.getByLabel("Label")).toBeFocused();
+      await edit.getByLabel("Price", { exact: true }).fill("45");
+      await edit.getByRole("button", { name: "Save" }).click();
+      await expect(edit).toBeHidden();
+      await expect(rows(page).nth(2)).toContainText("45.00");
+
+      // move with the keyboard: focus follows the moved row
+      await page.getByRole("button", { name: "Move Half wheel up" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(rows(page).nth(1)).toContainText("Half wheel");
+      await expect(
+        page.getByRole("button", { name: "Move Half wheel up" }),
+      ).toBeFocused();
+      expect(api.to("PUT", "/products/p-brie/variants/order")[0].body).toEqual({
+        variantIds: ["v-small", "v-half", "v-wheel"],
+      });
+    });
+
+    test("deletes a variant and then the product", async ({ page }) => {
+      const api = await mockApi(page);
+      api
+        .on("GET", "/categories", json([cheese]))
+        .on("GET", "/products", json([]))
+        .on(
+          "GET",
+          "/products/p-brie",
+          sequence(json(brie), json({ ...brie, variants: [wheel] })),
+        )
+        .on("DELETE", "/products/p-brie/variants/v-small", empty())
+        .on("DELETE", "/products/p-brie", empty());
+
+      await page.goto("/products/p-brie");
+      await page.getByRole("button", { name: "Delete 200 g" }).click();
+      const confirm = page.getByRole("dialog", { name: "Delete 200 g?" });
+      await expect(
+        confirm.getByRole("button", { name: "Cancel" }),
+      ).toBeFocused();
+      await confirm.getByRole("button", { name: "Delete variant" }).click();
+      await expect(confirm).toBeHidden();
+      await expect(rows(page)).toHaveCount(1);
+
+      // the last variant can't go: the dialog explains instead
+      await page.getByRole("button", { name: "Delete Whole wheel" }).click();
+      const blocked = page.getByRole("dialog", { name: "Delete Whole wheel?" });
+      await expect(blocked).toContainText("every product needs at least one");
+      await blocked.getByRole("button", { name: "OK" }).click();
+
+      await page.getByRole("button", { name: "Delete product" }).click();
+      const deleteProduct = page.getByRole("dialog", { name: "Delete Brie?" });
+      await expect(
+        deleteProduct.getByRole("button", { name: "Cancel" }),
+      ).toBeFocused();
+      await deleteProduct
+        .getByRole("button", { name: "Delete product" })
+        .click();
+
+      await expect(page).toHaveURL(/\/products$/);
+      await expect(page.getByText("Brie has been deleted.")).toBeVisible();
+      expect(api.to("DELETE", "/products/p-brie")).toHaveLength(1);
+      expect(
+        api.to("DELETE", "/products/p-brie/variants/v-wheel"),
+      ).toHaveLength(0);
+    });
   });
 });

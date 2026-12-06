@@ -1,5 +1,6 @@
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useLocation } from "react-router";
 import ProductList from "../../features/products/components/ProductList/ProductList";
 import { useProducts } from "../../features/products/hooks/product-hooks";
 import Alert from "../../ui/components/Alert/Alert";
@@ -8,8 +9,15 @@ import ButtonLink from "../../ui/components/ButtonLink/ButtonLink";
 import PageHeader from "../../ui/components/PageHeader/PageHeader";
 import Spinner from "../../ui/components/Spinner/Spinner";
 
+/** Location state the product page passes after deleting a product, so this page can say so. */
+export interface ProductDeletedState {
+  deleted: string;
+}
+
 export default function ProductsPage() {
   const products = useProducts();
+  const location = useLocation();
+  const deletedName = (location.state as ProductDeletedState | null)?.deleted;
 
   return (
     <>
@@ -23,6 +31,13 @@ export default function ProductsPage() {
           </ButtonLink>
         }
       />
+      {deletedName && (
+        <div className="mb-6">
+          <Alert variant="info" title="Product deleted">
+            {deletedName} has been deleted.
+          </Alert>
+        </div>
+      )}
 
       {products.isPending ? (
         <Spinner label="Loading products" />
