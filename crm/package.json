@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
+    "smoke:wipe": "make -C ../backend wipe-dev",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
