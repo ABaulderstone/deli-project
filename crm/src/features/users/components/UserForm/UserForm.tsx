@@ -63,6 +63,14 @@ export default function UserForm({
         error={errors.email?.message}
         {...register("email")}
       />
+      <Input
+        label="Recovery email (optional)"
+        type="email"
+        autoComplete="off"
+        hint="A second address, e.g. personal, for password resets if they lose access to the first. We'll email it a link to confirm it, and it's only used once confirmed."
+        error={errors.recoveryEmail?.message}
+        {...register("recoveryEmail")}
+      />
       {roles.length > 1 ? (
         <Select label="Role" error={errors.role?.message} {...register("role")}>
           {roles.map((option) => (

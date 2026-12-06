@@ -11,13 +11,16 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
     private final String resetPasswordUrl;
+    private final String confirmRecoveryEmailUrl;
     private final String fromAddress;
 
     public EmailService(JavaMailSender mailSender,
             @Value("${app.frontend.reset-password-url}") String resetPasswordUrl,
+            @Value("${app.frontend.confirm-recovery-email-url}") String confirmRecoveryEmailUrl,
             @Value("${app.mail.from}") String fromAddress) {
         this.mailSender = mailSender;
         this.resetPasswordUrl = resetPasswordUrl;
+        this.confirmRecoveryEmailUrl = confirmRecoveryEmailUrl;
         this.fromAddress = fromAddress;
     }
 
@@ -60,6 +63,32 @@ public class EmailService {
                 %s
 
                 This link expires in 3 days. If it has expired, ask your admin to send a new invite.
+                """.formatted(name, link));
+
+        mailSender.send(message);
+    }
+
+    /**
+     * Sent to a newly set recovery email. Until its owner follows the link, "Forgot password?" won't
+     * send anything there. Names the person, not the sign-in address, in case it went to a stranger.
+     */
+    public void sendRecoveryEmailConfirmation(String toEmail, String name, String rawToken) {
+        String link = confirmRecoveryEmailUrl + "?token=" + rawToken;
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(toEmail);
+        message.setFrom(fromAddress);
+        message.setSubject("Confirm your recovery email for Deli CRM");
+        message.setText("""
+                Hi %s,
+
+                This address was added as the recovery email for a Deli CRM account. Confirm it, so a
+                password reset link can be sent here if you ever lose access to your sign-in email:
+
+                %s
+
+                This link expires in 3 days. If you weren't expecting this email, ignore it: the address
+                won't be used.
                 """.formatted(name, link));
 
         mailSender.send(message);

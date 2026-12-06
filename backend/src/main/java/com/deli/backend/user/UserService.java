@@ -50,10 +50,16 @@ public class UserService {
      * is pending). Emails are compared ignoring case (409 if taken).
      */
     public User createInvited(String email, String name, Role role) {
+        return createInvited(email, name, role, null);
+    }
+
+    /** As {@link #createInvited(String, String, Role)}, with an optional recovery email. */
+    public User createInvited(String email, String name, Role role, String recoveryEmail) {
         if (repository.existsByEmailIgnoreCase(email)) {
             throw new ConflictException("A user with this email already exists");
         }
         User user = new User(email, passwordEncoder.encode(TokenUtils.generateSecureToken()), name, role);
+        user.setRecoveryEmail(recoveryEmail);
         user.setActive(true);
         repository.saveAndFlush(user);
         return user;

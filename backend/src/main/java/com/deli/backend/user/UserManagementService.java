@@ -1,6 +1,7 @@
 package com.deli.backend.user;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,6 +17,7 @@ import com.deli.backend.auth.entities.RevocationReason;
 import com.deli.backend.common.exceptions.ConflictException;
 import com.deli.backend.common.exceptions.ForbiddenException;
 import com.deli.backend.common.exceptions.NotFoundException;
+import com.deli.backend.common.exceptions.ValidationException;
 import com.deli.backend.common.utils.ConstraintViolations;
 import com.deli.backend.user.dtos.InviteUserRequest;
 import com.deli.backend.user.dtos.UpdateUserRequest;
@@ -50,13 +52,15 @@ public class UserManagementService {
     private final UserService userService;
     private final PasswordResetService passwordResets;
     private final RefreshTokenService refreshTokens;
+    private final RecoveryEmailService recoveryEmails;
 
     public UserManagementService(UserRepository repo, UserService userService, PasswordResetService passwordResets,
-            RefreshTokenService refreshTokens) {
+            RefreshTokenService refreshTokens, RecoveryEmailService recoveryEmails) {
         this.repo = repo;
         this.userService = userService;
         this.passwordResets = passwordResets;
         this.refreshTokens = refreshTokens;
+        this.recoveryEmails = recoveryEmails;
     }
 
     /** Everyone, including the support account and deactivated users, by name. */
@@ -69,13 +73,17 @@ public class UserManagementService {
     public User invite(AuthenticatedUser actor, InviteUserRequest data) {
         Role role = data.roleValue();
         requireMayGrant(actor, role);
+        requireDifferentEmails(data.email(), data.recoveryEmail(), "recoveryEmail");
         User user;
         try {
-            user = userService.createInvited(data.email(), data.name(), role);
+            user = userService.createInvited(data.email(), data.name(), role, data.recoveryEmail());
         } catch (DataIntegrityViolationException ex) {
             throw emailTakenOr(ex);
         }
         passwordResets.sendInvite(user);
+        if (user.getRecoveryEmail() != null) {
+            recoveryEmails.sendConfirmation(user);
+        }
         return user;
     }
 
@@ -112,6 +120,15 @@ public class UserManagementService {
             });
             target.setEmail(data.email());
         }
+        boolean newRecoveryEmail = false;
+        if (data.recoveryEmail() != null) {
+            String recoveryEmail = data.recoveryEmail().isEmpty() ? null : data.recoveryEmail();
+            newRecoveryEmail = recoveryEmail != null && !recoveryEmail.equalsIgnoreCase(target.getRecoveryEmail());
+            target.setRecoveryEmail(recoveryEmail); // a new address starts unconfirmed
+        }
+        // checked on what the account ends up with, so changing either field can trip it
+        requireDifferentEmails(target.getEmail(), target.getRecoveryEmail(),
+                data.recoveryEmail() != null ? "recoveryEmail" : "email");
         if (roleChange) {
             target.setRole(newRole);
         }
@@ -125,6 +142,9 @@ public class UserManagementService {
         }
         if (activeChange && !data.active()) {
             refreshTokens.revokeAllForUser(target.getId(), RevocationReason.DEACTIVATED);
+        }
+        if (newRecoveryEmail) {
+            recoveryEmails.sendConfirmation(target);
         }
         return target;
     }
@@ -141,6 +161,28 @@ public class UserManagementService {
             throw new ConflictException("This account is deactivated. Reactivate it first.");
         }
         passwordResets.sendInvite(target);
+    }
+
+    /**
+     * Sends a fresh confirmation link to the account's recovery email, which must be set and not yet
+     * confirmed (409). Who may: as for editing the account's details (yourself; admins: editors).
+     */
+    @Transactional
+    public void resendRecoveryEmailConfirmation(AuthenticatedUser actor, UUID id) {
+        User target = repo.findForUpdate(id).orElseThrow(() -> notFound(id));
+        if (!target.getId().equals(actor.id())) {
+            requireManages(Role.valueOf(actor.role()), target, "send this confirmation");
+        }
+        if (target.getRecoveryEmail() == null) {
+            throw new ConflictException(target.getName() + " has no recovery email.");
+        }
+        if (target.isRecoveryEmailVerified()) {
+            throw new ConflictException(target.getName() + "'s recovery email is already confirmed.");
+        }
+        if (!target.isActive()) {
+            throw new ConflictException("This account is deactivated. Reactivate it first.");
+        }
+        recoveryEmails.sendConfirmation(target);
     }
 
     /** Emails a password-reset link to the account's own email (admins: editors only). */
@@ -179,13 +221,23 @@ public class UserManagementService {
         }
         if (target.getRole() == Role.MAINTAINER) {
             // the support account: the client may switch it off or on, nothing else
-            boolean onlyActive = data.name() == null && data.email() == null && !roleChange;
+            boolean onlyActive = data.name() == null && data.email() == null && data.recoveryEmail() == null
+                    && !roleChange;
             if (!onlyActive) {
                 throw new ForbiddenException("The support account can only be deactivated or reactivated");
             }
             return;
         }
         requireManages(actorRole, target, "change this account");
+    }
+
+    /** A recovery email is a second way in, so it can't be the sign-in address itself (400 on {@code field}). */
+    private static void requireDifferentEmails(String email, String recoveryEmail, String field) {
+        if (recoveryEmail != null && recoveryEmail.equalsIgnoreCase(email)) {
+            String message = field.equals("email") ? "must be different from the recovery email"
+                    : "must be different from the sign-in email";
+            throw new ValidationException(Map.of(field, List.of(message)));
+        }
     }
 
     private static void requireManages(Role actorRole, User target, String action) {

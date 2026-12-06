@@ -44,6 +44,7 @@ public class UserFactory extends BaseFactory {
         created.setActive(isActive);
         created.setPasswordHash(hashedPassword);
         created.setRecoveryEmail(recoveryEmail);
+        created.setRecoveryEmailVerifiedAt(Boolean.TRUE.equals(options.getRecoveryEmailVerified()) ? Instant.now() : null);
         created.setPasswordSetAt(Boolean.TRUE.equals(options.getInvitePending()) ? null : Instant.now());
         return created;
     }

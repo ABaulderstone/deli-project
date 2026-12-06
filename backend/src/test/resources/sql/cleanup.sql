@@ -6,4 +6,5 @@ DELETE FROM mfa_recovery_codes;
 DELETE FROM user_mfa;
 DELETE FROM refresh_tokens;
 DELETE FROM password_reset_tokens;
+DELETE FROM recovery_email_tokens;
 DELETE FROM users;

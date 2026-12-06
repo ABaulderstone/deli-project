@@ -8,6 +8,8 @@ export interface InviteUserRequest {
   name: string;
   email: string;
   role: Role;
+  /** optional; left out when there's none */
+  recoveryEmail?: string;
 }
 
 /** PATCH /users/{id}: only the fields being changed. */
@@ -16,4 +18,6 @@ export interface UpdateUserRequest {
   email?: string;
   role?: Role;
   active?: boolean;
+  /** "" removes it */
+  recoveryEmail?: string;
 }

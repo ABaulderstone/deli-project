@@ -17,3 +17,7 @@ export const resendInvite = (id: string) =>
 /** A password-reset link to the account's own email. */
 export const sendPasswordReset = (id: string) =>
   api.post<void>(`/users/${id}/password-reset`);
+
+/** A fresh link to confirm the account's recovery email (it must be set and not yet confirmed). */
+export const resendRecoveryEmailConfirmation = (id: string) =>
+  api.post<void>(`/users/${id}/recovery-email/confirmation`);

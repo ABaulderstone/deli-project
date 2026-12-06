@@ -2,7 +2,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import type { Role } from "../../../auth/types";
 import { useUpdateUser } from "../../hooks/user-hooks";
-import { toUpdateUserRequest } from "../../api/user-mappers";
+import {
+  recoveryEmailValue,
+  toUpdateUserRequest,
+} from "../../api/user-mappers";
 import type { User } from "../../types";
 import { applyUserErrors } from "../../utils/user-errors";
 import UserForm from "../UserForm/UserForm";
@@ -24,7 +27,12 @@ export default function EditUserDialog({
   const update = useUpdateUser();
   const methods = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
-    defaultValues: { name: user.name, email: user.email, role: user.role },
+    defaultValues: {
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      recoveryEmail: recoveryEmailValue(user),
+    },
   });
 
   const onSubmit = (values: UserFormValues) => {

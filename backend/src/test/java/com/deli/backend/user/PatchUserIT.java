@@ -19,6 +19,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import com.deli.backend.auth.JwtService;
 import com.deli.backend.auth.Role;
 import com.deli.backend.common.IntegrationTestSuite;
+import com.deli.backend.common.Mailpit;
 import com.deli.backend.common.TestFixture;
 import com.deli.backend.common.factory.user.UserFactoryOptions;
 import com.deli.backend.user.entities.User;
@@ -137,6 +138,72 @@ class PatchUserIT extends IntegrationTestSuite {
             patch(create(Role.ADMIN), editor, body("role", "ADMIN"))
                     .then().statusCode(403);
             assertThat(reload(editor).getRole()).isEqualTo(Role.EDITOR);
+        }
+
+        @Test
+        void setsAndClearsTheRecoveryEmailOfAnEditor() {
+            User admin = create(Role.ADMIN);
+            User editor = create(Role.EDITOR);
+
+            patch(admin, editor, body("recoveryEmail", " Home@Example.org "))
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/user.json"))
+                    .body("recoveryEmail", equalTo("home@example.org"))
+                    .body("recoveryEmailVerified", equalTo(false));
+            assertThat(Mailpit.latestSubjectTo("home@example.org"))
+                    .isEqualTo("Confirm your recovery email for Deli CRM");
+
+            // other fields alone leave it as it is; blank clears it
+            patch(admin, editor, body("name", "Renamed")).then().statusCode(200)
+                    .body("recoveryEmail", equalTo("home@example.org"));
+            patch(admin, editor, body("recoveryEmail", "")).then().statusCode(200)
+                    .body("recoveryEmail", equalTo(null));
+            assertThat(reload(editor).getRecoveryEmail()).isNull();
+        }
+
+        @Test
+        void changingAConfirmedRecoveryEmail_unconfirmsIt_andEmailsTheNewAddress() {
+            User editor = getTestFixture().getUserFactory().create(UserFactoryOptions.builder()
+                    .recoveryEmail("old@home.example").recoveryEmailVerified(true).build());
+            Mailpit.clear();
+
+            patch(create(Role.ADMIN), editor, body("recoveryEmail", "new@home.example"))
+                    .then().statusCode(200).body("recoveryEmailVerified", equalTo(false));
+
+            assertThat(Mailpit.countTo("new@home.example")).isEqualTo(1);
+            assertThat(Mailpit.countTo("old@home.example")).isZero();
+        }
+
+        @Test
+        void otherChanges_keepAConfirmedRecoveryEmailConfirmed() {
+            User editor = getTestFixture().getUserFactory().create(UserFactoryOptions.builder()
+                    .recoveryEmail("kept@home.example").recoveryEmailVerified(true).build());
+            Mailpit.clear();
+
+            patch(create(Role.ADMIN), editor, body("name", "Renamed", "recoveryEmail", "KEPT@home.example"))
+                    .then().statusCode(200).body("recoveryEmailVerified", equalTo(true));
+            assertThat(Mailpit.count()).isZero();
+        }
+
+        @Test
+        void recoveryEmailSameAsTheEmail_returns400OnRecoveryEmail() {
+            User editor = create(Role.EDITOR);
+
+            patch(create(Role.ADMIN), editor, body("recoveryEmail", editor.getEmail().toUpperCase()))
+                    .then()
+                    .statusCode(400)
+                    .body(matchesJsonSchemaInClasspath("schemas/validation-problem.json"))
+                    .body("errors", hasKey("recoveryEmail"));
+            assertThat(reload(editor).getRecoveryEmail()).isEqualTo(editor.getRecoveryEmail());
+        }
+
+        @Test
+        void theSupportAccountsRecoveryEmail_returns403() {
+            patch(create(Role.ADMIN), create(Role.MAINTAINER), body("recoveryEmail", "home@example.org"))
+                    .then()
+                    .statusCode(403)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
         }
 
         @Test

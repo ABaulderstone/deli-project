@@ -46,6 +46,10 @@ public class User {
     @Column(name = "password_set_at")
     private Instant passwordSetAt;
 
+    /** Null until the owner confirms the recovery email; any change of address clears it. */
+    @Column(name = "recovery_email_verified_at")
+    private Instant recoveryEmailVerifiedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -76,8 +80,27 @@ public class User {
         return recoveryEmail;
     }
 
+    /** A different address (ignoring case) is unconfirmed until its owner follows the new link. */
     public void setRecoveryEmail(String recoveryEmail) {
+        boolean changed = this.recoveryEmail == null ? recoveryEmail != null
+                : !this.recoveryEmail.equalsIgnoreCase(recoveryEmail);
         this.recoveryEmail = recoveryEmail;
+        if (changed) {
+            this.recoveryEmailVerifiedAt = null;
+        }
+    }
+
+    public Instant getRecoveryEmailVerifiedAt() {
+        return recoveryEmailVerifiedAt;
+    }
+
+    public void setRecoveryEmailVerifiedAt(Instant recoveryEmailVerifiedAt) {
+        this.recoveryEmailVerifiedAt = recoveryEmailVerifiedAt;
+    }
+
+    /** True once the current recovery email has been confirmed (false when there is none). */
+    public boolean isRecoveryEmailVerified() {
+        return recoveryEmail != null && recoveryEmailVerifiedAt != null;
     }
 
     public String getPasswordHash() {

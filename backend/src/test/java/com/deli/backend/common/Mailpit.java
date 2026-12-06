@@ -73,4 +73,59 @@ public final class Mailpit {
         }
         return matcher.group(1);
     }
+
+    /** How many emails were sent to {@code address}. */
+    public static int countTo(String address) {
+        Integer total = given()
+                .baseUri(BASE_URI)
+                .queryParam("query", "to:\"" + address + "\"")
+                .when().get("/api/v1/search")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("messages_count");
+        return total == null ? 0 : total;
+    }
+
+    /** The subject of the newest email sent to {@code address}. */
+    public static String latestSubjectTo(String address) {
+        return given()
+                .baseUri(BASE_URI)
+                .queryParam("query", "to:\"" + address + "\"")
+                .when().get("/api/v1/search")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("messages[0].Subject");
+    }
+
+    /** The {@code token=} value in the newest email sent to {@code address}. */
+    public static String latestTokenTo(String address) {
+        String messageId = given()
+                .baseUri(BASE_URI)
+                .queryParam("query", "to:\"" + address + "\"")
+                .when().get("/api/v1/search")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("messages[0].ID");
+        if (messageId == null) {
+            throw new IllegalStateException("No email to " + address);
+        }
+        return tokenIn(messageId);
+    }
+
+    private static String tokenIn(String messageId) {
+        String emailBody = given()
+                .baseUri(BASE_URI)
+                .when().get("/api/v1/message/" + messageId)
+                .then()
+                .extract()
+                .path("Text");
+        Matcher matcher = RESET_TOKEN.matcher(emailBody);
+        if (!matcher.find()) {
+            throw new IllegalStateException("No token found in email body: " + emailBody);
+        }
+        return matcher.group(1);
+    }
 }

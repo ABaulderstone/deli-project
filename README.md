@@ -632,7 +632,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - Cookies are `HttpOnly`, and every write sends the CSRF header.
   - **`POST /auth/refresh`:** a token rotated in the last 30 s gets `401 invalid-token` and nothing else is revoked. Replaying an older rotated token gets `401 token-reuse-detected` and ends every session for that user.
   - **`POST /auth/logout`** signs out this device only.
-  - **Users:** `GET /users`, `POST /users` (invite), `PATCH /users/{id}`, plus resend-invite and send-password-reset. Admins and the maintainer only, with the per-account rules above.
+  - **Users:** `GET /users`, `POST /users` (invite, with an optional recovery email that must be confirmed from an emailed link before password resets use it), `PATCH /users/{id}`, plus resend-invite and send-password-reset. Admins and the maintainer only, with the per-account rules above.
   - **`POST /auth/login`** returns `{ status }`: `SIGNED_IN`, or for the maintainer `MFA_REQUIRED` / `MFA_SETUP_REQUIRED` with a short-lived pending cookie for `POST /auth/mfa/verify` (or `/setup` then `/confirm` the first time).
 - **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }], images: [{ url, alt, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
 

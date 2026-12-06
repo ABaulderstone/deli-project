@@ -57,10 +57,13 @@ Both sides must agree on these. The backend's implementation rules are in `backe
     - `POST /auth/mfa/verify` with `{ code }` (a 6-digit code, or a recovery code like `abcde-fghij`) signs in. A wrong code is `400` on `code`, and five in a row is **`429 too-many-attempts`** (15 minutes).
     - First sign-in: `POST /auth/mfa/setup` returns `{ secret, otpauthUri }` for a QR code. Then `POST /auth/mfa/confirm` with `{ code }` turns it on, signs in, and returns `{ recoveryCodes }` (10, shown once).
     - In the **dev profile only**, the code `000000` is also accepted. Staging and prod need a real code.
-  - **Users** (`/users`; admins and the maintainer, editors get `403 access-denied`). `UserResponse` is `{ id, email, recoveryEmail, name, role, active, invitePending, createdAt }`.
+  - **Users** (`/users`; admins and the maintainer, editors get `403 access-denied`). `UserResponse` is `{ id, email, recoveryEmail, recoveryEmailVerified, name, role, active, invitePending, createdAt }`.
     - `GET /users` lists everyone, including the support (maintainer) account and deactivated users.
-    - `POST /users` with `{ name, email, role }` **invites**: it creates the account (`invitePending: true`) and emails a link to choose a password (3 days; the CRM's reset-password page with `&welcome=1`).
-    - `PATCH /users/{id}` with `{ name?, email?, role?, active? }`.
+    - `POST /users` with `{ name, email, role, recoveryEmail? }` **invites**: it creates the account (`invitePending: true`) and emails a link to choose a password (3 days; the CRM's reset-password page with `&welcome=1`) to `email`, never the recovery email.
+    - `PATCH /users/{id}` with `{ name?, email?, role?, active?, recoveryEmail? }` (`null`/missing = unchanged; a blank `recoveryEmail` removes it).
+    - **Recovery email** is optional: a second address that "Forgot password?" sends the link to when the user ticks "use my recovery email", **but only once it's confirmed** (otherwise the link goes to `email`, silently). It's lower-cased, needn't be unique, and must differ from `email` (`400` on `recoveryEmail`, or on `email` when a PATCH changes only the email to match it). Admins can't change the support account's.
+      - **Confirming:** setting a new address (on invite, or a PATCH that changes it, ignoring case) makes it unconfirmed and emails it a link valid for 3 days: the CRM's `/confirm-recovery-email?token=…`. That page calls **`POST /auth/confirm-recovery-email`** with `{ token }` (anonymous, CSRF header required, 204). A bad, used or expired link, or one for an address that has since changed, is `401 invalid-token`.
+      - `POST /users/{id}/recovery-email/confirmation` resends the link (204): whoever may edit the account's details (yourself; admins: editors). `409` if there's no recovery email, it's already confirmed, or the account is deactivated.
     - `POST /users/{id}/invite` resends a pending invite. `POST /users/{id}/password-reset` emails a reset link. Both return 204.
     - **Rules:**
       - **Admins** manage **editors**, and may only deactivate or reactivate the support account.
