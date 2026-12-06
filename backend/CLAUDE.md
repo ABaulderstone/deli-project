@@ -24,7 +24,9 @@ Prod runs on Azure (see "Deployment" in the root `CLAUDE.md`). `application-prod
 - **Mail:** Azure Communication Services Email over SMTP (`smtp.azurecomm.net:587`, STARTTLS) with `MAIL_SMTP_USERNAME` / `MAIL_SMTP_PASSWORD` (an ACS SMTP username and its Entra app's client secret). `MAIL_FROM` must be a sender configured on the ACS verified domain.
 - **Database:** Azure SQL serverless auto-pauses, and connections fail for up to about a minute while it resumes. Hikari waits 90 s for a connection (`connection-timeout`, and `initialization-fail-timeout` so Flyway at startup doesn't crash the container), and holds no idle connections (`minimum-idle: 0`), because an open session stops the database pausing.
 - **Proxy:** `server.forward-headers-strategy: native`, because TLS ends at the Container Apps ingress.
-- **Storage:** `app.storage.*` (`STORAGE_BLOB_ENDPOINT`, plus container names). Prod uses managed identity, and dev/test use Azurite's well-known account (`connection-string: UseDevelopmentStorage=true`). Nothing binds these yet; the product-image feature will.
+- **Storage:** `app.storage.*`, bound to `storage/StorageProperties` and validated at startup: `endpoint` (`STORAGE_BLOB_ENDPOINT`, required), `public-container` / `upload-container`, `upload-url-ttl` (default 10 min). Image limits are `app.images.*` (`storage/ImageProperties`): `max-upload-bytes` (default 20 MB; 1 MB in test), `max-pixels` (25 MP), `max-edge` (2400 px), `jpeg-quality` (0.85). Prod has no `connection-string`: the client uses `DefaultAzureCredential` (the container app's managed identity, with `AZURE_CLIENT_ID` for a user-assigned one) and signs upload URLs with a user delegation key. The identity needs "Storage Blob Data Contributor". Dev and test use Azurite's well-known account (`connection-string: UseDevelopmentStorage=true`).
+- **JVM heap:** the JVM defaults its heap to 25% of the container's memory (256 MB of the planned 1 GiB), which is tight for decoding photos (a 25 MP image needs ~100 MB during processing, on top of Spring's own use). Set `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75` on the container app (or in the image, once there is a Dockerfile). This is a flag, not more memory, so it costs nothing.
+- **Prod storage setup is infrastructure, not code:** the public container with anonymous **blob** read access, the private upload container, a CORS rule on the account allowing `PUT` from the CRM origin, and a lifecycle rule deleting blobs in the upload container after 1 day. In dev and test, `storage/LocalStorageSetup` creates the containers and the CORS rule in Azurite on startup.
 
 `config/ProdConfigTest` resolves `application-prod.yml` against fake env vars, so changes to this derivation are tested without starting the app.
 
@@ -40,7 +42,10 @@ make test-unit     # unit tests only, no infra needed: ./mvnw test -Dspring.prof
 make test-clean    # drop and recreate the test DB, then run all tests
 make db-clear-dev  # delete all dev data but keep the schema; the next `make run` reseeds
 make db-reset-dev  # drop and recreate the dev DB (Flyway re-applies migrations and it reseeds on the next run)
+make upload-image PRODUCT=<id> FILE=<path> [ALT="..."]  # the two-step image upload against the running dev API (no args: lists products)
 ```
+
+To look at images by hand: every published `image.url` opens in a browser (the public container allows anonymous reads), e.g. `http://127.0.0.1:10000/devstoreaccount1/product-images/<uuid>.jpg`. To browse both containers, including pending uploads, attach **Azure Storage Explorer** (or the VS Code Azurite extension) to the local emulator. Azurite has no web console like MinIO's.
 
 Run a single test with `./mvnw test -Dtest=CategoryServiceTest -Dspring.profiles.active=test`. For an integration test, use `./mvnw verify -Dit.test=PostCategoriesIT -Dspring.profiles.active=test`.
 
@@ -53,11 +58,11 @@ Run a single test with `./mvnw test -Dtest=CategoryServiceTest -Dspring.profiles
 
 To start over: `make db-clear-dev` (or `make db-reset-dev`), then `make run`. Seeding happens after the app has started listening, so the first second of requests may see an empty catalog.
 
-CI is `.github/workflows/backend-tests.yml`. It runs on PRs to `main` that touch `backend/**` (or the workflow itself), starts only `mssql`, `mssql-init` and `mailpit`, then runs `./mvnw -B verify`. No code uses Azurite (the local Blob Storage emulator) yet.
+CI is `.github/workflows/backend-tests.yml`. It runs on PRs to `main` that touch `backend/**` (or the workflow itself), starts only `mssql`, `mssql-init`, `azurite` and `mailpit`, then runs `./mvnw -B verify`. The ITs need Azurite (the local Blob Storage emulator): the app sets it up on startup, and image tests upload to it for real.
 
 ## Code layout (`com.deli.backend`)
 
-The code is organized by feature package (`auth`, `user`, `product`), plus `common` and `config`. Each feature package contains:
+The code is organized by feature package (`auth`, `user`, `product`, `storefront`), plus `common`, `config` and `storage` (Blob Storage for images). Each feature package contains:
 
 - `XController`, `XService` and `XRepository` at the package root
 - `dtos/`: request and response **records**
@@ -89,6 +94,12 @@ Conventions:
 - **Enum-valued request fields** are `String`s annotated with `@EnumName(TheEnum.class)` (`common/validation`), converted in `toEntity`. Declaring the field as the enum makes Jackson reject an unknown value as an unreadable body (400 with no `errors` field), so the CRM can't show it next to the input.
 - **Cross-field rules** (class-level constraints such as `@UnitSizePair`) must report on a property with `addPropertyNode(...)`. `GlobalExceptionHandler` only collects field errors, so an object-level error would be dropped from `errors`.
 - **Rules that span a product's variants** ("at least one active variant", unique labels, the full reorder list) are check-then-act, so `ProductVariantService` starts every write with `ProductRepository.findForUpdateById` (`PESSIMISTIC_WRITE`, i.e. `UPDLOCK, HOLDLOCK`). A concurrent write to the same product waits and then sees the first one's result. Keep that first line in any new variant write. `LastActiveVariantRaceIT` fails without the lock.
+- **Product images** (`ProductImageController`, `ProductImageService`, `storage/ImageStorage`): one per product (unique index, V8), still modelled as `Product.images`, a `Set`, because Hibernate can't fetch two `List` bags in one entity graph. The browser uploads straight to the private upload container (`{productId}/{uploadId}`) with a create-only SAS URL; confirming checks the size (before downloading), then the real type (`storage/ImageType` reads the file's signature; the browser's Content-Type is never trusted), then `storage/ImageProcessor` processes it, and the result is written to the public container under a random `<uuid>.<ext>` with immutable cache headers. The row is updated in place. Rules:
+  - **Processing** (Thumbnailator, with TwelveMonkeys ImageIO plugins for JPEG and WebP): rotate upright from the EXIF orientation, scale down to `max-edge` (never up), re-encode as JPEG, or PNG when pixels are really transparent. Re-encoding drops every piece of metadata (EXIF, GPS, XMP), which is the point: originals are public. The pixel count is read from the header and checked against `max-pixels` **before** decoding (a decompression bomb would otherwise exhaust the heap), and a semaphore lets only one image decode at a time. Errors from it are `400` on `uploadId` with a message staff can act on.
+  - Image writes lock the product row first, like variant writes.
+  - **Blob deletions happen after commit** (a `TransactionSynchronization`), so a rollback never leaves a row pointing at a deleted blob. On rollback, a blob published during the transaction is deleted instead. Deleting a product deletes its image blob the same way.
+  - Deletes are best effort (`ImageStorage.delete*` log, never throw). A failure leaves an orphan blob, not a broken row.
+  - Staff responses get the URL through `ProductResponse.from(product, imageStorage::publicUrl)`. The public catalog's left join adds the image to `CatalogRow`, with alt text falling back to the product name.
 - Put `@Transactional` on service methods that write.
 - **Schema changes** go in a new Flyway migration, `src/main/resources/db/migration/V{n}__description.sql`. Never edit a migration that has already been applied. Hibernate runs with `ddl-auto: validate`, so entities must match the schema.
 
@@ -186,6 +197,7 @@ Build test data with factories. Don't call repositories directly, and don't hand
 - Fields that must be unique, such as emails and names, include the counter so tests never collide.
 - Every factory has the same two pairs of methods: `build()` / `build(options)` return an **unsaved** entity, and `create()` / `create(options)` build it and **persist** it with `saveAndFlush`. Use `create` in integration tests and `build` when you need an entity without touching the DB.
 - Reach factories through `TestFixture`, e.g. `getTestFixture().getUserFactory()`. **When you add a factory, register it in `TestFixture`.**
+- **Images:** `common/TestImages` also builds images on the fly: `jpeg(w, h)` (red left, blue right, so orientation is checkable), `png(w, h, transparent)`, `jpegWithExif(...)` (an orientation tag plus text that must not survive) and `pngHeaderClaiming(w, h)` (a decompression bomb: a huge size in a tiny file). `ProductImageFactory` writes a real PNG to the public container in Azurite plus its row, and checks whether blobs still exist (`publishedExists`, `uploadExists`). `common/TestImages` has tiny real image files and makes the browser's plain HTTP calls (PUT to an upload URL, anonymous GET of a public URL).
 - A `Faker` bean is provided by `common/config/FakerConfig` (test profile only).
 
 ### Adding a new endpoint

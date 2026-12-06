@@ -10,7 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.deli.backend.common.utils.Decimals;
 import com.deli.backend.storefront.dtos.PublicCatalog;
+import com.deli.backend.storage.ImageStorage;
 import com.deli.backend.storefront.dtos.PublicCategory;
+import com.deli.backend.storefront.dtos.PublicImage;
 import com.deli.backend.storefront.dtos.PublicProduct;
 import com.deli.backend.storefront.dtos.PublicVariant;
 
@@ -19,9 +21,11 @@ import com.deli.backend.storefront.dtos.PublicVariant;
 public class StorefrontService {
 
     private final StorefrontRepository repo;
+    private final ImageStorage imageStorage;
 
-    public StorefrontService(StorefrontRepository repo) {
+    public StorefrontService(StorefrontRepository repo, ImageStorage imageStorage) {
         this.repo = repo;
+        this.imageStorage = imageStorage;
     }
 
     /**
@@ -33,11 +37,21 @@ public class StorefrontService {
         Map<String, CategoryBuilder> categories = new LinkedHashMap<>();
         for (CatalogRow row : repo.findVisibleRows()) {
             categories.computeIfAbsent(row.categorySlug(), slug -> new CategoryBuilder(row))
-                    .products.computeIfAbsent(row.productSlug(), slug -> new ProductBuilder(row))
+                    .products.computeIfAbsent(row.productSlug(), slug -> new ProductBuilder(row, image(row)))
                     .variants.add(new PublicVariant(row.variantLabel(), Decimals.toApiString(row.unitSize()),
                             row.unitSizeUom(), row.variantSortOrder()));
         }
         return new PublicCatalog(categories.values().stream().map(CategoryBuilder::build).toList());
+    }
+
+    /** The row's image, with the product name standing in for missing alt text. */
+    private List<PublicImage> image(CatalogRow row) {
+        if (row.imageKey() == null) {
+            return List.of();
+        }
+        String alt = row.imageAltText() != null ? row.imageAltText() : row.productName();
+        return List.of(new PublicImage(imageStorage.publicUrl(row.imageKey()), alt,
+                row.imageSortOrder() == null ? 0 : row.imageSortOrder()));
     }
 
     private static final class CategoryBuilder {
@@ -57,14 +71,16 @@ public class StorefrontService {
     private static final class ProductBuilder {
         private final CatalogRow first;
         private final List<PublicVariant> variants = new ArrayList<>();
+        private final List<PublicImage> images;
 
-        ProductBuilder(CatalogRow first) {
+        ProductBuilder(CatalogRow first, List<PublicImage> images) {
             this.first = first;
+            this.images = images;
         }
 
         PublicProduct build() {
             return new PublicProduct(first.productName(), first.productSlug(), first.productDescription(),
-                    first.productSortOrder() == null ? 0 : first.productSortOrder(), List.copyOf(variants));
+                    first.productSortOrder() == null ? 0 : first.productSortOrder(), List.copyOf(variants), images);
         }
     }
 }

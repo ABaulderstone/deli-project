@@ -63,6 +63,7 @@ Sign in with either seeded account.
 | `backend/` | `make test-unit` | unit tests only, no infrastructure needed |
 | `backend/` | `make db-clear-dev` | delete all dev data but keep the schema; the next `make run` reseeds |
 | `backend/` | `make db-reset-dev` | drop and recreate the dev database; the next `make run` migrates and reseeds |
+| `backend/` | `make upload-image PRODUCT=<id> FILE=<path>` | the two-step image upload against the running dev API (no arguments: lists products). Published images open in a browser; Azure Storage Explorer browses Azurite's containers |
 | `backend/` | `make help` | every target |
 | `crm/` | `npx vitest run` | unit, component and page tests |
 | `crm/` | `npm run test:e2e` | Playwright with the API fully mocked (first run: `npx playwright install chromium`) |
@@ -79,9 +80,11 @@ flowchart LR
     staff([Staff browser]) -->|"cookies + CSRF header<br/>CORS with credentials"| crm["CRM<br/>crm.domain<br/>React SPA"]
     crm --> api["API<br/>api.domain<br/>Spring Boot"]
     api --> db[(SQL Server)]
-    api -.->|images, planned| blob[(Blob Storage / Azurite)]
+    crm -->|"image upload<br/>(short-lived signed URL)"| blob[(Blob Storage / Azurite)]
+    api -->|"check, publish, delete images"| blob
     api -->|password reset| mail[SMTP / Mailpit]
     build["Astro build<br/>(hosted CI)"] -->|"anonymous GET /public/catalog<br/>at build time only"| api
+    build -->|images| blob
     build --> site["Static storefront<br/>domain"]
     customer([Customer browser]) --> site
 ```
@@ -123,7 +126,7 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 ### Backend design decisions
 
 **Structure**
-- **Feature packages** (`auth`, `user`, `product`, `storefront`), each with its controller, service and repository at the root, `dtos/` for request and response records, and `entities/` for JPA entities. Cross-cutting code lives in `common` and `config`.
+- **Feature packages** (`auth`, `user`, `product`, `storefront`), each with its controller, service and repository at the root, `dtos/` for request and response records, and `entities/` for JPA entities. Cross-cutting code lives in `common`, `config` and `storage` (Blob Storage).
 - **Records at the edges.** Requests are validated, normalising records (`TextNormalizer.clean` in the compact constructor, `toEntity` to map). Responses are records built with `from(entity)`. Controllers never return entities, so fields like a password hash can't leak and the API shape isn't tied to the schema.
 - **Constructor injection only**, and `@Transactional` on every writing service method.
 
@@ -143,6 +146,7 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 - **Decimals are 2-decimal strings in every response** (`"12.50"`), never JSON numbers, to avoid float rounding and lost trailing zeros in JavaScript. Requests may send numbers or strings.
 - **Prices are optional and staff-only.** The client chose not to publish prices, so `price` and `wholesalePrice` are nullable. They appear only in authenticated CRM responses; the public catalogue's records can't carry them (see below).
 - **Products are created atomically.** `POST /products` takes the product with all its variants in one transaction, so a product can never exist with zero or partial variants. After that, variants have their own endpoints (add, replace, delete, reorder), so the CRM edits one row at a time and a nested update can't silently delete a variant that was left out.
+- **Product images skip the API on the way in.** The CRM uploads straight to Blob Storage with a short-lived, create-only signed URL, so large request bodies never reach the API. The API then checks the file and processes it (upright, metadata such as GPS stripped, resized, re-encoded) before anything becomes public. Prod signs those URLs with its managed identity, so no storage key exists anywhere. See [key code](#product-images-two-steps-and-the-file-never-touches-the-api).
 - **A product always keeps at least one active variant.** Deleting the only variant, or deleting or deactivating the last active one, is a 409, enforced under a row lock; see [key code](#an-invariant-across-rows-the-last-active-variant).
 
 **The public catalogue**
@@ -314,22 +318,62 @@ The catalogue is built from one JPQL **constructor projection** of only the publ
         select new com.deli.backend.storefront.CatalogRow(
             c.name, c.slug, c.sortOrder,
             p.name, p.slug, p.description, p.sortOrder,
-            v.label, v.unitSize, v.unitSizeUom, v.sortOrder)
+            v.label, v.unitSize, v.unitSizeUom, v.sortOrder,
+            i.storageKey, i.altText, i.sortOrder)
         from ProductVariant v
             join v.product p
             join p.category c
+            left join p.images i
         where v.active = true and p.active = true and c.active = true
         order by c.sortOrder, c.name, c.slug, p.sortOrder, p.name, p.slug, v.sortOrder, v.label
         """)
 List<CatalogRow> findVisibleRows();
 ```
 
-The service groups the ordered rows into categories, products and variants in one pass. This avoids partly loaded entity collections, N+1 queries and Hibernate's `MultipleBagFetchException`.
+A product has at most one image (a unique index), so the left join doesn't multiply the rows. The service groups the ordered rows into categories, products and variants in one pass, turning the image's storage key into its public URL and using the product name when there's no alt text. This avoids partly loaded entity collections, N+1 queries and Hibernate's `MultipleBagFetchException`.
 
 Leaks are guarded at three levels:
 1. **The JSON Schema** forbids extra properties at every level.
 2. **An IT** seeds a retail price of `1234.56` and a wholesale price of `9876.54`, then asserts that neither number, nor "price", "wholesale", any id, `active` or `createdAt`, appears anywhere in the raw body.
 3. **`PublicRecordsTest`** reflects over every record in `storefront.dtos` and fails if a component name looks private. It also asserts that the scan finds the records and that the pattern matches what it should, so the guard can't pass vacuously.
+
+#### Product images: two steps, and the file never touches the API
+
+An upload is two requests. First the CRM asks for an upload URL; the API answers with a SAS URL for one blob in a **private** upload container, named after the product and a fresh upload id, with only the *create* permission (it can't read, list or overwrite) and a 10-minute expiry. The browser `PUT`s the file there directly. Then the CRM confirms with the upload id, and the API vets what actually arrived before anything becomes public:
+
+```java
+@Transactional
+public Product attach(UUID productId, AttachImageRequest data) {
+    Product product = lockProduct(productId);
+    // the product id is part of the name, so an upload made for another product isn't found
+    String uploadName = uploadBlobName(productId, data.uploadId());
+    long size = storage.findUploadSize(uploadName)
+            .orElseThrow(() -> invalid("uploadId", "upload not found or expired; upload the file again"));
+    // size, real type from the file's first bytes, then upright + no metadata + resized + re-encoded
+    ProcessedImage processed = vet(size, uploadName);
+
+    String key = storage.publish(processed.content(), processed.type());
+    ...
+    afterCompletion(committed -> {
+        if (committed) {
+            storage.deleteUpload(uploadName);
+            if (replacedKey != null) {
+                storage.deletePublished(replacedKey);
+            }
+        } else {
+            storage.deletePublished(key);
+        }
+    });
+    return loaded(product);
+}
+```
+
+- **The type comes from the bytes.** The browser's Content-Type is only a hint for the first request. On confirm, `ImageType.detect` reads the JPEG, PNG or WebP signature, so an SVG (scriptable) or an HTML file renamed `.png` never reaches the public container.
+- **Originals are never published.** Phone photos carry EXIF metadata, often including GPS coordinates, and the public container is world-readable. `ImageProcessor` rotates the pixels upright from the EXIF orientation tag (simply deleting the tag would turn portrait photos sideways), scales the longest edge down to 2400 px and re-encodes as JPEG, or PNG when there's real transparency, which drops all metadata. A typical phone photo goes from several MB to a few hundred KB. The storefront build still makes its own WebP/AVIF sizes from it.
+- **Decompression bombs are refused before decoding.** A few KB of PNG can claim to be 100 megapixels (400 MB of pixels). The size is read from the header and checked against a 25-megapixel limit first, and only one image decodes at a time, so a small container's heap survives.
+- **Published names are random** (`<uuid>.<ext>`) and never reused, so the public container can allow anonymous reads, and images are served with `Cache-Control: immutable`.
+- **Storage changes wait for the database.** Blobs are deleted only after the transaction commits. If it rolls back, the newly published blob is deleted instead, so a row never points at a missing file. Abandoned uploads are left to a lifecycle rule on the upload container.
+- **The ITs do it for real** against Azurite: request a URL, `PUT` the bytes as the browser would, confirm, then fetch the public URL anonymously and check the result. A generated JPEG tagged "rotate 90°" with GPS text in its EXIF comes back rotated, with no EXIF block and no trace of the text. They also check that the URL can't overwrite or read back the file, that a JPEG declared as WebP is published as `.jpg`, and that a decompression bomb gets a 400.
 
 ---
 
@@ -517,12 +561,13 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 - **Errors** are RFC 9457 problem details. `type` ends in `/problems/<slug>`, for example `validation-error`, `conflict`, `not-found`, `access-denied`, `csrf-token-invalid`, `authentication-required`, `invalid-token` or `token-reuse-detected`. Validation errors add `errors`, a map of field path to messages.
 - **Decimals** are 2-decimal strings in every response.
 - **Prices** are optional, staff-only and never in `/public/**`.
+- **Product image:** one per product. `POST /products/{id}/image/uploads` returns a short-lived URL the browser uploads to directly, then `PUT /products/{id}/image` with the `uploadId` publishes it. `PATCH` changes the alt text and `DELETE` removes it.
 - **Products:** created with all their variants in one request; afterwards `PATCH /products/{id}` changes the product's own fields and `/products/{id}/variants` handles variants one at a time. A product always keeps at least one active variant (409 otherwise).
 - **Auth:**
   - Cookies are `HttpOnly`, and every write sends the CSRF header.
   - **`POST /auth/refresh`:** a token rotated in the last 30 s gets `401 invalid-token` and nothing else is revoked. Replaying an older rotated token gets `401 token-reuse-detected` and ends every session for that user.
   - **`POST /auth/logout`** signs out this device only.
-- **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
+- **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }], images: [{ url, alt, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
 
 ---
 
@@ -539,11 +584,12 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 - **Catalogue in the CRM:**
   - categories: create, edit, delete
   - products: create with variants, then edit (details, variants, reorder) and delete
-- **Public:** the read-only catalogue endpoint for the storefront.
+- **Public:** the read-only catalogue endpoint for the storefront, including product images.
+- **Product images (API):** direct-to-Blob-Storage uploads with signed URLs, type checking from the file's bytes, processing (upright, metadata stripped, resized, re-encoded) and cleanup after commit.
 - **Development:** dev seeding of users and a sample catalogue.
 
 **Next**
-- **Product images:** upload to Azure Blob Storage from the edit page, then add an `images` field to the public catalogue.
+- **Product images in the CRM:** upload, replace, alt text and remove on the product edit page.
 - **A storefront rebuild trigger:** a delayed deploy hook or a CRM "Publish" button, depending on hosting.
 - **Before go-live:** login rate limiting, refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.

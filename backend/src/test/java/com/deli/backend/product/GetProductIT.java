@@ -2,9 +2,12 @@ package com.deli.backend.product;
 
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -18,9 +21,12 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import com.deli.backend.auth.JwtService;
 import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
+import com.deli.backend.common.TestImages;
 import com.deli.backend.common.factory.product.ProductFactoryOptions;
+import com.deli.backend.common.factory.product.ProductImageFactoryOptions;
 import com.deli.backend.common.factory.product.ProductVariantFactoryOptions;
 import com.deli.backend.product.entities.Product;
+import com.deli.backend.product.entities.ProductImage;
 import com.deli.backend.product.entities.UnitOfMeasure;
 
 class GetProductIT extends IntegrationTestSuite {
@@ -66,7 +72,26 @@ class GetProductIT extends IntegrationTestSuite {
                     .body("variants[0].unitSize", equalTo("100.00"))
                     .body("variants[0].unitSizeUom", equalTo("G"))
                     .body("variants[0].price", equalTo("6.50"))
-                    .body("variants[0].wholesalePrice", equalTo("3.00"));
+                    .body("variants[0].wholesalePrice", equalTo("3.00"))
+                    .body("image", nullValue());
+        }
+
+        @Test
+        void productWithImage_includesItsPublicUrlAndAltText() {
+            ProductImage image = getTestFixture().getProductImageFactory()
+                    .create(ProductImageFactoryOptions.builder().altText("Sliced prosciutto").build());
+
+            String url = spec().withJwt(getTestFixture().getUserFactory().create())
+                    .build()
+                    .when().get(ENDPOINT, image.getProduct().getId())
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/product.json"))
+                    .body("image.altText", equalTo("Sliced prosciutto"))
+                    .extract().path("image.url");
+
+            assertThat(url).isEqualTo("http://127.0.0.1:10000/devstoreaccount1/product-images/" + image.getStorageKey());
+            assertThat(TestImages.get(url).statusCode()).isEqualTo(200);
         }
 
         @Test

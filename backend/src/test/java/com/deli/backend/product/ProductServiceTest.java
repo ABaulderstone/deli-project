@@ -37,6 +37,7 @@ import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductVariant;
 import com.deli.backend.product.entities.UnitOfMeasure;
+import com.deli.backend.storage.ImageStorage;
 
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
@@ -47,6 +48,8 @@ class ProductServiceTest {
     private CategoryRepository categoryRepo;
     @Mock
     private SlugResolver slugResolver;
+    @Mock
+    private ImageStorage imageStorage;
 
     @InjectMocks
     private ProductService productService;

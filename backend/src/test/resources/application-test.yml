@@ -37,11 +37,13 @@ app:
   jwt:
     secret: ${JWT_SECRET}
   storage:
-    # Azurite (docker-compose) with its well-known dev account. Read by the product-image feature.
+    # Azurite (docker-compose) with its well-known dev account. See storage/StorageProperties.
     endpoint: http://127.0.0.1:10000/devstoreaccount1
     connection-string: UseDevelopmentStorage=true
     public-container: product-images # public read: published images, unguessable names
     upload-container: uploads # private: write-only SAS uploads land here before they're confirmed
+  images:
+    max-upload-bytes: 1048576 # 1 MB (prod default is 20 MB), so the too-large ITs upload little
 
 logging:
   level:

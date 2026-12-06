@@ -22,13 +22,24 @@
     },
     "product": {
       "type": "object",
-      "required": ["name", "slug", "description", "sortOrder", "variants"],
+      "required": ["name", "slug", "description", "sortOrder", "variants", "images"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "slug": { "$ref": "#/definitions/slug" },
         "description": { "type": ["string", "null"] },
         "sortOrder": { "type": "integer" },
-        "variants": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/variant" } }
+        "variants": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/variant" } },
+        "images": { "type": "array", "items": { "$ref": "#/definitions/image" } }
+      },
+      "additionalProperties": false
+    },
+    "image": {
+      "type": "object",
+      "required": ["url", "alt", "sortOrder"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^https?://.+/[0-9a-f-]{36}\\.(jpg|png|webp)$" },
+        "alt": { "type": "string", "minLength": 1 },
+        "sortOrder": { "type": "integer" }
       },
       "additionalProperties": false
     },

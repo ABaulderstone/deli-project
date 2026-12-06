@@ -2,7 +2,10 @@ package com.deli.backend.product.entities;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.hibernate.annotations.UuidGenerator;
@@ -53,9 +56,14 @@ public class Product {
     @OrderBy("sortOrder ASC")
     private List<ProductVariant> variants = new ArrayList<>();
 
+    /**
+     * At most one image for now (unique index on {@code product_id}, V8); kept as a collection so a
+     * gallery can come back without remodelling. A {@code Set}, not a {@code List}: Hibernate can't
+     * fetch two {@code List}s ("bags") in one query, and the entity graphs fetch variants too.
+     */
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("sortOrder ASC")
-    private List<ProductImage> images = new ArrayList<>();
+    private Set<ProductImage> images = new LinkedHashSet<>();
 
     public Product() {
     }
@@ -134,12 +142,23 @@ public class Product {
         variants.add(variant);
     }
 
-    public List<ProductImage> getImages() {
+    public Set<ProductImage> getImages() {
         return images;
     }
 
-    public void setImages(List<ProductImage> images) {
+    public void setImages(Set<ProductImage> images) {
         this.images = images;
+    }
+
+    /** The product's image, if it has one (there's at most one for now). */
+    public Optional<ProductImage> getImage() {
+        return images.stream().findFirst();
+    }
+
+    /** Adds an image and sets its back-reference (see {@link #addVariant}). */
+    public void addImage(ProductImage image) {
+        image.setProduct(this);
+        images.add(image);
     }
 
     public String getSlug() {

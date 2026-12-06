@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import com.deli.backend.common.factory.auth.AccessTokenFactory;
 import com.deli.backend.common.factory.product.CategoryFactory;
+import com.deli.backend.common.factory.product.ProductImageFactory;
 import com.deli.backend.common.factory.product.ProductFactory;
 import com.deli.backend.common.factory.product.ProductVariantFactory;
 import com.deli.backend.common.factory.user.UserFactory;
@@ -16,15 +17,18 @@ public class TestFixture {
     private final CategoryFactory categoryFactory;
     private final ProductFactory productFactory;
     private final ProductVariantFactory productVariantFactory;
+    private final ProductImageFactory productImageFactory;
 
     private final AccessTokenFactory accessTokenFactory;
 
     public TestFixture(UserFactory userFactory, CategoryFactory categoryFactory, ProductFactory productFactory,
-            ProductVariantFactory productVariantFactory, AccessTokenFactory accessTokenFactory) {
+            ProductVariantFactory productVariantFactory, ProductImageFactory productImageFactory,
+            AccessTokenFactory accessTokenFactory) {
         this.userFactory = userFactory;
         this.categoryFactory = categoryFactory;
         this.productFactory = productFactory;
         this.productVariantFactory = productVariantFactory;
+        this.productImageFactory = productImageFactory;
         this.accessTokenFactory = accessTokenFactory;
     }
 
@@ -48,4 +52,7 @@ public class TestFixture {
         return productVariantFactory;
     }
 
+    public ProductImageFactory getProductImageFactory() {
+        return productImageFactory;
+    }
 }
