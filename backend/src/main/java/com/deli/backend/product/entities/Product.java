@@ -124,6 +124,16 @@ public class Product {
         this.variants = variants;
     }
 
+    /**
+     * Adds a variant and sets its back-reference. {@code variants} is the non-owning
+     * ({@code mappedBy}) side, so without {@code variant.setProduct(this)} the variant would be
+     * inserted with a null {@code product_id}.
+     */
+    public void addVariant(ProductVariant variant) {
+        variant.setProduct(this);
+        variants.add(variant);
+    }
+
     public List<ProductImage> getImages() {
         return images;
     }

@@ -38,6 +38,8 @@ class CategoryServiceTest {
     @Mock
     private CategoryRepository repo;
     @Mock
+    private ProductRepository productRepo;
+    @Mock
     private SlugResolver slugResolver;
 
     @InjectMocks
@@ -256,6 +258,19 @@ class CategoryServiceTest {
             categoryService.delete(id);
 
             verify(repo).delete(category);
+        }
+
+        @Test
+        void delete_hasProducts_throwsConflictAndDeletesNothing() {
+            Category category = existingCategory(id);
+            when(repo.findById(id)).thenReturn(Optional.of(category));
+            when(productRepo.countByCategoryId(id)).thenReturn(2L);
+
+            assertThatThrownBy(() -> categoryService.delete(id))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("still has 2 products");
+
+            verify(repo, never()).delete(any());
         }
 
         @Test

@@ -5,6 +5,7 @@ import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInC
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.equalTo;
 
 import java.util.UUID;
 
@@ -17,6 +18,8 @@ import com.deli.backend.auth.JwtService;
 import com.deli.backend.auth.Role;
 import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
+import com.deli.backend.common.factory.product.CategoryFactoryOptions;
+import com.deli.backend.common.factory.product.ProductFactoryOptions;
 import com.deli.backend.common.factory.user.UserFactoryOptions;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.user.entities.User;
@@ -59,6 +62,26 @@ class DeleteCategoryIT extends IntegrationTestSuite {
 
             assertThat(exists(category)).isFalse();
             assertThat(exists(untouched)).isTrue();
+        }
+
+        @Test
+        void categoryWithProducts_returns409AndDeletesNothing() {
+            Category category = getTestFixture().getCategoryFactory()
+                    .create(CategoryFactoryOptions.builder().name("Cheese").build());
+            getTestFixture().getProductFactory().create(ProductFactoryOptions.builder().category(category).build());
+
+            spec().withJwt(createAdmin()).withCsrf()
+                    .build()
+                    .when().delete(ENDPOINT, category.getId())
+                    .then()
+                    .statusCode(409)
+                    .contentType("application/problem+json")
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .body("type", endsWith("/problems/conflict"))
+                    .body("detail", equalTo("Category 'Cheese' still has 1 product. Move or delete them first"));
+
+            assertThat(exists(category)).isTrue();
+            assertThat(getTestFixture().getProductFactory().repoEmpty()).isFalse();
         }
 
         @Test

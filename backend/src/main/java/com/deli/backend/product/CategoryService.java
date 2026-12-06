@@ -25,10 +25,12 @@ public class CategoryService {
     private static final String SLUG_UNIQUE_CONSTRAINT = "uq_categories_slug";
 
     public final CategoryRepository repo;
+    public final ProductRepository productRepo;
     public final SlugResolver slugResolver;
 
-    public CategoryService(CategoryRepository repo, SlugResolver slugResolver) {
+    public CategoryService(CategoryRepository repo, ProductRepository productRepo, SlugResolver slugResolver) {
         this.repo = repo;
+        this.productRepo = productRepo;
         this.slugResolver = slugResolver;
     }
 
@@ -75,12 +77,24 @@ public class CategoryService {
         return saveHandlingSlugConflict(category);
     }
 
-    // TODO: once products are managed, deleting a category must un-assign its products (set
-    // category_id to NULL) rather than delete them. products.category_id is currently NOT NULL
-    // with no ON DELETE action, so deleting a category that still has products fails at the DB.
+    /**
+     * A category that still has products can't be deleted (409): {@code products.category_id} is
+     * NOT NULL with no ON DELETE action, so the delete would otherwise fail at the database as a
+     * 500.
+     *
+     * <p>TODO: interim rule. Whether products may exist without a category is waiting on the
+     * client. If they may, this becomes "un-assign the products" (nullable column with
+     * {@code ON DELETE SET NULL}) instead of a 409.
+     */
     @Transactional
     public void delete(UUID id) {
-        repo.delete(findById(id));
+        Category category = findById(id);
+        long productCount = productRepo.countByCategoryId(id);
+        if (productCount > 0) {
+            throw new ConflictException("Category '" + category.getName() + "' still has " + productCount
+                    + (productCount == 1 ? " product" : " products") + ". Move or delete them first");
+        }
+        repo.delete(category);
     }
 
     /**
