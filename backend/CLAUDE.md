@@ -19,6 +19,13 @@ In prod, **`SITE_DOMAIN` is required and has no fallback**: startup fails if it'
 | `app.mail.from` | `EmailService` | `no-reply@localhost` | same | `no-reply@${SITE_DOMAIN}` (`MAIL_FROM`) |
 | `app.problems.base-uri` | `ProblemDetailFactory` | `https://deli.example/problems/` | same | `https://api.${SITE_DOMAIN}/problems/` (`PROBLEMS_BASE_URI`) |
 
+Prod runs on Azure (see "Deployment" in the root `CLAUDE.md`). `application-prod.yml` also sets, without deriving from `SITE_DOMAIN`:
+
+- **Mail:** Azure Communication Services Email over SMTP (`smtp.azurecomm.net:587`, STARTTLS) with `MAIL_SMTP_USERNAME` / `MAIL_SMTP_PASSWORD` (an ACS SMTP username and its Entra app's client secret). `MAIL_FROM` must be a sender configured on the ACS verified domain.
+- **Database:** Azure SQL serverless auto-pauses, and connections fail for up to about a minute while it resumes. Hikari waits 90 s for a connection (`connection-timeout`, and `initialization-fail-timeout` so Flyway at startup doesn't crash the container), and holds no idle connections (`minimum-idle: 0`), because an open session stops the database pausing.
+- **Proxy:** `server.forward-headers-strategy: native`, because TLS ends at the Container Apps ingress.
+- **Storage:** `app.storage.*` (`STORAGE_BLOB_ENDPOINT`, plus container names). Prod uses managed identity, and dev/test use Azurite's well-known account (`connection-string: UseDevelopmentStorage=true`). Nothing binds these yet; the product-image feature will.
+
 `config/ProdConfigTest` resolves `application-prod.yml` against fake env vars, so changes to this derivation are tested without starting the app.
 
 The test profile is **production-shaped** (Secure cookies, a CSRF cookie domain, an https origin), so `CorsIT`, `CsrfCookieIT` and `PostLoginIT` check real production behaviour. To assert cookie attributes, read the raw `Set-Cookie` headers with `common/SetCookieHeaders`.
@@ -26,7 +33,7 @@ The test profile is **production-shaped** (Secure cookies, a CSRF cookie domain,
 ## Commands
 
 ```bash
-make up            # start infra (mssql + mssql-init, minio, mailpit)
+make up            # start infra (mssql + mssql-init, azurite, mailpit)
 make run           # run the app with the dev profile
 make test          # unit + integration tests (runs `make up` first): ./mvnw verify -Dspring.profiles.active=test
 make test-unit     # unit tests only, no infra needed: ./mvnw test -Dspring.profiles.active=test
@@ -46,7 +53,7 @@ Run a single test with `./mvnw test -Dtest=CategoryServiceTest -Dspring.profiles
 
 To start over: `make db-clear-dev` (or `make db-reset-dev`), then `make run`. Seeding happens after the app has started listening, so the first second of requests may see an empty catalog.
 
-CI is `.github/workflows/backend-tests.yml`. It runs on PRs to `main` that touch `backend/**` (or the workflow itself), starts only `mssql`, `mssql-init` and `mailpit`, then runs `./mvnw -B verify`. No code uses MinIO yet.
+CI is `.github/workflows/backend-tests.yml`. It runs on PRs to `main` that touch `backend/**` (or the workflow itself), starts only `mssql`, `mssql-init` and `mailpit`, then runs `./mvnw -B verify`. No code uses Azurite (the local Blob Storage emulator) yet.
 
 ## Code layout (`com.deli.backend`)
 

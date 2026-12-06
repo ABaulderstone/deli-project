@@ -26,8 +26,8 @@ public class ProductImage {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(name = "s3_key", nullable = false)
-    private String s3Key;
+    @Column(name = "storage_key", nullable = false)
+    private String storageKey;
 
     @Column(name = "alt_text")
     private String altText;
@@ -57,12 +57,12 @@ public class ProductImage {
         this.product = product;
     }
 
-    public String getS3Key() {
-        return s3Key;
+    public String getStorageKey() {
+        return storageKey;
     }
 
-    public void setS3Key(String s3Key) {
-        this.s3Key = s3Key;
+    public void setStorageKey(String storageKey) {
+        this.storageKey = storageKey;
     }
 
     public String getAltText() {

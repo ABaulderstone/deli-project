@@ -24,7 +24,7 @@ A catalogue management system for a delicatessen: a **Spring Boot API**, a **Rea
 
 | Tool | Version | For |
 |------|---------|-----|
-| Docker (with Compose) | recent | SQL Server, MinIO and Mailpit containers |
+| Docker (with Compose) | recent | SQL Server, Azurite (Blob Storage emulator) and Mailpit containers |
 | Java | 21 | the API (the Maven wrapper is included) |
 | Node | 24 | the CRM |
 
@@ -32,8 +32,8 @@ A catalogue management system for a delicatessen: a **Spring Boot API**, a **Rea
 
 ```bash
 cd backend
-cp .env.example .env     # fill in DB_PASSWORD, DB_NAME, DB_NAME_TEST, MinIO values and JWT_SECRET (32+ bytes)
-make up                  # SQL Server 2022, MinIO and Mailpit in Docker
+cp .env.example .env     # fill in DB_PASSWORD, DB_NAME, DB_NAME_TEST and JWT_SECRET (32+ bytes)
+make up                  # SQL Server 2022, Azurite and Mailpit in Docker
 make run                 # http://localhost:8080 (dev profile)
 ```
 
@@ -79,7 +79,7 @@ flowchart LR
     staff([Staff browser]) -->|"cookies + CSRF header<br/>CORS with credentials"| crm["CRM<br/>crm.domain<br/>React SPA"]
     crm --> api["API<br/>api.domain<br/>Spring Boot"]
     api --> db[(SQL Server)]
-    api -.->|images, planned| s3[(S3 / MinIO)]
+    api -.->|images, planned| blob[(Blob Storage / Azurite)]
     api -->|password reset| mail[SMTP / Mailpit]
     build["Astro build<br/>(hosted CI)"] -->|"anonymous GET /public/catalog<br/>at build time only"| api
     build --> site["Static storefront<br/>domain"]
@@ -87,6 +87,8 @@ flowchart LR
 ```
 
 The CRM and API are **same-site but cross-origin** (`crm.<domain>` and `api.<domain>`), so `SameSite=Strict` auth cookies still flow while CORS must allow the CRM with credentials. Customers' browsers never call the API: the storefront is static and only its build reads the public endpoint.
+
+Production is planned on Azure: the API on Container Apps (scaling to zero) with Azure SQL Database serverless (auto-pause), the CRM and storefront on Static Web Apps, images in Blob Storage and email through Azure Communication Services. Because only staff and the storefront build call the API, the occasional cold start (container start plus database resume) never reaches a customer.
 
 | Area | Backend (`backend/`) | CRM (`crm/`) |
 |------|----------------------|--------------|
@@ -541,7 +543,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 - **Development:** dev seeding of users and a sample catalogue.
 
 **Next**
-- **Product images:** upload to S3 from the edit page, then add an `images` field to the public catalogue.
+- **Product images:** upload to Azure Blob Storage from the edit page, then add an `images` field to the public catalogue.
 - **A storefront rebuild trigger:** a delayed deploy hook or a CRM "Publish" button, depending on hosting.
 - **Before go-live:** login rate limiting, refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.

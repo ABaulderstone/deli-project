@@ -24,13 +24,12 @@ app:
     allowed-origins: http://localhost:5173
   jwt:
     secret: ${JWT_SECRET}
-  s3:
-    endpoint: http://localhost:9000
-    region: us-east-1
-    access-key: ${MINIO_ROOT_USER}
-    secret-key: ${MINIO_ROOT_PASSWORD}
-    bucket: ${MINIO_BUCKET}
-    public-url-base: http://localhost:9000/${MINIO_BUCKET}
+  storage:
+    # Azurite (docker-compose) with its well-known dev account. Read by the product-image feature.
+    endpoint: http://127.0.0.1:10000/devstoreaccount1
+    connection-string: UseDevelopmentStorage=true
+    public-container: product-images # public read: published images, unguessable names
+    upload-container: uploads # private: write-only SAS uploads land here before they're confirmed
 
 logging:
   level:
