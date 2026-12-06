@@ -129,8 +129,9 @@ public class ProductVariantService {
         product.getVariants().sort((a, b) -> Integer.compare(a.getSortOrder(), b.getSortOrder()));
         productRepo.flush();
 
-        // the lock query doesn't fetch the (lazy) category; the response needs it after the transaction
+        // the lock query doesn't fetch the (lazy) category or image; the response needs them after the transaction
         Hibernate.initialize(product.getCategory());
+        Hibernate.initialize(product.getImages());
         return product;
     }
 

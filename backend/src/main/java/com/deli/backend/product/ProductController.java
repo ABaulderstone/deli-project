@@ -18,6 +18,8 @@ import com.deli.backend.auth.CanManageCatalog;
 import com.deli.backend.product.dtos.CreateProductRequest;
 import com.deli.backend.product.dtos.ProductResponse;
 import com.deli.backend.product.dtos.UpdateProductRequest;
+import com.deli.backend.product.entities.Product;
+import com.deli.backend.storage.ImageStorage;
 
 import jakarta.validation.Valid;
 
@@ -26,31 +28,37 @@ import jakarta.validation.Valid;
 public class ProductController {
 
     private final ProductService productService;
+    private final ImageStorage storage;
 
-    public ProductController(ProductService productService) {
+    public ProductController(ProductService productService, ImageStorage storage) {
         this.productService = productService;
+        this.storage = storage;
+    }
+
+    private ProductResponse toResponse(Product product) {
+        return ProductResponse.from(product, storage::publicUrl);
     }
 
     @GetMapping
     public ResponseEntity<List<ProductResponse>> findAll() {
-        return ResponseEntity.ok(productService.findAll().stream().map(ProductResponse::from).toList());
+        return ResponseEntity.ok(productService.findAll().stream().map(this::toResponse).toList());
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<ProductResponse> findById(@PathVariable UUID id) {
-        return ResponseEntity.ok(ProductResponse.from(productService.findById(id)));
+        return ResponseEntity.ok(toResponse(productService.findById(id)));
     }
 
     @PostMapping
     @CanManageCatalog
     public ResponseEntity<ProductResponse> create(@RequestBody @Valid CreateProductRequest data) {
-        return new ResponseEntity<>(ProductResponse.from(productService.create(data)), HttpStatus.CREATED);
+        return new ResponseEntity<>(toResponse(productService.create(data)), HttpStatus.CREATED);
     }
 
     @PatchMapping("/{id}")
     @CanManageCatalog
     public ResponseEntity<ProductResponse> update(@PathVariable UUID id, @RequestBody @Valid UpdateProductRequest data) {
-        return ResponseEntity.ok(ProductResponse.from(productService.update(id, data)));
+        return ResponseEntity.ok(toResponse(productService.update(id, data)));
     }
 
     @DeleteMapping("/{id}")

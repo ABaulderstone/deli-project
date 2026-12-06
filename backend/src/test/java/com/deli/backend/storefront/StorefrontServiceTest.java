@@ -13,8 +13,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.deli.backend.product.entities.UnitOfMeasure;
+import com.deli.backend.storage.ImageStorage;
 import com.deli.backend.storefront.dtos.PublicCatalog;
 import com.deli.backend.storefront.dtos.PublicCategory;
+import com.deli.backend.storefront.dtos.PublicImage;
 import com.deli.backend.storefront.dtos.PublicProduct;
 import com.deli.backend.storefront.dtos.PublicVariant;
 
@@ -23,13 +25,20 @@ class StorefrontServiceTest {
 
     @Mock
     private StorefrontRepository repo;
+    @Mock
+    private ImageStorage imageStorage;
 
     @InjectMocks
     private StorefrontService service;
 
     private static CatalogRow row(String category, String product, String variant) {
         return new CatalogRow(category, category.toLowerCase(), 0, product, product.toLowerCase(), null, null,
-                variant, null, null, 0);
+                variant, null, null, 0, null, null, null);
+    }
+
+    private static CatalogRow rowWithImage(String product, String variant, String key, String altText) {
+        return new CatalogRow("Cheese", "cheese", 0, product, product.toLowerCase(), null, null, variant, null, null, 0,
+                key, altText, 0);
     }
 
     @Test
@@ -59,12 +68,36 @@ class StorefrontServiceTest {
     @Test
     void catalog_formatsUnitSizeAndDefaultsMissingSortOrder() {
         when(repo.findVisibleRows()).thenReturn(List.of(new CatalogRow("Cheese", "cheese", 3, "Brie", "brie",
-                "Soft", null, "200 g", new BigDecimal("200"), UnitOfMeasure.G, 1)));
+                "Soft", null, "200 g", new BigDecimal("200"), UnitOfMeasure.G, 1, null, null, null)));
 
         PublicProduct brie = service.catalog().categories().get(0).products().get(0);
 
         assertThat(brie.sortOrder()).isZero();
         assertThat(brie.description()).isEqualTo("Soft");
         assertThat(brie.variants()).containsExactly(new PublicVariant("200 g", "200.00", UnitOfMeasure.G, 1));
+        assertThat(brie.images()).isEmpty();
+    }
+
+    @Test
+    void catalog_imageGetsItsPublicUrlAndOnlyOnePerProduct() {
+        when(imageStorage.publicUrl("abc.png")).thenReturn("https://blobs.test/product-images/abc.png");
+        when(repo.findVisibleRows()).thenReturn(List.of(
+                rowWithImage("Brie", "Small", "abc.png", "A wedge of brie"),
+                rowWithImage("Brie", "Large", "abc.png", "A wedge of brie")));
+
+        PublicProduct brie = service.catalog().categories().get(0).products().get(0);
+
+        assertThat(brie.images()).containsExactly(
+                new PublicImage("https://blobs.test/product-images/abc.png", "A wedge of brie", 0));
+    }
+
+    @Test
+    void catalog_imageWithoutAltText_usesTheProductName() {
+        when(imageStorage.publicUrl("abc.png")).thenReturn("https://blobs.test/product-images/abc.png");
+        when(repo.findVisibleRows()).thenReturn(List.of(rowWithImage("Brie", "Small", "abc.png", null)));
+
+        PublicProduct brie = service.catalog().categories().get(0).products().get(0);
+
+        assertThat(brie.images()).extracting(PublicImage::alt).containsExactly("Brie");
     }
 }

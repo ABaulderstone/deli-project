@@ -56,9 +56,9 @@ jobs:
           JWT_SECRET=ci-only-jwt-secret-at-least-32-bytes-long
           EOF
 
-      # Only the services the tests use: nothing talks to Azurite (Blob Storage) yet.
+      # Only the services the tests use. Azurite stands in for Blob Storage (product images).
       - name: Start infrastructure
-        run: docker compose up -d mssql mssql-init mailpit
+        run: docker compose up -d mssql mssql-init azurite mailpit
 
       # mssql-init creates the dev + test databases, then exits; fail fast if it errors.
       - name: Wait for infrastructure

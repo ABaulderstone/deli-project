@@ -62,6 +62,11 @@ db-clear-dev:
 	@$(SQLCMD) "USE [$(DB_NAME)]; $(foreach table,$(DEV_TABLES_IN_DELETE_ORDER),DELETE FROM $(table);)"
 	@echo "Dev DB data cleared. Restart the app ('make run') to reseed users + the sample catalog."
 
+# Manual test of the image upload against the running dev API (no PRODUCT/FILE: lists products)
+upload-image:
+	@scripts/upload-image.sh "$(PRODUCT)" "$(FILE)" "$(ALT)"
+
+
 help:
 	@echo "Available targets:"
 	@echo "  up             - start dev infra (sql server, azurite, mailpit)"
@@ -77,3 +82,4 @@ help:
 	@echo "  db-clear-dev   - delete all dev data, keep the schema (next 'make run' reseeds)"
 	@echo "  db-reset-dev   - drop and recreate the dev db (next 'make run' migrates and reseeds)"
 	@echo "  db-reset-test  - drop and recreate the test db"
+	@echo "  upload-image   - upload a product image to the running dev API: PRODUCT=<id> FILE=<path> [ALT=...]"

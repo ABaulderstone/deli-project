@@ -21,12 +21,15 @@ import com.deli.backend.auth.JwtService;
 import com.deli.backend.auth.Role;
 import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
+import com.deli.backend.common.TestImages;
 import com.deli.backend.common.factory.product.CategoryFactoryOptions;
+import com.deli.backend.common.factory.product.ProductImageFactoryOptions;
 import com.deli.backend.common.factory.product.ProductFactoryOptions;
 import com.deli.backend.common.factory.product.ProductVariantFactoryOptions;
 import com.deli.backend.common.factory.user.UserFactoryOptions;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
+import com.deli.backend.product.entities.ProductImage;
 import com.deli.backend.product.entities.UnitOfMeasure;
 
 import io.restassured.response.Response;
@@ -134,6 +137,46 @@ class GetPublicCatalogIT extends IntegrationTestSuite {
                     .doesNotContainIgnoringCase("wholesale")
                     .doesNotContain(brie.getId().toString(), cheese.getId().toString())
                     .doesNotContain("\"id\"", "\"active\"", "\"createdAt\"");
+        }
+
+        @Test
+        void productImage_hasAnAnonymousUrlAndAltTextFallingBackToTheName() {
+            Category cheese = category("Cheese", 0, true);
+            Product brie = product(cheese, "Brie");
+            Product comte = product(cheese, "Comte");
+            product(cheese, "Edam"); // no image
+            ProductImage brieImage = getTestFixture().getProductImageFactory().create(
+                    ProductImageFactoryOptions.builder().product(brie).altText("A wedge of brie").build());
+            getTestFixture().getProductImageFactory().create(ProductImageFactoryOptions.builder().product(comte).build());
+
+            Response response = getAnonymously();
+
+            response.then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
+                    .body("categories[0].products.slug", equalTo(List.of("brie", "comte", "edam")))
+                    .body("categories[0].products[0].images", hasSize(1))
+                    .body("categories[0].products[0].images[0].alt", equalTo("A wedge of brie"))
+                    .body("categories[0].products[0].images[0].sortOrder", equalTo(0))
+                    .body("categories[0].products[1].images[0].alt", equalTo("Comte"))
+                    .body("categories[0].products[2].images", hasSize(0));
+            String url = response.path("categories[0].products[0].images[0].url");
+            assertThat(url).endsWith("/product-images/" + brieImage.getStorageKey());
+            assertThat(TestImages.get(url).statusCode()).isEqualTo(200);
+        }
+
+        @Test
+        void productWithImageAndSeveralVariants_appearsOnceWithOneImage() {
+            Category cheese = category("Cheese", 0, true);
+            Product brie = product(cheese, "Brie", 0, true, List.of(variant("Small"), variant("Large")));
+            getTestFixture().getProductImageFactory().create(ProductImageFactoryOptions.builder().product(brie).build());
+
+            getAnonymously()
+                    .then()
+                    .statusCode(200)
+                    .body("categories[0].products", hasSize(1))
+                    .body("categories[0].products[0].variants", hasSize(2))
+                    .body("categories[0].products[0].images", hasSize(1));
         }
 
         @Test

@@ -49,8 +49,7 @@ app:
     secret: ${JWT_SECRET}
   storage:
     # Azure Blob Storage, e.g. https://<account>.blob.core.windows.net. Prod authenticates with the
-    # container app's managed identity, so there is no connection string or key. Read by the
-    # product-image feature.
+    # container app's managed identity, so there is no connection string or key.
     endpoint: ${STORAGE_BLOB_ENDPOINT}
     public-container: ${STORAGE_PUBLIC_CONTAINER:product-images}
     upload-container: ${STORAGE_UPLOAD_CONTAINER:uploads}

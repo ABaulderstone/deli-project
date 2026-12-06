@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Image upload URL (POST /products/{id}/image/uploads)",
+  "type": "object",
+  "required": ["uploadId", "uploadUrl", "expiresAt", "headers", "maxBytes"],
+  "properties": {
+    "uploadId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "uploadUrl": { "type": "string", "pattern": "^https?://.+\\?.*sig=.+" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "headers": {
+      "type": "object",
+      "required": ["x-ms-blob-type", "Content-Type"],
+      "properties": {
+        "x-ms-blob-type": { "enum": ["BlockBlob"] },
+        "Content-Type": { "enum": ["image/jpeg", "image/png", "image/webp"] }
+      },
+      "additionalProperties": false
+    },
+    "maxBytes": { "type": "integer", "minimum": 1 }
+  },
+  "additionalProperties": false
+}

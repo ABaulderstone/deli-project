@@ -11,6 +11,8 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.deli.backend.common.exceptions.ConflictException;
 import com.deli.backend.common.exceptions.NotFoundException;
@@ -22,7 +24,9 @@ import com.deli.backend.product.dtos.CreateVariantRequest;
 import com.deli.backend.product.dtos.UpdateProductRequest;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
+import com.deli.backend.product.entities.ProductImage;
 import com.deli.backend.product.entities.ProductVariant;
+import com.deli.backend.storage.ImageStorage;
 
 import jakarta.transaction.Transactional;
 
@@ -38,11 +42,14 @@ public class ProductService {
     private final ProductRepository repo;
     private final CategoryRepository categoryRepo;
     private final SlugResolver slugResolver;
+    private final ImageStorage imageStorage;
 
-    public ProductService(ProductRepository repo, CategoryRepository categoryRepo, SlugResolver slugResolver) {
+    public ProductService(ProductRepository repo, CategoryRepository categoryRepo, SlugResolver slugResolver,
+            ImageStorage imageStorage) {
         this.repo = repo;
         this.categoryRepo = categoryRepo;
         this.slugResolver = slugResolver;
+        this.imageStorage = imageStorage;
     }
 
     /** All products, active and inactive (this is the staff view), with their variants. */
@@ -122,15 +129,24 @@ public class ProductService {
     }
 
     /**
-     * Deletes the product with its variants and image rows (JPA cascade, backed by
-     * {@code ON DELETE CASCADE}).
+     * Deletes the product with its variants and image row (JPA cascade, backed by
+     * {@code ON DELETE CASCADE}), then, once that has committed, the image's blob.
      *
-     * <p>TODO: once images are uploaded to Blob Storage, delete their blobs too (after the commit), or they
-     * become orphans. Once orders reference variants, ordered products must be deactivated instead.
+     * <p>TODO: once orders reference variants, ordered products must be deactivated instead.
      */
     @Transactional
     public void delete(UUID id) {
-        repo.delete(findById(id));
+        Product product = findById(id);
+        List<String> imageKeys = product.getImages().stream().map(ProductImage::getStorageKey).toList();
+        repo.delete(product);
+        if (!imageKeys.isEmpty()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    imageKeys.forEach(imageStorage::deletePublished);
+                }
+            });
+        }
     }
 
     /**

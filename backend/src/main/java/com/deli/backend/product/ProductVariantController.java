@@ -18,6 +18,7 @@ import com.deli.backend.product.dtos.ProductResponse;
 import com.deli.backend.product.dtos.ReorderVariantsRequest;
 import com.deli.backend.product.dtos.UpdateVariantRequest;
 import com.deli.backend.product.dtos.VariantResponse;
+import com.deli.backend.storage.ImageStorage;
 
 import jakarta.validation.Valid;
 
@@ -27,9 +28,11 @@ import jakarta.validation.Valid;
 public class ProductVariantController {
 
     private final ProductVariantService variantService;
+    private final ImageStorage storage;
 
-    public ProductVariantController(ProductVariantService variantService) {
+    public ProductVariantController(ProductVariantService variantService, ImageStorage storage) {
         this.variantService = variantService;
+        this.storage = storage;
     }
 
     @PostMapping
@@ -44,7 +47,7 @@ public class ProductVariantController {
     @CanManageCatalog
     public ResponseEntity<ProductResponse> reorder(@PathVariable UUID productId,
             @RequestBody @Valid ReorderVariantsRequest data) {
-        return ResponseEntity.ok(ProductResponse.from(variantService.reorder(productId, data)));
+        return ResponseEntity.ok(ProductResponse.from(variantService.reorder(productId, data), storage::publicUrl));
     }
 
     @PutMapping("/{variantId}")

@@ -19,9 +19,11 @@ import com.deli.backend.auth.Role;
 import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.TestFixture;
 import com.deli.backend.common.factory.product.ProductFactoryOptions;
+import com.deli.backend.common.factory.product.ProductImageFactoryOptions;
 import com.deli.backend.common.factory.product.ProductVariantFactoryOptions;
 import com.deli.backend.common.factory.user.UserFactoryOptions;
 import com.deli.backend.product.entities.Product;
+import com.deli.backend.product.entities.ProductImage;
 import com.deli.backend.user.entities.User;
 
 class DeleteProductIT extends IntegrationTestSuite {
@@ -73,6 +75,22 @@ class DeleteProductIT extends IntegrationTestSuite {
             // only the untouched product's single variant is left; the category stays
             assertThat(variantRepository.count()).isEqualTo(1);
             assertThat(categoryRepository.existsById(product.getCategory().getId())).isTrue();
+        }
+
+        @Test
+        void productWithImage_alsoDeletesTheImageFile() {
+            Product product = createProductWithTwoVariants();
+            ProductImage image = getTestFixture().getProductImageFactory()
+                    .create(ProductImageFactoryOptions.builder().product(product).build());
+
+            spec().withJwt(createAdmin()).withCsrf()
+                    .build()
+                    .when().delete(ENDPOINT, product.getId())
+                    .then()
+                    .statusCode(204);
+
+            assertThat(getTestFixture().getProductImageFactory().repoEmpty()).isTrue();
+            assertThat(getTestFixture().getProductImageFactory().publishedExists(image.getStorageKey())).isFalse();
         }
 
         @Test
