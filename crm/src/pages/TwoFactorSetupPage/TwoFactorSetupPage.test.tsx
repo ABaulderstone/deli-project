@@ -17,6 +17,7 @@ const maintainer: CurrentUserResponse = {
   name: "Dev Maintainer",
   role: "MAINTAINER",
   active: true,
+  invitePending: false,
   createdAt: "2026-12-01T09:00:00Z",
 };
 

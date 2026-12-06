@@ -14,6 +14,7 @@ import ProductsPage from "../pages/ProductsPage/ProductsPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage/ResetPasswordPage";
 import TwoFactorPage from "../pages/TwoFactorPage/TwoFactorPage";
 import TwoFactorSetupPage from "../pages/TwoFactorSetupPage/TwoFactorSetupPage";
+import UsersPage from "../pages/UsersPage/UsersPage";
 
 /**
  * The route tree, shared by the browser router (router.ts) and tests (createMemoryRouter).
@@ -47,6 +48,7 @@ export const routes: RouteObject[] = [
               { path: "products", element: <ProductsPage /> },
               { path: "products/new", element: <NewProductPage /> },
               { path: "products/:id", element: <ProductPage /> },
+              { path: "users", element: <UsersPage /> },
               { path: "*", element: <NotFoundPage /> },
             ],
           },

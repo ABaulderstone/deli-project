@@ -27,6 +27,42 @@ describe("ResetPasswordPage", () => {
     expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   });
 
+  it("words an invite link as choosing a first password", async () => {
+    mockFetch({
+      ...signedOut(),
+      "POST /auth/reset-password": respond.empty(200),
+    });
+    const { user } = renderRoute(
+      "/reset-password?token=invite-token&welcome=1",
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Welcome! Choose your password",
+      }),
+    ).toBeInTheDocument();
+    await submitNewPassword(user);
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Your password is set. Sign in to get started.",
+    );
+  });
+
+  it("says to ask for a new invite when an invite link has expired", async () => {
+    mockFetch({
+      ...signedOut(),
+      "POST /auth/reset-password": respond.problem(401, "invalid-token"),
+    });
+    const { user } = renderRoute("/reset-password?token=old&welcome=1");
+
+    await submitNewPassword(user);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ask your admin to send a new invite.",
+    );
+  });
+
   it("sends the token and new password, then points to sign in", async () => {
     const api = mockFetch({
       ...signedOut(),

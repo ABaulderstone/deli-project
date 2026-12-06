@@ -50,6 +50,7 @@ export const editor: CurrentUserResponse = {
   name: "Dev Editor",
   role: "EDITOR",
   active: true,
+  invitePending: false,
   createdAt: "2026-12-01T09:00:00Z",
 };
 
