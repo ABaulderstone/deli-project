@@ -1,5 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createProduct, getProduct, getProducts } from "../api/product-api";
+import {
+  addVariant,
+  createProduct,
+  deleteProduct,
+  deleteVariant,
+  getProduct,
+  getProducts,
+  reorderVariants,
+  updateProduct,
+  updateVariant,
+} from "../api/product-api";
+import type {
+  CreateVariantRequest,
+  Product,
+  UpdateProductRequest,
+  UpdateVariantRequest,
+} from "../types";
 import { PRODUCTS_KEY, productKey } from "./query-keys";
 
 export function useProducts() {
@@ -9,6 +25,10 @@ export function useProducts() {
 export function useProduct(id: string) {
   return useQuery({ queryKey: productKey(id), queryFn: () => getProduct(id) });
 }
+
+/** The list shows names, statuses and variant counts, so every product write refetches it. */
+const invalidateList = (queryClient: ReturnType<typeof useQueryClient>) =>
+  queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY, exact: true });
 
 /**
  * Seeds the new product's detail query with the response (the page goes there next, so it shows
@@ -20,10 +40,103 @@ export function useCreateProduct() {
     mutationFn: createProduct,
     onSuccess: (product) => {
       queryClient.setQueryData(productKey(product.id), product);
-      return queryClient.invalidateQueries({
-        queryKey: PRODUCTS_KEY,
-        exact: true,
-      });
+      return invalidateList(queryClient);
+    },
+  });
+}
+
+/** The PATCH returns the whole product, so the detail query takes it as is. */
+export function useUpdateProduct(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: UpdateProductRequest) => updateProduct(id, request),
+    onSuccess: (product) => {
+      queryClient.setQueryData(productKey(id), product);
+      return invalidateList(queryClient);
+    },
+  });
+}
+
+/**
+ * The page navigates away on success. The detail query is left in the cache (not removed) so the
+ * still-mounted page doesn't refetch it and flash "Product not found" on the way out.
+ */
+export function useDeleteProduct(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteProduct(id),
+    onSuccess: () => invalidateList(queryClient),
+  });
+}
+
+/** Variant writes return only the variant: refetch the product (and the list's counts). */
+function useInvalidateProduct(productId: string) {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: productKey(productId) }),
+      invalidateList(queryClient),
+    ]);
+}
+
+export function useAddVariant(productId: string) {
+  const invalidate = useInvalidateProduct(productId);
+  return useMutation({
+    mutationFn: (request: CreateVariantRequest) =>
+      addVariant(productId, request),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateVariant(productId: string) {
+  const invalidate = useInvalidateProduct(productId);
+  return useMutation({
+    mutationFn: ({
+      variantId,
+      request,
+    }: {
+      variantId: string;
+      request: UpdateVariantRequest;
+    }) => updateVariant(productId, variantId, request),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteVariant(productId: string) {
+  const invalidate = useInvalidateProduct(productId);
+  return useMutation({
+    mutationFn: (variantId: string) => deleteVariant(productId, variantId),
+    onSuccess: invalidate,
+  });
+}
+
+/**
+ * Optimistic: the rows move as soon as the button is pressed, and the response (the product in
+ * its saved order) replaces the guess. On failure (e.g. 400 because someone else added or removed
+ * a variant meanwhile) the previous order comes back and the product is refetched.
+ */
+export function useReorderVariants(productId: string) {
+  const queryClient = useQueryClient();
+  const key = productKey(productId);
+  return useMutation({
+    mutationFn: (variantIds: string[]) =>
+      reorderVariants(productId, variantIds),
+    onMutate: async (variantIds) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<Product>(key);
+      if (previous) {
+        const byId = new Map(previous.variants.map((v) => [v.id, v]));
+        queryClient.setQueryData<Product>(key, {
+          ...previous,
+          variants: variantIds.flatMap((id) => byId.get(id) ?? []),
+        });
+      }
+      return { previous };
+    },
+    onSuccess: (product) => queryClient.setQueryData(key, product),
+    onError: (_error, _ids, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      return queryClient.invalidateQueries({ queryKey: key });
     },
   });
 }

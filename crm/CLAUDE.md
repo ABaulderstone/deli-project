@@ -46,7 +46,7 @@ features/<feature>/      # (from Phase 3) everything for one domain area
   components/<Comp>/     #   Comp.tsx, schema.ts (zod), constants.ts, tests, stories
   types.ts               #   *Response (wire) types + domain types
 pages/<Page>/            # route components: compose features and ui, little logic of their own
-test/test-utils.tsx      # renderRoute(path): the real route tree in a memory router + fresh QueryClient
+test/test-utils.tsx      # renderRoute(path | { pathname, state }): the real route tree in a memory router + fresh QueryClient
 test/mock-fetch.ts       # mockFetch(routes), respond.json/empty/problem, signedIn(), signedOut(), editor
 test/product-fixtures.ts # categoryResponse/productResponse/variantResponse builders for page tests
 ```
@@ -96,7 +96,13 @@ Imports are relative (no path aliases), matching the reference project.
   - wrap it in `<UnsavedChangesPrompt when={isDirty && !saved} />`. After a successful save, store the result in state and **navigate in an effect**, not in the mutation's `onSuccess`: the blocker only sees `when=false` after that re-render
   - seed the detail query from the create response (`setQueryData`) so the next page shows without a second request
   - Save stays disabled from submit until the navigation, so a double click can't create two
-- **Dynamic rows** (`useFieldArray`, see `ProductForm`): key rows by `field.id`, never the index; removing a row offers Undo (`insert` back at its index) instead of a confirmation; reorder with `move`; give each row a `<fieldset>` whose first child is a `<legend>` (it names the group, so tests can use `getByRole("group", { name: "Variant 2" })`); stop Enter in row inputs from submitting the form.
+- **Edit pages** (products: `pages/ProductPage`) combine the two patterns above:
+  - the main fields are one form saved together (`EditProductDetails`): mount it only once the data has loaded, start it from that data and **don't reset it on refetch** (another part of the page may refetch the same query); keep the last-saved values in state as the baseline for "only what changed", and `reset(saved)` after a successful save. Save and Undo stay disabled until something changes, and a "Changes saved." `role="status"` region is always mounted (only its text changes, so it's announced)
+  - child records (variants) are changed one at a time through dialogs, each saving on its own, following the CRUD-page modal pattern; their mutations invalidate the parent's detail query
+  - when the API will refuse an action for a known rule (e.g. deleting the last active variant: `utils/variant-rules.ts`), the dialog **explains why instead of offering the action**, and the server's 409 is still shown if it happens anyway (a race)
+  - reordering is optimistic (`useReorderVariants`), with the previous order restored on failure; move buttons use `aria-disabled` while a save is in flight (not `disabled`, which drops focus), and focus follows the moved row
+  - deleting the record navigates in an effect after turning the unsaved-changes guard off, with location state so the list can say what was deleted
+- **Dynamic rows** (`useFieldArray`, see `ProductForm`; `VariantFields` takes a path `prefix`, so the same inputs serve a row, `variants.N`, or a dialog's flat form): key rows by `field.id`, never the index; removing a row offers Undo (`insert` back at its index) instead of a confirmation; reorder with `move`; give each row a `<fieldset>` whose first child is a `<legend>` (it names the group, so tests can use `getByRole("group", { name: "Variant 2" })`); stop Enter in row inputs from submitting the form.
 - **Cross-feature cache:** when another feature's responses embed your data, invalidate its key too (category writes invalidate `["products"]`, because products embed the category's name). Keep such keys in a small `hooks/query-keys.ts` so features don't import each other's hooks.
 - **Decimals are strings end to end** (`"12.50"`): wire types, form values and display. Never `parseFloat` for arithmetic. If a calculation is needed (e.g. a margin), work in integer cents (`features/products/utils/decimal.ts`: `toCents`, `marginPercent`, `normalizeMoney` for tidying on blur).
 - **Prices** (`price` and `wholesalePrice`) are optional (`null` in responses) and staff-only. Show them in the CRM, but never put them anywhere that ends up on the storefront (the client doesn't publish prices).
@@ -115,7 +121,7 @@ Imports are relative (no path aliases), matching the reference project.
 - **jsdom has no `<dialog>.showModal()`.** `config/test-setup.ts` adds a minimal stand-in (toggles `open`, fires `close`), so page tests can open and close modals. It doesn't model focus, Escape or backdrop clicks, so cover those in **Playwright** (see `e2e/categories.spec.ts`).
 - The e2e mock host (`http://mock-api.test`) is **cross-site** from the app, so page JavaScript can't read cookies its responses "set". `mockApi(page)` therefore seeds `XSRF-TOKEN` on the app's own origin, defaults to signed in as `editor` (`.signedOut()` to switch), and records request headers, so specs can assert `x-xsrf-token`.
 - Cross-tab behaviour (logout broadcast, a single refresh across two tabs) is tested in Playwright with two pages in one `context` (`e2e/auth.spec.ts`), because jsdom can't model Web Locks between tabs.
-- **Real-backend smoke tests** (`e2e-smoke/`, `npm run test:smoke`) are **local only**, not in CI. They need `make up` + `make run` in `backend/`, use the seeded `editor@deli.dev`, and serve the CRM on `:5173` (the backend's dev CORS origin). They're the only tests that exercise real cookies, SameSite, CORS and CSRF. Run them after changing anything auth-related.
+- **Real-backend smoke tests** (`e2e-smoke/`, `npm run test:smoke`) are **local only**, not in CI. They need `make up` + `make run` in `backend/`, use the seeded `editor@deli.dev`, and serve the CRM on `:5173` (the backend's dev CORS origin). They're the only tests that exercise real cookies, SameSite, CORS and CSRF. Run them after changing anything auth-related. `products.smoke.spec.ts` creates a category and a product, edits both, and deletes them, so it leaves nothing behind.
 - Vitest excludes `e2e/**`. Playwright runs its own Vite on port 5174 with `VITE_API_URL` pointed at the mock host.
 
 ## Adding a page or feature

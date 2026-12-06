@@ -57,7 +57,7 @@ export default function VariantRow({
           />
         </div>
       </div>
-      <VariantFields methods={methods} index={index} showLabel />
+      <VariantFields methods={methods} prefix={`variants.${index}`} showLabel />
     </fieldset>
   );
 }

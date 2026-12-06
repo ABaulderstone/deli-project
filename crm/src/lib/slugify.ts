@@ -14,3 +14,19 @@ export const slugify = (input: string): string =>
     .replace(/[^a-z0-9 \t\n\v\f\r-]/g, "")
     .replace(/[ \t\n\v\f\r-]+/g, "-")
     .replace(/^-|-$/g, "");
+
+/**
+ * The hint under a slug input. Blank means "generate from the name": on create the server
+ * generates it, on edit a cleared slug is regenerated from the (possibly new) name.
+ */
+export const slugHint = (
+  name: string | undefined,
+  slug: string | undefined,
+  mode: "create" | "edit",
+): string => {
+  const generated = slugify(name ?? "");
+  if (slug?.trim())
+    return "Lower-case letters, numbers and hyphens. Must be unique.";
+  if (!generated) return "Leave blank to generate it from the name.";
+  return `${mode === "create" ? "Will be" : "Will be regenerated as"} "${generated}" (a number is added if it's taken).`;
+};

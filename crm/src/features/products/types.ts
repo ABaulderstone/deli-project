@@ -54,3 +54,29 @@ export interface CreateProductRequest {
   description?: string;
   variants: CreateVariantRequest[];
 }
+
+/**
+ * PATCH /products/{id}: only the fields being changed. A blank `slug` regenerates it from the
+ * name; a blank `description` clears it (`null` would mean "unchanged", so send "").
+ */
+export interface UpdateProductRequest {
+  categoryId?: string;
+  name?: string;
+  slug?: string;
+  description?: string;
+  sortOrder?: number;
+  active?: boolean;
+}
+
+/**
+ * PUT /products/{id}/variants/{variantId}: the whole variant. `null` clears a size or price.
+ * Turning off the last active variant is refused (409): a product keeps at least one.
+ */
+export interface UpdateVariantRequest {
+  label: string;
+  unitSize: string | null;
+  unitSizeUom: UnitOfMeasure | null;
+  price: string | null;
+  wholesalePrice: string | null;
+  active: boolean;
+}
