@@ -68,6 +68,7 @@ Conventions:
 - **CSRF failures** are rendered by `RestAccessDeniedHandler` as `csrf-token-invalid` (any `CsrfException`). Every other denial is `access-denied`.
 - **Enum-valued request fields** are `String`s annotated with `@EnumName(TheEnum.class)` (`common/validation`), converted in `toEntity`. Declaring the field as the enum makes Jackson reject an unknown value as an unreadable body (400 with no `errors` field), so the CRM can't show it next to the input.
 - **Cross-field rules** (class-level constraints such as `@UnitSizePair`) must report on a property with `addPropertyNode(...)`. `GlobalExceptionHandler` only collects field errors, so an object-level error would be dropped from `errors`.
+- **Rules that span a product's variants** ("at least one active variant", unique labels, the full reorder list) are check-then-act, so `ProductVariantService` starts every write with `ProductRepository.findForUpdateById` (`PESSIMISTIC_WRITE`, i.e. `UPDLOCK, HOLDLOCK`). A concurrent write to the same product waits and then sees the first one's result. Keep that first line in any new variant write. `LastActiveVariantRaceIT` fails without the lock.
 - Put `@Transactional` on service methods that write.
 - **Schema changes** go in a new Flyway migration, `src/main/resources/db/migration/V{n}__description.sql`. Never edit a migration that has already been applied. Hibernate runs with `ddl-auto: validate`, so entities must match the schema.
 

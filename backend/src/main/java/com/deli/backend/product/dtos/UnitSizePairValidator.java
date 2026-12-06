@@ -3,10 +3,10 @@ package com.deli.backend.product.dtos;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
-public class UnitSizePairValidator implements ConstraintValidator<UnitSizePair, CreateVariantRequest> {
+public class UnitSizePairValidator implements ConstraintValidator<UnitSizePair, UnitSized> {
 
     @Override
-    public boolean isValid(CreateVariantRequest variant, ConstraintValidatorContext context) {
+    public boolean isValid(UnitSized variant, ConstraintValidatorContext context) {
         if (variant == null) {
             return true;
         }

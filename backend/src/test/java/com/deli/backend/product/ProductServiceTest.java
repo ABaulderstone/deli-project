@@ -32,6 +32,7 @@ import com.deli.backend.common.exceptions.ValidationException;
 import com.deli.backend.common.utils.SlugResolver;
 import com.deli.backend.product.dtos.CreateProductRequest;
 import com.deli.backend.product.dtos.CreateVariantRequest;
+import com.deli.backend.product.dtos.UpdateProductRequest;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductVariant;
@@ -187,6 +188,111 @@ class ProductServiceTest {
         when(repo.saveAndFlush(any(Product.class))).thenThrow(other);
 
         assertThatThrownBy(() -> productService.create(request(variant("Standard")))).isSameAs(other);
+    }
+
+    private Product existing(UUID id) {
+        Product product = new Product();
+        product.setId(id);
+        product.setName("Brie");
+        product.setSlug("brie");
+        product.setDescription("Soft");
+        product.setCategory(category);
+        when(repo.findWithVariantsById(id)).thenReturn(Optional.of(product));
+        return product;
+    }
+
+    private static UpdateProductRequest patch(UUID categoryId, String name, String slug, String description) {
+        return new UpdateProductRequest(categoryId, name, slug, description, null, null);
+    }
+
+    @Test
+    void update_onlyGivenFields_changeAndSlugIsKept() {
+        UUID id = UUID.randomUUID();
+        Product product = existing(id);
+        when(repo.saveAndFlush(product)).thenReturn(product);
+
+        productService.update(id, patch(null, "Brie de Meaux", null, null));
+
+        assertThat(product.getName()).isEqualTo("Brie de Meaux");
+        assertThat(product.getSlug()).isEqualTo("brie");
+        assertThat(product.getDescription()).isEqualTo("Soft");
+        assertThat(product.getCategory()).isSameAs(category);
+        verify(slugResolver, never()).resolve(any(), any(), any());
+    }
+
+    @Test
+    void update_blankDescription_clearsIt() {
+        UUID id = UUID.randomUUID();
+        Product product = existing(id);
+        when(repo.saveAndFlush(product)).thenReturn(product);
+
+        productService.update(id, patch(null, null, null, "   "));
+
+        assertThat(product.getDescription()).isNull();
+    }
+
+    @Test
+    void update_slugCheckIgnoresTheProductItself() {
+        UUID id = UUID.randomUUID();
+        Product product = existing(id);
+        Product other = new Product();
+        other.setId(UUID.randomUUID());
+        when(repo.findBySlug("brie")).thenReturn(Optional.of(product));
+        when(repo.findBySlug("camembert")).thenReturn(Optional.of(other));
+        when(slugResolver.resolve(any(), any(), any())).thenReturn("brie");
+        when(repo.saveAndFlush(product)).thenReturn(product);
+
+        productService.update(id, patch(null, null, "brie", null));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Function<String, Boolean>> check = ArgumentCaptor.forClass(Function.class);
+        verify(slugResolver).resolve(eq("brie"), eq("Brie"), check.capture());
+        assertThat(check.getValue().apply("brie")).isFalse();
+        assertThat(check.getValue().apply("camembert")).isTrue();
+    }
+
+    @Test
+    void update_unknownCategory_throwsValidationAndSavesNothing() {
+        UUID id = UUID.randomUUID();
+        existing(id);
+        UUID missing = UUID.randomUUID();
+        when(categoryRepo.findById(missing)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.update(id, patch(missing, "Renamed", null, null)))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        ex -> assertThat(ex.getErrors()).containsOnlyKeys("categoryId"));
+        verify(repo, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void update_slugUniqueViolationOnSave_throwsConflict() {
+        UUID id = UUID.randomUUID();
+        Product product = existing(id);
+        when(slugResolver.resolve(any(), any(), any())).thenReturn("camembert");
+        when(repo.saveAndFlush(product)).thenThrow(violation("uq_products_slug"));
+
+        assertThatThrownBy(() -> productService.update(id, patch(null, null, "camembert", null)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Slug 'camembert' already exists");
+    }
+
+    @Test
+    void delete_existing_deletesIt() {
+        UUID id = UUID.randomUUID();
+        Product product = existing(id);
+
+        productService.delete(id);
+
+        verify(repo).delete(product);
+    }
+
+    @Test
+    void delete_missing_throwsNotFound() {
+        UUID id = UUID.randomUUID();
+        when(repo.findWithVariantsById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.delete(id)).isInstanceOf(NotFoundException.class);
+        verify(repo, never()).delete(any());
     }
 
     private static DataIntegrityViolationException violation(String constraint) {

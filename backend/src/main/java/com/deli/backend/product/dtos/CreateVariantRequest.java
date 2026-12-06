@@ -13,7 +13,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * One variant in a {@link CreateProductRequest}. Money and sizes allow at most 2 decimal places
+ * A new variant: one row of a {@link CreateProductRequest}, or the body of
+ * {@code POST /products/{id}/variants} (new variants start active). Money and sizes allow at most 2 decimal places
  * ({@code DECIMAL(10,2)}): without {@code @Digits}, SQL Server would quietly round {@code 1.999}.
  * Both prices are optional and independent (prices aren't published to the storefront; see V6).
  * A wholesale price above the retail price is allowed (the CRM only warns about it).
@@ -24,7 +25,7 @@ public record CreateVariantRequest(
         @DecimalMin(value = "0", inclusive = false) @Digits(integer = 8, fraction = 2) BigDecimal unitSize,
         @EnumName(UnitOfMeasure.class) String unitSizeUom,
         @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal price,
-        @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal wholesalePrice) {
+        @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal wholesalePrice) implements UnitSized {
 
     public CreateVariantRequest {
         label = TextNormalizer.clean(label);
