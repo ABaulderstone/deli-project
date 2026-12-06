@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Public catalog (GET /public/catalog). World-readable: no prices, no ids, nothing inactive.",
+  "type": "object",
+  "required": ["categories"],
+  "properties": {
+    "categories": { "type": "array", "items": { "$ref": "#/definitions/category" } }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "category": {
+      "type": "object",
+      "required": ["name", "slug", "sortOrder", "products"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "slug": { "$ref": "#/definitions/slug" },
+        "sortOrder": { "type": "integer" },
+        "products": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/product" } }
+      },
+      "additionalProperties": false
+    },
+    "product": {
+      "type": "object",
+      "required": ["name", "slug", "description", "sortOrder", "variants"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "slug": { "$ref": "#/definitions/slug" },
+        "description": { "type": ["string", "null"] },
+        "sortOrder": { "type": "integer" },
+        "variants": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/variant" } }
+      },
+      "additionalProperties": false
+    },
+    "variant": {
+      "type": "object",
+      "required": ["label", "unitSize", "unitSizeUom", "sortOrder"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "unitSize": { "oneOf": [{ "type": "string", "pattern": "^\\d+\\.\\d{2}$" }, { "type": "null" }] },
+        "unitSizeUom": { "enum": ["G", "KG", "ML", "L", "EACH", "SLICE", "PACK", null] },
+        "sortOrder": { "type": "integer" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

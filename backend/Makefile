@@ -1,4 +1,4 @@
-.PHONY: up down restart logs test test-unit test-clean build run clean db-reset db-reset-dev help
+.PHONY: up down restart logs test test-unit test-clean build run clean db-clear-dev db-reset-dev db-reset-test help
 
 include .env
 export
@@ -52,18 +52,28 @@ db-reset-test:
 
 db-reset-dev:
 	@$(SQLCMD) "IF DB_ID('$(DB_NAME)') IS NOT NULL BEGIN ALTER DATABASE [$(DB_NAME)] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$(DB_NAME)]; END; CREATE DATABASE [$(DB_NAME)];"
+	@echo "Dev DB recreated empty. 'make run' re-applies migrations and seeds users + the sample catalog."
+
+# Deletes every row but keeps the schema and Flyway history (children before parents, as in
+# src/test/resources/sql/cleanup.sql). Faster than db-reset-dev, and no migrations re-run.
+DEV_TABLES_IN_DELETE_ORDER = product_images product_variants products categories refresh_tokens password_reset_tokens users
+
+db-clear-dev:
+	@$(SQLCMD) "USE [$(DB_NAME)]; $(foreach table,$(DEV_TABLES_IN_DELETE_ORDER),DELETE FROM $(table);)"
+	@echo "Dev DB data cleared. Restart the app ('make run') to reseed users + the sample catalog."
 
 help:
 	@echo "Available targets:"
-	@echo "  up            - start dev infra (sql server, minio, mailpit)"
-	@echo "  down          - stop dev infra"
-	@echo "  restart       - wipe volumes and restart infra clean"
-	@echo "  logs          - tail all container logs"
-	@echo "  run           - run the app locally (dev profile)"
-	@echo "  test          - run unit + integration tests (starts infra first if needed)"
-	@echo "  test-unit     - run unit tests only (no *IT classes, no infra needed)"
-	@echo "  test-clean    - wipe test db, then run tests"
-	@echo "  build         - build the jar (skip tests)"
-	@echo "  clean         - clean build artifacts"
-	@echo "  db-reset-test      - recreate test db only"
-	@echo "  db-reset-dev  - recreate dev db only (data wiped, schema/seed reapplied on next run)"
+	@echo "  up             - start dev infra (sql server, minio, mailpit)"
+	@echo "  down           - stop dev infra"
+	@echo "  restart        - wipe volumes and restart infra clean"
+	@echo "  logs           - tail all container logs"
+	@echo "  run            - run the app locally (dev profile; seeds users, and the sample catalog if it's empty)"
+	@echo "  test           - run unit + integration tests (starts infra first if needed)"
+	@echo "  test-unit      - run unit tests only (no *IT classes, no infra needed)"
+	@echo "  test-clean     - wipe test db, then run tests"
+	@echo "  build          - build the jar (skip tests)"
+	@echo "  clean          - clean build artifacts"
+	@echo "  db-clear-dev   - delete all dev data, keep the schema (next 'make run' reseeds)"
+	@echo "  db-reset-dev   - drop and recreate the dev db (next 'make run' migrates and reseeds)"
+	@echo "  db-reset-test  - drop and recreate the test db"
