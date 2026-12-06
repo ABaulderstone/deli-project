@@ -1,9 +1,5 @@
 package com.deli.backend.auth;
 
-import java.time.Duration;
-
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -17,10 +13,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.deli.backend.auth.dtos.ForgotPasswordRequest;
 import com.deli.backend.auth.dtos.LoginRequest;
+import com.deli.backend.auth.dtos.LoginResponse;
+import com.deli.backend.auth.mfa.MfaPendingTokens;
+import com.deli.backend.auth.mfa.MfaService;
 import com.deli.backend.auth.dtos.ResetPasswordRequest;
 import com.deli.backend.common.exceptions.InvalidCredentialsException;
 import com.deli.backend.common.exceptions.InvalidTokenException;
-import com.deli.backend.config.CookieProperties;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.entities.User;
 
@@ -36,12 +34,17 @@ public class AuthController {
     private final RefreshTokenService refreshTokenService;
     private final UserService userService;
     private final PasswordResetService passwordResetService;
-    private final CookieProperties cookieProperties;
+    private final AuthCookies cookies;
+    private final MfaService mfaService;
+    private final MfaPendingTokens pendingTokens;
 
     public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
             RefreshTokenService refreshTokenService, UserService userService,
-            PasswordResetService passwordResetService, CookieProperties cookieProperties) {
-        this.cookieProperties = cookieProperties;
+            PasswordResetService passwordResetService, AuthCookies cookies, MfaService mfaService,
+            MfaPendingTokens pendingTokens) {
+        this.cookies = cookies;
+        this.mfaService = mfaService;
+        this.pendingTokens = pendingTokens;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
@@ -49,8 +52,14 @@ public class AuthController {
         this.passwordResetService = passwordResetService;
     }
 
+    /**
+     * Checks the password. Most accounts are then signed in. The maintainer gets no session yet:
+     * only a 5-minute {@code mfa_pending} cookie for the second step ({@code /auth/mfa/verify}, or
+     * {@code /auth/mfa/setup} the first time).
+     */
     @PostMapping("/login")
-    public ResponseEntity<Void> login(@RequestBody @Valid LoginRequest body, HttpServletResponse response) {
+    public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest body,
+            HttpServletResponse response) {
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(body.email(), body.password()));
@@ -61,11 +70,17 @@ public class AuthController {
 
         User user = userService.findByEmail(body.email()).orElseThrow();
 
-        String accessToken = jwtService.generateAccessToken(user);
-        String refreshToken = refreshTokenService.issue(user.getId());
+        if (user.getRole() == Role.MAINTAINER) {
+            boolean enrolled = mfaService.isEnabled(user.getId());
+            MfaPendingTokens.Purpose purpose = enrolled ? MfaPendingTokens.Purpose.VERIFY
+                    : MfaPendingTokens.Purpose.SETUP;
+            cookies.setMfaPending(response, pendingTokens.issue(user.getId(), purpose));
+            return ResponseEntity.ok(LoginResponse.of(
+                    enrolled ? LoginResponse.Status.MFA_REQUIRED : LoginResponse.Status.MFA_SETUP_REQUIRED));
+        }
 
-        setAuthCookies(response, accessToken, refreshToken);
-        return ResponseEntity.ok().build();
+        cookies.setSession(response, jwtService.generateAccessToken(user), refreshTokenService.issue(user.getId()));
+        return ResponseEntity.ok(LoginResponse.of(LoginResponse.Status.SIGNED_IN));
     }
 
     @PostMapping("/refresh")
@@ -85,7 +100,7 @@ public class AuthController {
 
         String newAccessToken = jwtService.generateAccessToken(user);
 
-        setAuthCookies(response, newAccessToken, rotated.newRefreshToken());
+        cookies.setSession(response, newAccessToken, rotated.newRefreshToken());
         return ResponseEntity.ok().build();
     }
 
@@ -112,7 +127,7 @@ public class AuthController {
         if (refreshToken != null && !refreshToken.isBlank()) {
             refreshTokenService.revoke(refreshToken);
         }
-        clearAuthCookies(response);
+        cookies.clearSession(response);
         return ResponseEntity.ok().build();
     }
 
@@ -126,29 +141,5 @@ public class AuthController {
     public ResponseEntity<Void> resetPassword(@RequestBody @Valid ResetPasswordRequest body) {
         passwordResetService.resetPassword(body);
         return ResponseEntity.ok().build();
-    }
-
-    private void setAuthCookies(HttpServletResponse response, String accessToken, String refreshToken) {
-        response.addHeader(HttpHeaders.SET_COOKIE,
-                buildCookie("access_token", accessToken, Duration.ofMinutes(15)));
-        response.addHeader(HttpHeaders.SET_COOKIE,
-                buildCookie("refresh_token", refreshToken, Duration.ofDays(7)));
-    }
-
-    // auth cookies are host-only (no Domain): only api.* ever receives them, never sibling subdomains
-    private String buildCookie(String name, String value, Duration maxAge) {
-        return ResponseCookie.from(name, value)
-                .httpOnly(true)
-                .secure(cookieProperties.secure())
-                .sameSite("Strict")
-                .path("/")
-                .maxAge(maxAge)
-                .build()
-                .toString();
-    }
-
-    private void clearAuthCookies(HttpServletResponse response) {
-        response.addHeader(HttpHeaders.SET_COOKIE, buildCookie("access_token", "", Duration.ZERO));
-        response.addHeader(HttpHeaders.SET_COOKIE, buildCookie("refresh_token", "", Duration.ZERO));
     }
 }

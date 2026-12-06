@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import AuthPageLayout from "../../features/auth/components/AuthPageLayout/AuthPageLayout";
 import { authLinkClasses } from "../../features/auth/components/AuthPageLayout/auth-link-classes";
 import LoginForm from "../../features/auth/components/LoginForm/LoginForm";
@@ -18,6 +18,7 @@ export default function LoginPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const { data: user } = useCurrentUser();
+  const navigate = useNavigate();
   const login = useLogin();
   const methods = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -29,6 +30,13 @@ export default function LoginPage() {
 
   const onSubmit = (values: LoginFormValues) =>
     login.mutate(values, {
+      // the maintainer has a second step; everyone else is now signed in (redirected above)
+      onSuccess: ({ status }) => {
+        const query = `?next=${encodeURIComponent(next)}`;
+        if (status === "MFA_REQUIRED") navigate(`/login/two-factor${query}`);
+        if (status === "MFA_SETUP_REQUIRED")
+          navigate(`/login/two-factor/setup${query}`);
+      },
       onError: (error) =>
         applyServerErrors(methods.setError, error, LOGIN_FIELDS),
     });

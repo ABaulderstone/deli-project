@@ -24,6 +24,12 @@ app:
     allowed-origins: http://localhost:5173
   jwt:
     secret: ${JWT_SECRET}
+  mfa:
+    # dev-only values, not secrets: base64 of 32 bytes for encrypting TOTP secrets
+    encryption-key: ZGV2LW9ubHktbWZhLWVuY3J5cHRpb24ta2V5LTMyYnk=
+    # DEV ONLY: also accepted as the maintainer's two-factor code (real codes work too). Any other
+    # profile refuses to start if this is set (DevMfaCodeGuard).
+    dev-code: "000000"
   storage:
     # Azurite (docker-compose) with its well-known dev account. See storage/StorageProperties.
     endpoint: http://127.0.0.1:10000/devstoreaccount1

@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Recovery codes (POST /auth/mfa/confirm)",
+  "type": "object",
+  "required": ["recoveryCodes"],
+  "properties": {
+    "recoveryCodes": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z2-7]{5}-[a-z2-7]{5}$" }
+    }
+  },
+  "additionalProperties": false
+}

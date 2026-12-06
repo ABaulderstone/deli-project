@@ -6,6 +6,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -31,11 +33,12 @@ import com.deli.backend.auth.CsrfCookieFilter;
 import com.deli.backend.auth.JwtAuthFilter;
 import com.deli.backend.auth.RestAccessDeniedHandler;
 import com.deli.backend.auth.RestAuthEntryPoint;
+import com.deli.backend.auth.mfa.MfaProperties;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties({ CookieProperties.class, CorsProperties.class })
+@EnableConfigurationProperties({ CookieProperties.class, CorsProperties.class, MfaProperties.class })
 public class SecurityConfiguration {
 
     private final JwtAuthFilter jwtAuthFilter;
@@ -75,6 +78,10 @@ public class SecurityConfiguration {
                         .requestMatchers("/auth/login", "/auth/forgot-password", "/auth/reset-password",
                                 "/auth/refresh", "/auth/logout")
                         .permitAll()
+                        // the maintainer's second sign-in step: guarded by the mfa_pending cookie
+                        // (checked in MfaController) instead of a session; CSRF still applies
+                        .requestMatchers(HttpMethod.POST, "/auth/mfa/setup", "/auth/mfa/confirm", "/auth/mfa/verify")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/auth/csrf").permitAll()
                         // anonymous, world-readable storefront data: GET only, so a write endpoint
                         // added under /public can never become anonymous by accident
@@ -82,8 +89,9 @@ public class SecurityConfiguration {
                         .requestMatchers("/error").permitAll()
                         // deny by default: any other request needs a staff role. Being authenticated
                         // isn't enough, so a non-staff principal only reaches the paths explicitly
-                        // opened above.
-                        .anyRequest().hasAnyRole("ADMIN", "EDITOR"))
+                        // opened above. EDITOR is the lowest staff role: through roleHierarchy(),
+                        // ADMIN and MAINTAINER have it too.
+                        .anyRequest().hasRole("EDITOR"))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(csrfCookieFilter, BasicAuthenticationFilter.class)
                 .headers(headers -> headers
@@ -92,6 +100,19 @@ public class SecurityConfiguration {
                         .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31536000)));
 
         return http.build();
+    }
+
+    /**
+     * MAINTAINER > ADMIN > EDITOR: each role has every permission of the ones below it. Spring picks
+     * this bean up for both URL rules and {@code @PreAuthorize}, so {@code hasRole('ADMIN')} also
+     * admits the maintainer (covered by {@code RoleHierarchyIT}).
+     */
+    @Bean
+    static RoleHierarchy roleHierarchy() {
+        return RoleHierarchyImpl.withDefaultRolePrefix()
+                .role("MAINTAINER").implies("ADMIN")
+                .role("ADMIN").implies("EDITOR")
+                .build();
     }
 
     @Bean

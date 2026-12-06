@@ -36,6 +36,9 @@ app:
     allowed-origins: https://crm.deli.test
   jwt:
     secret: ${JWT_SECRET}
+  mfa:
+    # test-only key; no dev-code here: ITs compute real codes, so the real check is what's tested
+    encryption-key: dGVzdC1vbmx5LW1mYS1lbmNyeXB0aW9uLWtleS0zMmI=
   storage:
     # Azurite (docker-compose) with its well-known dev account. See storage/StorageProperties.
     endpoint: http://127.0.0.1:10000/devstoreaccount1

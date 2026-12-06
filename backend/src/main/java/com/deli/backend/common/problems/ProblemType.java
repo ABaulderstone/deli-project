@@ -20,7 +20,9 @@ public enum ProblemType {
     // which it must never do for a real permission denial
     CSRF_TOKEN_INVALID("csrf-token-invalid", "Missing or invalid CSRF token", HttpStatus.FORBIDDEN),
     NOT_FOUND("not-found", "Resource not found", HttpStatus.NOT_FOUND),
-    CONFLICT("conflict", "Resource conflict", HttpStatus.CONFLICT);
+    CONFLICT("conflict", "Resource conflict", HttpStatus.CONFLICT),
+    // e.g. five wrong two-factor codes in a row: wait, don't retry straight away
+    TOO_MANY_ATTEMPTS("too-many-attempts", "Too many attempts", HttpStatus.TOO_MANY_REQUESTS);
 
     private final String slug;
     private final String title;
