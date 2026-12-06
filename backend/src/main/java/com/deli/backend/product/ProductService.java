@@ -19,6 +19,7 @@ import com.deli.backend.common.utils.ConstraintViolations;
 import com.deli.backend.common.utils.SlugResolver;
 import com.deli.backend.product.dtos.CreateProductRequest;
 import com.deli.backend.product.dtos.CreateVariantRequest;
+import com.deli.backend.product.dtos.UpdateProductRequest;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductVariant;
@@ -83,6 +84,53 @@ public class ProductService {
         }
 
         return saveHandlingConflicts(product);
+    }
+
+    /**
+     * Applies only the product fields present in the request (variants have their own endpoints).
+     * Slug rules match {@code CategoryService.update}: renaming keeps the slug, an explicit slug
+     * that's taken is a 409, and a blank slug is regenerated from the (possibly new) name.
+     */
+    @Transactional
+    public Product update(UUID id, UpdateProductRequest data) {
+        Product product = findById(id);
+
+        if (data.categoryId() != null) {
+            Category category = categoryRepo.findById(data.categoryId())
+                    .orElseThrow(() -> new ValidationException(Map.of("categoryId", List.of("Category not found"))));
+            product.setCategory(category);
+        }
+        if (data.name() != null) {
+            product.setName(data.name());
+        }
+        if (data.slug() != null) {
+            // exclude this product so re-sending its own slug is a no-op
+            product.setSlug(slugResolver.resolve(data.slug(), product.getName(),
+                    s -> repo.findBySlug(s).filter(other -> !other.getId().equals(id)).isPresent()));
+        }
+        if (data.description() != null) {
+            product.setDescription(data.description().isEmpty() ? null : data.description());
+        }
+        if (data.sortOrder() != null) {
+            product.setSortOrder(data.sortOrder());
+        }
+        if (data.active() != null) {
+            product.setActive(data.active());
+        }
+
+        return saveHandlingConflicts(product);
+    }
+
+    /**
+     * Deletes the product with its variants and image rows (JPA cascade, backed by
+     * {@code ON DELETE CASCADE}).
+     *
+     * <p>TODO: once images are uploaded to S3, delete their objects too (after the commit), or they
+     * become orphans. Once orders reference variants, ordered products must be deactivated instead.
+     */
+    @Transactional
+    public void delete(UUID id) {
+        repo.delete(findById(id));
     }
 
     /**

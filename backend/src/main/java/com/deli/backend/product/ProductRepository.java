@@ -7,11 +7,16 @@ import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 
 import com.deli.backend.product.entities.Product;
 
+import jakarta.persistence.LockModeType;
+
 public interface ProductRepository extends JpaRepository<Product, UUID> {
     boolean existsBySlug(String slug);
+
+    Optional<Product> findBySlug(String slug);
 
     long countByCategoryId(UUID categoryId);
 
@@ -26,4 +31,13 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     @EntityGraph(attributePaths = { "category", "variants" })
     Optional<Product> findWithVariantsById(UUID id);
+
+    /**
+     * Loads the product with a write lock held until the transaction ends ({@code UPDLOCK,
+     * HOLDLOCK} on SQL Server). Variant writes take it first, so rules that look at all of a
+     * product's variants ("at least one active variant", unique labels, the full reorder list) see
+     * a stable set: a concurrent write to the same product waits instead of racing.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Product> findForUpdateById(UUID id);
 }
