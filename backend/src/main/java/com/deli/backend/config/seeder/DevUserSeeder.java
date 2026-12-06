@@ -2,15 +2,17 @@ package com.deli.backend.config.seeder;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import com.deli.backend.auth.Role;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.dtos.CreateUserRequest;
 
+/** Dev sign-in accounts, added on every dev startup if missing (password: Dev-password-123!). */
 @Component
 @Profile("dev")
-
+@Order(1) // before DevCatalogSeeder
 public class DevUserSeeder implements CommandLineRunner {
 
     private final UserService userService;

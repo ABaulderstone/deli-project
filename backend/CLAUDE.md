@@ -31,10 +31,20 @@ make run           # run the app with the dev profile
 make test          # unit + integration tests (runs `make up` first): ./mvnw verify -Dspring.profiles.active=test
 make test-unit     # unit tests only, no infra needed: ./mvnw test -Dspring.profiles.active=test
 make test-clean    # drop and recreate the test DB, then run all tests
-make db-reset-dev  # wipe the dev DB (Flyway re-applies migrations on the next run)
+make db-clear-dev  # delete all dev data but keep the schema; the next `make run` reseeds
+make db-reset-dev  # drop and recreate the dev DB (Flyway re-applies migrations and it reseeds on the next run)
 ```
 
 Run a single test with `./mvnw test -Dtest=CategoryServiceTest -Dspring.profiles.active=test`. For an integration test, use `./mvnw verify -Dit.test=PostCategoriesIT -Dspring.profiles.active=test`.
+
+### Dev seed data
+
+`make run` (dev profile) seeds, in order (`config/seeder/`):
+
+1. **`DevUserSeeder`**: `admin@deli.dev` and `editor@deli.dev` (password `Dev-password-123!`), added on every startup if missing. The CRM's smoke tests sign in as the editor.
+2. **`DevCatalogSeeder`**: a sample catalog (7 categories, 18 products) from `CategorySeeder` then `ProductSeeder`, **only when there are no categories and no products**, so a wiped DB refills itself but anything you delete in the CRM stays deleted. It runs in one transaction, through the real services (so the API's validation applies), and includes deliberate edge cases: an inactive category ("Seasonal"), an empty one ("Gift Hampers"), an inactive product ("Truffle Salt"), an inactive variant (Brie's "Whole wheel") and variants without prices. Turn it off with `app.seed.catalog=false`. `DevCatalogSeederIT` builds the seeders by hand (they're dev-only) and checks the data is valid and the edge cases land.
+
+To start over: `make db-clear-dev` (or `make db-reset-dev`), then `make run`. Seeding happens after the app has started listening, so the first second of requests may see an empty catalog.
 
 CI is `.github/workflows/backend-tests.yml`. It runs on PRs to `main` that touch `backend/**` (or the workflow itself), starts only `mssql`, `mssql-init` and `mailpit`, then runs `./mvnw -B verify`. No code uses MinIO yet.
 
@@ -51,9 +61,12 @@ Conventions:
 - **Constructor injection only.** Don't use field `@Autowired` in main code.
 - **Request DTOs** are records with Jakarta validation annotations. They normalize input in the compact constructor (`TextNormalizer.clean(...)`) and map to entities with a static `toEntity(...)`. Controllers take `@RequestBody @Valid`.
 - **Response DTOs** are records built with a static `from(entity)`, e.g. `UserResponse` and `CategoryResponse`. Controllers never return JPA entities: they can leak fields (`User` has the password hash) and tie the API shape to the schema.
-- **Public endpoints (`/public/**`)** are anonymous, **`GET`-only** and **world-readable**. They serve the storefront (planned: `GET /public/catalog`). Rules:
+- **Public endpoints (`/public/**`)** are anonymous, **`GET`-only** and **world-readable**. They serve the storefront: `storefront/StorefrontController`, currently just `GET /public/catalog` (every visible category → product → variant, nested, in display order). Rules:
   - Only published data (active items). Everything returned is treated as seen by the whole internet.
-  - They use their **own** response records (planned package: `storefront`), never shared with CRM code, in either direction.
+  - They use their **own** response records (`storefront/dtos/Public*`), never shared with CRM code, in either direction. `storefront/dtos/PublicRecordsTest` fails if a record component looks private (price, cost, margin, ids, flags, timestamps).
+  - Read only the columns that may be published: `StorefrontRepository` uses a JPQL **projection** (`CatalogRow`) rather than loading entities, so price columns are never selected, and the visibility rules (active category, product and variant; empty categories and products drop out) live in the query's joins and WHERE clause.
+  - The response shape is a contract with the Astro build: keep changes **additive** (new fields are fine; renaming or removing fields breaks the build).
+  - Caching: `Cache-Control: public, max-age=60` (set in the controller) plus an ETag from `ShallowEtagHeaderFilter` on `/public/*` (`PublicEtagConfiguration`), so `If-None-Match` gets a 304. Spring Security's no-cache headers aren't added when the controller sets `Cache-Control`; `GetPublicCatalogIT` checks that.
   - **Never include `price` or `wholesalePrice`** (or cost or margin fields). The client doesn't want prices on the public site (2026-12-06); if retail prices come back, only `price` may be added, never wholesale. Astro serializes props passed to `client:*` components into the page HTML, so anything the build fetches can end up public.
   - Writes under `/public` aren't anonymous: only `GET` is `permitAll`, and other methods fall through to deny-by-default (`config/PublicAccessIT`).
 - **Prices**: `ProductVariant.price` and `wholesalePrice` are **optional** (nullable since V6) and appear **only in staff (CRM) responses**, protected by authentication. The API is internet-facing (see Deployment), so neither may reach `/public/**`.
