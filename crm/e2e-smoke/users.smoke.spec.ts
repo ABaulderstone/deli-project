@@ -57,7 +57,11 @@ test("an admin invites an editor, who sets a password and signs in, then is deac
   await page.getByRole("button", { name: "Invite user" }).click();
   const invite = page.getByRole("dialog", { name: "Invite user" });
   await invite.getByLabel("Name").fill("Smoke Invitee");
-  await invite.getByLabel("Email").fill(email);
+  await invite.getByLabel("Email", { exact: true }).fill(email);
+  // the invite still goes to the sign-in email (inviteLinkFor reads that inbox)
+  await invite
+    .getByLabel("Recovery email (optional)")
+    .fill(`recovery-${email}`);
   await invite.getByRole("button", { name: "Send invite" }).click();
   await expect(invite).toBeHidden();
   const row = page

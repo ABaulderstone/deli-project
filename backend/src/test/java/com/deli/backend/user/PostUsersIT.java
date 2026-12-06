@@ -71,6 +71,54 @@ class PostUsersIT extends IntegrationTestSuite {
         }
 
         @Test
+        void withARecoveryEmail_storesIt_butTheInviteGoesToTheSignInEmail() {
+            Map<String, Object> body = new java.util.HashMap<>(invite("sam@deli.test", "EDITOR"));
+            body.put("recoveryEmail", " Sam.Home@Example.ORG ");
+
+            spec().withJwt(create(Role.ADMIN)).withCsrf().build()
+                    .body(body)
+                    .when().post(ENDPOINT)
+                    .then()
+                    .statusCode(201)
+                    .body(matchesJsonSchemaInClasspath("schemas/user.json"))
+                    .body("recoveryEmail", equalTo("sam.home@example.org"));
+
+            assertThat(userRepository.findByEmail("sam@deli.test").orElseThrow().getRecoveryEmail())
+                    .isEqualTo("sam.home@example.org");
+            assertThat(Mailpit.latestRecipient()).isEqualTo("sam@deli.test");
+        }
+
+        @Test
+        void withoutARecoveryEmail_hasNone() {
+            spec().withJwt(create(Role.ADMIN)).withCsrf().build()
+                    .body(invite("solo@deli.test", "EDITOR"))
+                    .when().post(ENDPOINT)
+                    .then()
+                    .statusCode(201)
+                    .body("recoveryEmail", equalTo(null));
+        }
+
+        @Test
+        void invalidOrSameRecoveryEmail_returns400OnRecoveryEmail_andCreatesNothing() {
+            User admin = create(Role.ADMIN);
+            for (String recovery : new String[] { "not-an-email", "SAME@deli.test" }) {
+                Map<String, Object> body = new java.util.HashMap<>(invite("same@deli.test", "EDITOR"));
+                body.put("recoveryEmail", recovery);
+
+                spec().withJwt(admin).withCsrf().build()
+                        .body(body)
+                        .when().post(ENDPOINT)
+                        .then()
+                        .statusCode(400)
+                        .body(matchesJsonSchemaInClasspath("schemas/validation-problem.json"))
+                        .body("errors", hasKey("recoveryEmail"));
+            }
+
+            assertThat(userRepository.findByEmail("same@deli.test")).isEmpty();
+            assertThat(Mailpit.count()).isZero();
+        }
+
+        @Test
         void theInviteLink_setsThePassword_andThenTheyCanSignIn() {
             spec().withJwt(create(Role.ADMIN)).withCsrf().build()
                     .body(invite("joiner@deli.test", "EDITOR"))

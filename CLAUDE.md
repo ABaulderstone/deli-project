@@ -59,8 +59,9 @@ Both sides must agree on these. The backend's implementation rules are in `backe
     - In the **dev profile only**, the code `000000` is also accepted. Staging and prod need a real code.
   - **Users** (`/users`; admins and the maintainer, editors get `403 access-denied`). `UserResponse` is `{ id, email, recoveryEmail, name, role, active, invitePending, createdAt }`.
     - `GET /users` lists everyone, including the support (maintainer) account and deactivated users.
-    - `POST /users` with `{ name, email, role }` **invites**: it creates the account (`invitePending: true`) and emails a link to choose a password (3 days; the CRM's reset-password page with `&welcome=1`).
-    - `PATCH /users/{id}` with `{ name?, email?, role?, active? }`.
+    - `POST /users` with `{ name, email, role, recoveryEmail? }` **invites**: it creates the account (`invitePending: true`) and emails a link to choose a password (3 days; the CRM's reset-password page with `&welcome=1`) to `email`, never the recovery email.
+    - `PATCH /users/{id}` with `{ name?, email?, role?, active?, recoveryEmail? }` (`null`/missing = unchanged; a blank `recoveryEmail` removes it).
+    - **Recovery email** is optional: a second address that "Forgot password?" sends the link to when the user ticks "use my recovery email". It's lower-cased, needn't be unique, and must differ from `email` (`400` on `recoveryEmail`, or on `email` when a PATCH changes only the email to match it). Admins can't change the support account's.
     - `POST /users/{id}/invite` resends a pending invite. `POST /users/{id}/password-reset` emails a reset link. Both return 204.
     - **Rules:**
       - **Admins** manage **editors**, and may only deactivate or reactivate the support account.

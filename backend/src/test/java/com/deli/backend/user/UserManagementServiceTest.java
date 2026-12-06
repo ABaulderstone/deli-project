@@ -27,6 +27,7 @@ import com.deli.backend.auth.Role;
 import com.deli.backend.auth.entities.RevocationReason;
 import com.deli.backend.common.exceptions.ConflictException;
 import com.deli.backend.common.exceptions.ForbiddenException;
+import com.deli.backend.common.exceptions.ValidationException;
 import com.deli.backend.user.dtos.InviteUserRequest;
 import com.deli.backend.user.dtos.UpdateUserRequest;
 import com.deli.backend.user.entities.User;
@@ -63,7 +64,7 @@ class UserManagementServiceTest {
     }
 
     private static UpdateUserRequest change(String role, Boolean active) {
-        return new UpdateUserRequest(null, null, role, active);
+        return new UpdateUserRequest(null, null, role, active, null);
     }
 
     // --- invite
@@ -72,9 +73,9 @@ class UserManagementServiceTest {
     void invite_adminInvitesAnEditor_createsAndEmails() {
         User admin = user(Role.ADMIN);
         User invited = user(Role.EDITOR);
-        when(userService.createInvited("new@deli.test", "New Person", Role.EDITOR)).thenReturn(invited);
+        when(userService.createInvited("new@deli.test", "New Person", Role.EDITOR, null)).thenReturn(invited);
 
-        service.invite(actor(admin), new InviteUserRequest("New Person", "New@Deli.test", "EDITOR"));
+        service.invite(actor(admin), new InviteUserRequest("New Person", "New@Deli.test", "EDITOR", null));
 
         verify(passwordResets).sendInvite(invited);
     }
@@ -82,25 +83,54 @@ class UserManagementServiceTest {
     @Test
     void invite_adminInvitesAnAdmin_isForbidden() {
         assertThatThrownBy(() -> service.invite(actor(user(Role.ADMIN)),
-                new InviteUserRequest("X", "x@deli.test", "ADMIN")))
+                new InviteUserRequest("X", "x@deli.test", "ADMIN", null)))
                 .isInstanceOf(ForbiddenException.class)
                 .hasMessageContaining("Only the maintainer");
-        verify(userService, never()).createInvited(any(), any(), any());
+        verify(userService, never()).createInvited(any(), any(), any(), any());
     }
 
     @Test
     void invite_maintainerInvitesAnAdmin_isAllowed() {
-        when(userService.createInvited(any(), any(), any())).thenReturn(user(Role.ADMIN));
+        when(userService.createInvited(any(), any(), any(), any())).thenReturn(user(Role.ADMIN));
 
-        service.invite(actor(user(Role.MAINTAINER)), new InviteUserRequest("X", "x@deli.test", "ADMIN"));
+        service.invite(actor(user(Role.MAINTAINER)), new InviteUserRequest("X", "x@deli.test", "ADMIN", null));
 
         verify(passwordResets).sendInvite(any());
     }
 
     @Test
+    void invite_withARecoveryEmail_storesIt() {
+        when(userService.createInvited(any(), any(), any(), any())).thenReturn(user(Role.EDITOR));
+
+        service.invite(actor(user(Role.ADMIN)),
+                new InviteUserRequest("X", "x@deli.test", "EDITOR", " X.Personal@Example.org "));
+
+        verify(userService).createInvited("x@deli.test", "X", Role.EDITOR, "x.personal@example.org");
+    }
+
+    @Test
+    void invite_recoveryEmailSameAsTheEmail_isInvalidOnRecoveryEmail() {
+        assertThatThrownBy(() -> service.invite(actor(user(Role.ADMIN)),
+                new InviteUserRequest("X", "x@deli.test", "EDITOR", "X@deli.test")))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        ex -> assertThat(ex.getErrors()).containsOnlyKeys("recoveryEmail"));
+        verify(userService, never()).createInvited(any(), any(), any(), any());
+        verify(passwordResets, never()).sendInvite(any());
+    }
+
+    @Test
+    void invite_blankRecoveryEmail_meansNone() {
+        when(userService.createInvited(any(), any(), any(), any())).thenReturn(user(Role.EDITOR));
+
+        service.invite(actor(user(Role.ADMIN)), new InviteUserRequest("X", "x@deli.test", "EDITOR", "  "));
+
+        verify(userService).createInvited("x@deli.test", "X", Role.EDITOR, null);
+    }
+
+    @Test
     void invite_aMaintainer_isForbiddenEvenForTheMaintainer() {
         assertThatThrownBy(() -> service.invite(actor(user(Role.MAINTAINER)),
-                new InviteUserRequest("X", "x@deli.test", "MAINTAINER")))
+                new InviteUserRequest("X", "x@deli.test", "MAINTAINER", null)))
                 .isInstanceOf(ForbiddenException.class);
     }
 
@@ -120,7 +150,7 @@ class UserManagementServiceTest {
         User admin = user(Role.ADMIN);
         stored(admin);
 
-        service.update(actor(admin), admin.getId(), new UpdateUserRequest("Renamed", null, null, null));
+        service.update(actor(admin), admin.getId(), new UpdateUserRequest("Renamed", null, null, null, null));
 
         assertThat(admin.getName()).isEqualTo("Renamed");
     }
@@ -166,7 +196,7 @@ class UserManagementServiceTest {
         assertThat(maintainer.isActive()).isFalse();
 
         assertThatThrownBy(() -> service.update(actor(admin), maintainer.getId(),
-                new UpdateUserRequest("Hacked", null, null, null)))
+                new UpdateUserRequest("Hacked", null, null, null, null)))
                 .isInstanceOf(ForbiddenException.class);
     }
 
@@ -212,8 +242,55 @@ class UserManagementServiceTest {
         when(repo.findByEmailIgnoreCase("taken@deli.test")).thenReturn(Optional.of(user(Role.EDITOR)));
 
         assertThatThrownBy(() -> service.update(actor(user(Role.ADMIN)), editor.getId(),
-                new UpdateUserRequest(null, "taken@deli.test", null, null)))
+                new UpdateUserRequest(null, "taken@deli.test", null, null, null)))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void update_setsAndClearsTheRecoveryEmail() {
+        User editor = user(Role.EDITOR);
+        stored(editor);
+        AuthenticatedUser admin = actor(user(Role.ADMIN));
+
+        service.update(admin, editor.getId(), new UpdateUserRequest(null, null, null, null, "Home@Example.org"));
+        assertThat(editor.getRecoveryEmail()).isEqualTo("home@example.org");
+
+        service.update(admin, editor.getId(), new UpdateUserRequest(null, null, null, null, " "));
+        assertThat(editor.getRecoveryEmail()).isNull();
+    }
+
+    @Test
+    void update_recoveryEmailSameAsTheEmail_isInvalidOnRecoveryEmail() {
+        User editor = user(Role.EDITOR);
+        stored(editor);
+
+        assertThatThrownBy(() -> service.update(actor(user(Role.ADMIN)), editor.getId(),
+                new UpdateUserRequest(null, null, null, null, editor.getEmail())))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        ex -> assertThat(ex.getErrors()).containsOnlyKeys("recoveryEmail"));
+    }
+
+    @Test
+    void update_emailChangedToTheRecoveryEmail_isInvalidOnEmail() {
+        User editor = user(Role.EDITOR);
+        editor.setRecoveryEmail("home@example.org");
+        stored(editor);
+
+        assertThatThrownBy(() -> service.update(actor(user(Role.ADMIN)), editor.getId(),
+                new UpdateUserRequest(null, "home@example.org", null, null, null)))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        ex -> assertThat(ex.getErrors()).containsOnlyKeys("email"));
+    }
+
+    @Test
+    void update_adminChangingTheSupportAccountsRecoveryEmail_isForbidden() {
+        User maintainer = user(Role.MAINTAINER);
+        stored(maintainer);
+
+        assertThatThrownBy(() -> service.update(actor(user(Role.ADMIN)), maintainer.getId(),
+                new UpdateUserRequest(null, null, null, null, "home@example.org")))
+                .isInstanceOf(ForbiddenException.class);
+        assertThat(maintainer.getRecoveryEmail()).isNull();
     }
 
     // --- invites and resets

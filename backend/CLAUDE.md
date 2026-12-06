@@ -93,6 +93,7 @@ Conventions:
       - A broken rule throws `ForbiddenException` (`403 access-denied` with a reason in `detail`).
       - Self-changes to role or active, and demoting or deactivating the **last active admin**, are `409`. Writes lock the target row (`UserRepository.findForUpdate`), and the last-admin check locks every active admin (`findActiveForUpdate`).
       - Deactivating revokes the user's refresh tokens (`RevocationReason.DEACTIVATED`, V10).
+      - **Recovery email** (`InviteUserRequest` / `UpdateUserRequest`, optional): normalized like `email`; blank means none on invite and "remove" on PATCH. `UserManagementService.requireDifferentEmails` rejects one equal to the sign-in email (checked on the account's final values, so a PATCH of either field can trip it). It counts as an edit, so admins can't change the support account's.
       - **Invites:** `UserService.createInvited` gives the account a random, unusable password and `password_set_at = NULL` (`invitePending` in responses). `PasswordResetService.sendInvite` emails a 3-day link to the normal reset page (`&welcome=1`). Setting the password (`UserService.resetPassword`) fills `password_set_at`.
     - Reads that any staff member may make need no annotation; the URL rule already covers them.
 - **Maintainer two-factor** (`auth/mfa`; TOTP, RFC 6238, implemented in `Totp` and checked against the RFC's test vectors):

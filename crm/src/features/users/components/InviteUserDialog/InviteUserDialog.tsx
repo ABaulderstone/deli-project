@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import type { Role } from "../../../auth/types";
+import { toInviteUserRequest } from "../../api/user-mappers";
 import { useInviteUser } from "../../hooks/user-hooks";
 import { applyUserErrors } from "../../utils/user-errors";
 import UserForm from "../UserForm/UserForm";
@@ -27,7 +28,7 @@ export default function InviteUserDialog({
   });
 
   const onSubmit = (values: UserFormValues) =>
-    invite.mutate(values, {
+    invite.mutate(toInviteUserRequest(values), {
       onSuccess: () => onDone(),
       onError: (error) => applyUserErrors(methods.setError, error),
     });

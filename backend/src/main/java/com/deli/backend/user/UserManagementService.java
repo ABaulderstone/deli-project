@@ -1,6 +1,7 @@
 package com.deli.backend.user;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,6 +17,7 @@ import com.deli.backend.auth.entities.RevocationReason;
 import com.deli.backend.common.exceptions.ConflictException;
 import com.deli.backend.common.exceptions.ForbiddenException;
 import com.deli.backend.common.exceptions.NotFoundException;
+import com.deli.backend.common.exceptions.ValidationException;
 import com.deli.backend.common.utils.ConstraintViolations;
 import com.deli.backend.user.dtos.InviteUserRequest;
 import com.deli.backend.user.dtos.UpdateUserRequest;
@@ -69,9 +71,10 @@ public class UserManagementService {
     public User invite(AuthenticatedUser actor, InviteUserRequest data) {
         Role role = data.roleValue();
         requireMayGrant(actor, role);
+        requireDifferentEmails(data.email(), data.recoveryEmail(), "recoveryEmail");
         User user;
         try {
-            user = userService.createInvited(data.email(), data.name(), role);
+            user = userService.createInvited(data.email(), data.name(), role, data.recoveryEmail());
         } catch (DataIntegrityViolationException ex) {
             throw emailTakenOr(ex);
         }
@@ -112,6 +115,12 @@ public class UserManagementService {
             });
             target.setEmail(data.email());
         }
+        if (data.recoveryEmail() != null) {
+            target.setRecoveryEmail(data.recoveryEmail().isEmpty() ? null : data.recoveryEmail());
+        }
+        // checked on what the account ends up with, so changing either field can trip it
+        requireDifferentEmails(target.getEmail(), target.getRecoveryEmail(),
+                data.recoveryEmail() != null ? "recoveryEmail" : "email");
         if (roleChange) {
             target.setRole(newRole);
         }
@@ -179,13 +188,23 @@ public class UserManagementService {
         }
         if (target.getRole() == Role.MAINTAINER) {
             // the support account: the client may switch it off or on, nothing else
-            boolean onlyActive = data.name() == null && data.email() == null && !roleChange;
+            boolean onlyActive = data.name() == null && data.email() == null && data.recoveryEmail() == null
+                    && !roleChange;
             if (!onlyActive) {
                 throw new ForbiddenException("The support account can only be deactivated or reactivated");
             }
             return;
         }
         requireManages(actorRole, target, "change this account");
+    }
+
+    /** A recovery email is a second way in, so it can't be the sign-in address itself (400 on {@code field}). */
+    private static void requireDifferentEmails(String email, String recoveryEmail, String field) {
+        if (recoveryEmail != null && recoveryEmail.equalsIgnoreCase(email)) {
+            String message = field.equals("email") ? "must be different from the recovery email"
+                    : "must be different from the sign-in email";
+            throw new ValidationException(Map.of(field, List.of(message)));
+        }
     }
 
     private static void requireManages(Role actorRole, User target, String action) {

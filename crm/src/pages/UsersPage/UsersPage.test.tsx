@@ -167,6 +167,40 @@ describe("UsersPage", () => {
       );
     });
 
+    it("invites with a recovery email, and shows the API's objection on that field", async () => {
+      const { api, user } = await openAs(admin, {
+        "POST /users": respond.problem(400, "validation-error", {
+          errors: { recoveryEmail: ["must be a well-formed email address"] },
+        }),
+      });
+      await list();
+
+      await user.click(screen.getByRole("button", { name: "Invite user" }));
+      const invite = dialog("Invite user");
+      await user.type(within(invite).getByLabelText("Name"), "New Person");
+      await user.type(within(invite).getByLabelText("Email"), "new@deli.dev");
+      await user.type(
+        within(invite).getByLabelText("Recovery email (optional)"),
+        "new@home.example",
+      );
+      await user.click(
+        within(invite).getByRole("button", { name: "Send invite" }),
+      );
+
+      expect(
+        await within(invite).findByText("must be a well-formed email address"),
+      ).toBeInTheDocument();
+      expect(
+        within(invite).getByLabelText("Recovery email (optional)"),
+      ).toHaveAttribute("aria-invalid", "true");
+      expect(api.to("POST /users")[0].body).toEqual({
+        name: "New Person",
+        email: "new@deli.dev",
+        role: "EDITOR",
+        recoveryEmail: "new@home.example",
+      });
+    });
+
     it("edits an editor, sending only what changed", async () => {
       const { api, user } = await openAs(admin, {
         "PATCH /users/ed": respond.json(200, { ...ed, name: "Edward Editor" }),

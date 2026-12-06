@@ -140,6 +140,45 @@ class PatchUserIT extends IntegrationTestSuite {
         }
 
         @Test
+        void setsAndClearsTheRecoveryEmailOfAnEditor() {
+            User admin = create(Role.ADMIN);
+            User editor = create(Role.EDITOR);
+
+            patch(admin, editor, body("recoveryEmail", " Home@Example.org "))
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/user.json"))
+                    .body("recoveryEmail", equalTo("home@example.org"));
+
+            // other fields alone leave it as it is; blank clears it
+            patch(admin, editor, body("name", "Renamed")).then().statusCode(200)
+                    .body("recoveryEmail", equalTo("home@example.org"));
+            patch(admin, editor, body("recoveryEmail", "")).then().statusCode(200)
+                    .body("recoveryEmail", equalTo(null));
+            assertThat(reload(editor).getRecoveryEmail()).isNull();
+        }
+
+        @Test
+        void recoveryEmailSameAsTheEmail_returns400OnRecoveryEmail() {
+            User editor = create(Role.EDITOR);
+
+            patch(create(Role.ADMIN), editor, body("recoveryEmail", editor.getEmail().toUpperCase()))
+                    .then()
+                    .statusCode(400)
+                    .body(matchesJsonSchemaInClasspath("schemas/validation-problem.json"))
+                    .body("errors", hasKey("recoveryEmail"));
+            assertThat(reload(editor).getRecoveryEmail()).isEqualTo(editor.getRecoveryEmail());
+        }
+
+        @Test
+        void theSupportAccountsRecoveryEmail_returns403() {
+            patch(create(Role.ADMIN), create(Role.MAINTAINER), body("recoveryEmail", "home@example.org"))
+                    .then()
+                    .statusCode(403)
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"));
+        }
+
+        @Test
         void theSupportAccount_canBeDeactivated_butNotEdited() {
             User admin = create(Role.ADMIN);
             User maintainer = create(Role.MAINTAINER);

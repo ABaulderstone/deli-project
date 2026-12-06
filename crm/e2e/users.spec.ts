@@ -49,7 +49,10 @@ test.describe("users", () => {
     const dialog = page.getByRole("dialog", { name: "Invite user" });
     await expect(dialog.getByLabel("Name")).toBeFocused();
     await dialog.getByLabel("Name").fill("New Person");
-    await dialog.getByLabel("Email").fill("new@deli.dev");
+    await dialog.getByLabel("Email", { exact: true }).fill("new@deli.dev");
+    await dialog
+      .getByLabel("Recovery email (optional)")
+      .fill("new.person@home.example");
     await dialog.getByRole("button", { name: "Send invite" }).click();
     await expect(dialog).toBeHidden();
 
@@ -63,6 +66,7 @@ test.describe("users", () => {
       name: "New Person",
       email: "new@deli.dev",
       role: "EDITOR",
+      recoveryEmail: "new.person@home.example",
     });
     expect(request.headers["x-xsrf-token"]).toBe(E2E_CSRF_TOKEN);
   });

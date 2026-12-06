@@ -89,6 +89,8 @@ Imports are relative (no path aliases), matching the reference project.
     - `utils/user-permissions.ts` mirrors the API's rules so each row only offers what the signed-in user may do (`userActions(actor, target)`, `assignableRoles`): admins manage editors and may only deactivate/reactivate the support account; the maintainer manages everyone and gives ADMIN; you edit only your own details.
     - When the API would refuse (the only active admin), the dialog explains instead (`isOnlyActiveAdmin`). The API's 403/409 reason is still shown if it happens anyway.
     - Edits PATCH only what changed (`toUpdateUserRequest`). A taken email (409) goes on the email field (`applyUserErrors`).
+    - `UserForm` (invite and edit) has an optional **Recovery email**: `""` in the form means none. `toInviteUserRequest` leaves a blank one out; an edit that empties it sends `""`, which removes it. zod rejects one equal to the sign-in email, and so does the API.
+    - In tests, the sign-in field is `getByLabel("Email", { exact: true })` in Playwright (its label match is a substring, and "Recovery email" would match too).
     - An editor who types `/users` sees a short explanation, and no request is made.
     - `ResetPasswordPage` with `&welcome=1` (the invite link) is worded as choosing a first password.
 - **Forms:** react-hook-form with a zod schema in the component's `schema.ts` (exporting the schema, the inferred `FormValues` type, the defaults and the field list).
