@@ -1,4 +1,4 @@
-.PHONY: up down restart logs test test-unit test-clean build run clean db-clear-dev db-reset-dev db-reset-test help
+.PHONY: up down restart logs test test-unit test-clean build run clean wipe-dev db-clear-dev db-reset-dev db-reset-test upload-image help
 
 include .env
 export
@@ -54,9 +54,14 @@ db-reset-dev:
 	@$(SQLCMD) "IF DB_ID('$(DB_NAME)') IS NOT NULL BEGIN ALTER DATABASE [$(DB_NAME)] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$(DB_NAME)]; END; CREATE DATABASE [$(DB_NAME)];"
 	@echo "Dev DB recreated empty. 'make run' re-applies migrations and seeds users + the sample catalog."
 
+# Wipes all local dev data: the dev DB (dropped and recreated), every Azurite blob and every
+# Mailpit email. E.g. after the CRM's smoke tests. The next 'make run' migrates and reseeds.
+wipe-dev:
+	@scripts/wipe-dev.sh
+
 # Deletes every row but keeps the schema and Flyway history (children before parents, as in
 # src/test/resources/sql/cleanup.sql). Faster than db-reset-dev, and no migrations re-run.
-DEV_TABLES_IN_DELETE_ORDER = product_images product_variants products categories refresh_tokens password_reset_tokens users
+DEV_TABLES_IN_DELETE_ORDER = product_images product_variants products categories mfa_recovery_codes user_mfa refresh_tokens password_reset_tokens users
 
 db-clear-dev:
 	@$(SQLCMD) "USE [$(DB_NAME)]; $(foreach table,$(DEV_TABLES_IN_DELETE_ORDER),DELETE FROM $(table);)"
@@ -79,7 +84,8 @@ help:
 	@echo "  test-clean     - wipe test db, then run tests"
 	@echo "  build          - build the jar (skip tests)"
 	@echo "  clean          - clean build artifacts"
-	@echo "  db-clear-dev   - delete all dev data, keep the schema (next 'make run' reseeds)"
+	@echo "  wipe-dev       - wipe all dev data: db, Azurite blobs, Mailpit (next 'make run' reseeds)"
+	@echo "  db-clear-dev   - delete all dev rows, keep the schema (blobs stay; next 'make run' reseeds)"
 	@echo "  db-reset-dev   - drop and recreate the dev db (next 'make run' migrates and reseeds)"
 	@echo "  db-reset-test  - drop and recreate the test db"
 	@echo "  upload-image   - upload a product image to the running dev API: PRODUCT=<id> FILE=<path> [ALT=...]"

@@ -1,6 +1,7 @@
 package com.deli.backend.config.seeder;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -106,7 +107,8 @@ public class ProductSeeder {
     }
 
     /** Creates every sample product in the categories {@link CategorySeeder} returned. */
-    public int seed(Map<String, Category> categoriesBySlug) {
+    public List<Product> seed(Map<String, Category> categoriesBySlug) {
+        List<Product> created = new ArrayList<>();
         for (P seed : PRODUCTS) {
             Category category = categoriesBySlug.get(seed.categorySlug());
             if (category == null) {
@@ -127,8 +129,9 @@ public class ProductSeeder {
             if (!seed.active()) {
                 productService.update(product.getId(), new UpdateProductRequest(null, null, null, null, null, false));
             }
+            created.add(product);
         }
-        return PRODUCTS.size();
+        return created;
     }
 
     private static BigDecimal decimal(String value) {
