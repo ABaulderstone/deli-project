@@ -14,6 +14,7 @@ const maintainer: CurrentUserResponse = {
   id: "0b5b4e2e-0000-4000-8000-000000000001",
   email: "maintainer@deli.dev",
   recoveryEmail: null,
+  recoveryEmailVerified: false,
   name: "Dev Maintainer",
   role: "MAINTAINER",
   active: true,

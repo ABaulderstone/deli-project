@@ -3,7 +3,7 @@
   "title": "User",
   "description": "UserResponse. additionalProperties is false so entity fields like passwordHash can never leak back in.",
   "type": "object",
-  "required": ["id", "email", "recoveryEmail", "name", "role", "active", "invitePending", "createdAt"],
+  "required": ["id", "email", "recoveryEmail", "recoveryEmailVerified", "name", "role", "active", "invitePending", "createdAt"],
   "properties": {
     "id": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" },
     "email": { "type": "string", "format": "email" },
@@ -13,6 +13,7 @@
         { "type": "string", "format": "email" }
       ]
     },
+    "recoveryEmailVerified": { "type": "boolean" },
     "name": { "type": "string", "minLength": 1 },
     "role": { "enum": ["MAINTAINER", "ADMIN", "EDITOR"] },
     "active": { "type": "boolean" },

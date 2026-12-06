@@ -12,6 +12,7 @@ import NotFoundPage from "../pages/NotFoundPage/NotFoundPage";
 import ProductPage from "../pages/ProductPage/ProductPage";
 import ProductsPage from "../pages/ProductsPage/ProductsPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage/ResetPasswordPage";
+import ConfirmRecoveryEmailPage from "../pages/ConfirmRecoveryEmailPage/ConfirmRecoveryEmailPage";
 import TwoFactorPage from "../pages/TwoFactorPage/TwoFactorPage";
 import TwoFactorSetupPage from "../pages/TwoFactorSetupPage/TwoFactorSetupPage";
 import UsersPage from "../pages/UsersPage/UsersPage";
@@ -36,6 +37,10 @@ export const routes: RouteObject[] = [
       { path: "/login/two-factor/setup", element: <TwoFactorSetupPage /> },
       { path: "/forgot-password", element: <ForgotPasswordPage /> },
       { path: "/reset-password", element: <ResetPasswordPage /> },
+      {
+        path: "/confirm-recovery-email",
+        element: <ConfirmRecoveryEmailPage />,
+      },
       {
         element: <RequireAuth />,
         children: [

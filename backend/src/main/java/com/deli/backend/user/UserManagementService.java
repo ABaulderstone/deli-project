@@ -52,13 +52,15 @@ public class UserManagementService {
     private final UserService userService;
     private final PasswordResetService passwordResets;
     private final RefreshTokenService refreshTokens;
+    private final RecoveryEmailService recoveryEmails;
 
     public UserManagementService(UserRepository repo, UserService userService, PasswordResetService passwordResets,
-            RefreshTokenService refreshTokens) {
+            RefreshTokenService refreshTokens, RecoveryEmailService recoveryEmails) {
         this.repo = repo;
         this.userService = userService;
         this.passwordResets = passwordResets;
         this.refreshTokens = refreshTokens;
+        this.recoveryEmails = recoveryEmails;
     }
 
     /** Everyone, including the support account and deactivated users, by name. */
@@ -79,6 +81,9 @@ public class UserManagementService {
             throw emailTakenOr(ex);
         }
         passwordResets.sendInvite(user);
+        if (user.getRecoveryEmail() != null) {
+            recoveryEmails.sendConfirmation(user);
+        }
         return user;
     }
 
@@ -115,8 +120,11 @@ public class UserManagementService {
             });
             target.setEmail(data.email());
         }
+        boolean newRecoveryEmail = false;
         if (data.recoveryEmail() != null) {
-            target.setRecoveryEmail(data.recoveryEmail().isEmpty() ? null : data.recoveryEmail());
+            String recoveryEmail = data.recoveryEmail().isEmpty() ? null : data.recoveryEmail();
+            newRecoveryEmail = recoveryEmail != null && !recoveryEmail.equalsIgnoreCase(target.getRecoveryEmail());
+            target.setRecoveryEmail(recoveryEmail); // a new address starts unconfirmed
         }
         // checked on what the account ends up with, so changing either field can trip it
         requireDifferentEmails(target.getEmail(), target.getRecoveryEmail(),
@@ -135,6 +143,9 @@ public class UserManagementService {
         if (activeChange && !data.active()) {
             refreshTokens.revokeAllForUser(target.getId(), RevocationReason.DEACTIVATED);
         }
+        if (newRecoveryEmail) {
+            recoveryEmails.sendConfirmation(target);
+        }
         return target;
     }
 
@@ -150,6 +161,28 @@ public class UserManagementService {
             throw new ConflictException("This account is deactivated. Reactivate it first.");
         }
         passwordResets.sendInvite(target);
+    }
+
+    /**
+     * Sends a fresh confirmation link to the account's recovery email, which must be set and not yet
+     * confirmed (409). Who may: as for editing the account's details (yourself; admins: editors).
+     */
+    @Transactional
+    public void resendRecoveryEmailConfirmation(AuthenticatedUser actor, UUID id) {
+        User target = repo.findForUpdate(id).orElseThrow(() -> notFound(id));
+        if (!target.getId().equals(actor.id())) {
+            requireManages(Role.valueOf(actor.role()), target, "send this confirmation");
+        }
+        if (target.getRecoveryEmail() == null) {
+            throw new ConflictException(target.getName() + " has no recovery email.");
+        }
+        if (target.isRecoveryEmailVerified()) {
+            throw new ConflictException(target.getName() + "'s recovery email is already confirmed.");
+        }
+        if (!target.isActive()) {
+            throw new ConflictException("This account is deactivated. Reactivate it first.");
+        }
+        recoveryEmails.sendConfirmation(target);
     }
 
     /** Emails a password-reset link to the account's own email (admins: editors only). */

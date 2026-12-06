@@ -23,6 +23,8 @@ export interface UserActions {
   toggleActive: boolean;
   resendInvite: boolean;
   sendPasswordReset: boolean;
+  /** send the recovery email's confirmation link again (whoever may edit the details) */
+  resendRecoveryConfirmation: boolean;
 }
 
 const none: UserActions = {
@@ -31,16 +33,27 @@ const none: UserActions = {
   toggleActive: false,
   resendInvite: false,
   sendPasswordReset: false,
+  resendRecoveryConfirmation: false,
 };
+
+const unconfirmedRecoveryEmail = (target: User) =>
+  target.recoveryEmail !== null &&
+  !target.recoveryEmailVerified &&
+  target.active;
 
 export function userActions(actor: CurrentUser, target: User): UserActions {
   if (actor.id === target.id) {
     // yourself: details only (no self role change or deactivation; use "Forgot password?")
-    return { ...none, edit: true };
+    return {
+      ...none,
+      edit: true,
+      resendRecoveryConfirmation: unconfirmedRecoveryEmail(target),
+    };
   }
   const emails = {
     resendInvite: target.invitePending && target.active,
     sendPasswordReset: !target.invitePending && target.active,
+    resendRecoveryConfirmation: unconfirmedRecoveryEmail(target),
   };
   if (actor.role === "MAINTAINER") {
     return { edit: true, editRole: true, toggleActive: true, ...emails };

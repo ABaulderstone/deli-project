@@ -13,6 +13,7 @@ const person = (
   id,
   email: `${id}@deli.dev`,
   recoveryEmail: null,
+  recoveryEmailVerified: false,
   name,
   role,
   active: true,
@@ -304,6 +305,51 @@ describe("UsersPage", () => {
         "Reset link sent to ed@deli.dev.",
       );
       expect(api.to("POST /users/ed/password-reset")).toHaveLength(1);
+    });
+
+    it("shows an unconfirmed recovery email, and resends its confirmation link", async () => {
+      const unconfirmed = person("una", "Una Confirmed", "EDITOR", {
+        recoveryEmail: "una@home.example",
+      });
+      const confirmed = person("cora", "Cora Confirmed", "EDITOR", {
+        recoveryEmail: "cora@home.example",
+        recoveryEmailVerified: true,
+      });
+      const { api, user } = await openAs(
+        admin,
+        { "POST /users/una/recovery-email/confirmation": respond.empty(204) },
+        [admin, unconfirmed, confirmed],
+      );
+
+      const coraRow = await row("Cora Confirmed");
+      expect(coraRow).toHaveTextContent("Recovery: cora@home.example");
+      expect(coraRow).not.toHaveTextContent("not confirmed");
+      expect(
+        within(coraRow).queryByRole("button", {
+          name: /recovery email confirmation/,
+        }),
+      ).not.toBeInTheDocument();
+
+      const unaRow = await row("Una Confirmed");
+      expect(unaRow).toHaveTextContent(
+        "Recovery: una@home.example (not confirmed)",
+      );
+      await user.click(
+        within(unaRow).getByRole("button", {
+          name: "Resend the recovery email confirmation to Una Confirmed",
+        }),
+      );
+      const resend = dialog("Resend recovery email confirmation?");
+      await user.click(
+        within(resend).getByRole("button", { name: "Send confirmation link" }),
+      );
+
+      expect(await within(resend).findByRole("status")).toHaveTextContent(
+        "Confirmation link sent to una@home.example.",
+      );
+      expect(
+        api.to("POST /users/una/recovery-email/confirmation"),
+      ).toHaveLength(1);
     });
   });
 

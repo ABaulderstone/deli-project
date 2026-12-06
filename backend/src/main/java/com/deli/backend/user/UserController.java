@@ -70,6 +70,15 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    /** A fresh link to confirm the account's recovery email (it must be set and unconfirmed). */
+    @PostMapping("/{id}/recovery-email/confirmation")
+    @CanManageUsers
+    public ResponseEntity<Void> resendRecoveryEmailConfirmation(@AuthenticationPrincipal AuthenticatedUser actor,
+            @PathVariable UUID id) {
+        management.resendRecoveryEmailConfirmation(actor, id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/password-reset")
     @CanManageUsers
     public ResponseEntity<Void> sendPasswordReset(@AuthenticationPrincipal AuthenticatedUser actor,

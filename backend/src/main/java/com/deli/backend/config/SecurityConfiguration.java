@@ -76,7 +76,7 @@ public class SecurityConfiguration {
                         // logout is open so an expired access token can't block signing out; it
                         // only revokes the refresh token the caller presents (CSRF still applies)
                         .requestMatchers("/auth/login", "/auth/forgot-password", "/auth/reset-password",
-                                "/auth/refresh", "/auth/logout")
+                                "/auth/confirm-recovery-email", "/auth/refresh", "/auth/logout")
                         .permitAll()
                         // the maintainer's second sign-in step: guarded by the mfa_pending cookie
                         // (checked in MfaController) instead of a session; CSRF still applies

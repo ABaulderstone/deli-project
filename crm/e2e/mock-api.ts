@@ -19,6 +19,7 @@ export const editor: CurrentUserResponse = {
   id: "8f6f3a64-0d55-4e3e-9a4c-5d7a2a1d9c11",
   email: "editor@deli.dev",
   recoveryEmail: null,
+  recoveryEmailVerified: false,
   name: "Dev Editor",
   role: "EDITOR",
   active: true,

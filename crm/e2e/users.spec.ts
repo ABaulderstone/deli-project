@@ -11,6 +11,7 @@ const person = (
   id,
   email: `${id}@deli.dev`,
   recoveryEmail: null,
+  recoveryEmailVerified: false,
   name,
   role,
   active: true,

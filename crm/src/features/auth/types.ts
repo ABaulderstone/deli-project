@@ -6,6 +6,8 @@ export interface CurrentUserResponse {
   id: string;
   email: string;
   recoveryEmail: string | null;
+  /** its owner followed the emailed link; "Forgot password?" only uses a confirmed one */
+  recoveryEmailVerified: boolean;
   name: string;
   role: Role;
   active: boolean;

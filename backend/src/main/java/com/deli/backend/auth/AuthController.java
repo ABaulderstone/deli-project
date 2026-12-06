@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.deli.backend.auth.dtos.ConfirmRecoveryEmailRequest;
 import com.deli.backend.auth.dtos.ForgotPasswordRequest;
 import com.deli.backend.auth.dtos.LoginRequest;
 import com.deli.backend.auth.dtos.LoginResponse;
@@ -19,6 +20,7 @@ import com.deli.backend.auth.mfa.MfaService;
 import com.deli.backend.auth.dtos.ResetPasswordRequest;
 import com.deli.backend.common.exceptions.InvalidCredentialsException;
 import com.deli.backend.common.exceptions.InvalidTokenException;
+import com.deli.backend.user.RecoveryEmailService;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.entities.User;
 
@@ -37,11 +39,13 @@ public class AuthController {
     private final AuthCookies cookies;
     private final MfaService mfaService;
     private final MfaPendingTokens pendingTokens;
+    private final RecoveryEmailService recoveryEmailService;
 
     public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
             RefreshTokenService refreshTokenService, UserService userService,
             PasswordResetService passwordResetService, AuthCookies cookies, MfaService mfaService,
-            MfaPendingTokens pendingTokens) {
+            MfaPendingTokens pendingTokens, RecoveryEmailService recoveryEmailService) {
+        this.recoveryEmailService = recoveryEmailService;
         this.cookies = cookies;
         this.mfaService = mfaService;
         this.pendingTokens = pendingTokens;
@@ -141,5 +145,15 @@ public class AuthController {
     public ResponseEntity<Void> resetPassword(@RequestBody @Valid ResetPasswordRequest body) {
         passwordResetService.resetPassword(body);
         return ResponseEntity.ok().build();
+    }
+
+    /**
+     * The link emailed to a new recovery email. Anonymous (the owner may never sign in from that
+     * mailbox's device); the token is the proof. A bad, used or expired link is 401 invalid-token.
+     */
+    @PostMapping("/confirm-recovery-email")
+    public ResponseEntity<Void> confirmRecoveryEmail(@RequestBody @Valid ConfirmRecoveryEmailRequest body) {
+        recoveryEmailService.confirm(body.token());
+        return ResponseEntity.noContent().build();
     }
 }

@@ -1,5 +1,6 @@
 import {
   faEnvelope,
+  faEnvelopeCircleCheck,
   faKey,
   faPen,
   faUserCheck,
@@ -13,7 +14,11 @@ import type { User } from "../../types";
 import { userActions } from "../../utils/user-permissions";
 
 export type UserAction =
-  "edit" | "toggle-active" | "resend-invite" | "send-reset";
+  | "edit"
+  | "toggle-active"
+  | "resend-invite"
+  | "send-reset"
+  | "resend-recovery-confirmation";
 
 interface UserListProps {
   /** sorted by the backend (name) */
@@ -47,6 +52,12 @@ export default function UserList({
                 {self && <span className="text-body font-normal"> (you)</span>}
               </p>
               <p className="truncate text-xs">{user.email}</p>
+              {user.recoveryEmail && (
+                <p className="truncate text-xs">
+                  Recovery: {user.recoveryEmail}
+                  {!user.recoveryEmailVerified && " (not confirmed)"}
+                </p>
+              )}
             </div>
             <span className="text-xs">
               {user.role === "MAINTAINER"
@@ -72,6 +83,13 @@ export default function UserList({
                   icon={faEnvelope}
                   label={`Resend invite to ${user.name}`}
                   onClick={() => onAction("resend-invite", user)}
+                />
+              )}
+              {actions.resendRecoveryConfirmation && (
+                <IconButton
+                  icon={faEnvelopeCircleCheck}
+                  label={`Resend the recovery email confirmation to ${user.name}`}
+                  onClick={() => onAction("resend-recovery-confirmation", user)}
                 />
               )}
               {actions.sendPasswordReset && (

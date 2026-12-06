@@ -10,6 +10,7 @@ import {
   logout,
   requestPasswordReset,
   resetPassword,
+  confirmRecoveryEmail,
 } from "../api/auth-api";
 import type { CurrentUser } from "../types";
 
@@ -127,4 +128,8 @@ export function useResetPassword() {
       newPassword: string;
     }) => resetPassword(token, newPassword),
   });
+}
+
+export function useConfirmRecoveryEmail() {
+  return useMutation({ mutationFn: confirmRecoveryEmail });
 }

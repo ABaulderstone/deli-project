@@ -81,13 +81,24 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void requestReset_useRecoveryEmail_sendsToRecoveryAddress() {
+    void requestReset_useConfirmedRecoveryEmail_sendsToRecoveryAddress() {
         testUser.setRecoveryEmail("recovery@deli.com");
+        testUser.setRecoveryEmailVerifiedAt(java.time.Instant.now());
         when(userService.findByEmail("user@deli.com")).thenReturn(Optional.of(testUser));
 
         passwordResetService.requestReset(new ForgotPasswordRequest("user@deli.com", true));
 
         verify(emailService).sendPasswordResetEmail(eq("recovery@deli.com"), anyString());
+    }
+
+    @Test
+    void requestReset_recoveryEmailNotConfirmed_fallsBackToPrimary() {
+        testUser.setRecoveryEmail("recovery@deli.com");
+        when(userService.findByEmail("user@deli.com")).thenReturn(Optional.of(testUser));
+
+        passwordResetService.requestReset(new ForgotPasswordRequest("user@deli.com", true));
+
+        verify(emailService).sendPasswordResetEmail(eq("user@deli.com"), anyString());
     }
 
     @Test

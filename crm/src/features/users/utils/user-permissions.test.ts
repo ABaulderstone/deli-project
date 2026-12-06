@@ -13,6 +13,7 @@ const user = (role: Role, overrides: Partial<User> = {}): User => ({
   id: `u-${++next}`,
   email: `${role.toLowerCase()}${next}@deli.dev`,
   recoveryEmail: null,
+  recoveryEmailVerified: false,
   name: `${role} ${next}`,
   role,
   active: true,
@@ -41,6 +42,7 @@ describe("user permissions", () => {
       toggleActive: true,
       resendInvite: false,
       sendPasswordReset: true,
+      resendRecoveryConfirmation: false,
     });
   });
 
@@ -51,6 +53,7 @@ describe("user permissions", () => {
       toggleActive: true,
       resendInvite: false,
       sendPasswordReset: false,
+      resendRecoveryConfirmation: false,
     });
   });
 
@@ -68,6 +71,7 @@ describe("user permissions", () => {
       toggleActive: false,
       resendInvite: false,
       sendPasswordReset: false,
+      resendRecoveryConfirmation: false,
     });
   });
 
@@ -79,6 +83,36 @@ describe("user permissions", () => {
     expect(
       userActions(maintainer, user("EDITOR", { active: false })),
     ).toMatchObject({ resendInvite: false, sendPasswordReset: false });
+  });
+
+  it("offers to resend the recovery email confirmation only while it's unconfirmed, to whoever may edit", () => {
+    const admin = user("ADMIN");
+    const unconfirmed = { recoveryEmail: "home@example.org" };
+
+    expect(
+      userActions(admin, user("EDITOR", unconfirmed))
+        .resendRecoveryConfirmation,
+    ).toBe(true);
+    expect(
+      userActions(
+        admin,
+        user("EDITOR", { ...unconfirmed, recoveryEmailVerified: true }),
+      ).resendRecoveryConfirmation,
+    ).toBe(false);
+    expect(userActions(admin, user("EDITOR")).resendRecoveryConfirmation).toBe(
+      false,
+    );
+    expect(
+      userActions(admin, user("EDITOR", { ...unconfirmed, active: false }))
+        .resendRecoveryConfirmation,
+    ).toBe(false);
+    // not the support account's, but your own
+    expect(
+      userActions(admin, user("MAINTAINER", unconfirmed))
+        .resendRecoveryConfirmation,
+    ).toBe(false);
+    const me = user("ADMIN", unconfirmed);
+    expect(userActions(me, me).resendRecoveryConfirmation).toBe(true);
   });
 
   it("knows the only active admin", () => {

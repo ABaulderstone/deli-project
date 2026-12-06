@@ -71,7 +71,7 @@ class PostUsersIT extends IntegrationTestSuite {
         }
 
         @Test
-        void withARecoveryEmail_storesIt_butTheInviteGoesToTheSignInEmail() {
+        void withARecoveryEmail_storesItUnconfirmed_andEmailsEachAddressItsLink() {
             Map<String, Object> body = new java.util.HashMap<>(invite("sam@deli.test", "EDITOR"));
             body.put("recoveryEmail", " Sam.Home@Example.ORG ");
 
@@ -81,11 +81,16 @@ class PostUsersIT extends IntegrationTestSuite {
                     .then()
                     .statusCode(201)
                     .body(matchesJsonSchemaInClasspath("schemas/user.json"))
-                    .body("recoveryEmail", equalTo("sam.home@example.org"));
+                    .body("recoveryEmail", equalTo("sam.home@example.org"))
+                    .body("recoveryEmailVerified", equalTo(false));
 
             assertThat(userRepository.findByEmail("sam@deli.test").orElseThrow().getRecoveryEmail())
                     .isEqualTo("sam.home@example.org");
-            assertThat(Mailpit.latestRecipient()).isEqualTo("sam@deli.test");
+            // the invite to the sign-in email; the confirmation to the recovery email
+            assertThat(Mailpit.latestSubjectTo("sam@deli.test")).isEqualTo("You've been invited to Deli CRM");
+            assertThat(Mailpit.latestSubjectTo("sam.home@example.org"))
+                    .isEqualTo("Confirm your recovery email for Deli CRM");
+            assertThat(Mailpit.count()).isEqualTo(2);
         }
 
         @Test
@@ -95,7 +100,9 @@ class PostUsersIT extends IntegrationTestSuite {
                     .when().post(ENDPOINT)
                     .then()
                     .statusCode(201)
-                    .body("recoveryEmail", equalTo(null));
+                    .body("recoveryEmail", equalTo(null))
+                    .body("recoveryEmailVerified", equalTo(false));
+            assertThat(Mailpit.count()).isEqualTo(1); // just the invite
         }
 
         @Test

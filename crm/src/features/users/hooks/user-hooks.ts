@@ -4,6 +4,7 @@ import {
   getUsers,
   inviteUser,
   resendInvite,
+  resendRecoveryEmailConfirmation,
   sendPasswordReset,
   updateUser,
 } from "../api/user-api";
@@ -43,4 +44,8 @@ export function useResendInvite() {
 
 export function useSendPasswordReset() {
   return useMutation({ mutationFn: sendPasswordReset });
+}
+
+export function useResendRecoveryEmailConfirmation() {
+  return useMutation({ mutationFn: resendRecoveryEmailConfirmation });
 }

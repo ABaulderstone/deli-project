@@ -6,6 +6,7 @@ const original: User = {
   id: "u-1",
   email: "sam@deli.dev",
   recoveryEmail: null,
+  recoveryEmailVerified: false,
   name: "Sam",
   role: "EDITOR",
   active: true,

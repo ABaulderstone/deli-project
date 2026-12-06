@@ -46,6 +46,10 @@ export default function ForgotPasswordForm({
           />
         )}
       />
+      <p className="-mt-2 text-xs">
+        Only if you&rsquo;ve confirmed your recovery email. Otherwise the link
+        goes to your sign-in email.
+      </p>
       <Button type="submit" disabled={submitting}>
         {submitting ? "Sending…" : "Send reset link"}
       </Button>

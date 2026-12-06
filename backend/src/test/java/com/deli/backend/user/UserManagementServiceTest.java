@@ -43,6 +43,8 @@ class UserManagementServiceTest {
     private PasswordResetService passwordResets;
     @Mock
     private RefreshTokenService refreshTokens;
+    @Mock
+    private RecoveryEmailService recoveryEmails;
 
     @InjectMocks
     private UserManagementService service;
@@ -99,13 +101,26 @@ class UserManagementServiceTest {
     }
 
     @Test
-    void invite_withARecoveryEmail_storesIt() {
-        when(userService.createInvited(any(), any(), any(), any())).thenReturn(user(Role.EDITOR));
+    void invite_withARecoveryEmail_storesIt_andEmailsAConfirmation() {
+        User invited = user(Role.EDITOR);
+        invited.setRecoveryEmail("x.personal@example.org");
+        when(userService.createInvited(any(), any(), any(), any())).thenReturn(invited);
 
         service.invite(actor(user(Role.ADMIN)),
                 new InviteUserRequest("X", "x@deli.test", "EDITOR", " X.Personal@Example.org "));
 
         verify(userService).createInvited("x@deli.test", "X", Role.EDITOR, "x.personal@example.org");
+        verify(passwordResets).sendInvite(invited);
+        verify(recoveryEmails).sendConfirmation(invited);
+    }
+
+    @Test
+    void invite_withoutARecoveryEmail_sendsNoConfirmation() {
+        when(userService.createInvited(any(), any(), any(), any())).thenReturn(user(Role.EDITOR));
+
+        service.invite(actor(user(Role.ADMIN)), new InviteUserRequest("X", "x@deli.test", "EDITOR", null));
+
+        verify(recoveryEmails, never()).sendConfirmation(any());
     }
 
     @Test
@@ -254,9 +269,87 @@ class UserManagementServiceTest {
 
         service.update(admin, editor.getId(), new UpdateUserRequest(null, null, null, null, "Home@Example.org"));
         assertThat(editor.getRecoveryEmail()).isEqualTo("home@example.org");
+        verify(recoveryEmails).sendConfirmation(editor);
 
         service.update(admin, editor.getId(), new UpdateUserRequest(null, null, null, null, " "));
         assertThat(editor.getRecoveryEmail()).isNull();
+        verify(recoveryEmails).sendConfirmation(editor); // still only the once
+    }
+
+    @Test
+    void update_aNewRecoveryEmail_isUnconfirmedUntilFollowed() {
+        User editor = user(Role.EDITOR);
+        editor.setRecoveryEmail("old@example.org");
+        editor.setRecoveryEmailVerifiedAt(Instant.now());
+        stored(editor);
+
+        service.update(actor(user(Role.ADMIN)), editor.getId(),
+                new UpdateUserRequest(null, null, null, null, "new@example.org"));
+
+        assertThat(editor.isRecoveryEmailVerified()).isFalse();
+        verify(recoveryEmails).sendConfirmation(editor);
+    }
+
+    @Test
+    void update_theSameRecoveryEmailInAnotherCase_staysConfirmed_andSendsNothing() {
+        User editor = user(Role.EDITOR);
+        editor.setRecoveryEmail("home@example.org");
+        editor.setRecoveryEmailVerifiedAt(Instant.now());
+        stored(editor);
+
+        service.update(actor(user(Role.ADMIN)), editor.getId(),
+                new UpdateUserRequest(null, null, null, null, "HOME@example.org"));
+
+        assertThat(editor.isRecoveryEmailVerified()).isTrue();
+        verify(recoveryEmails, never()).sendConfirmation(any());
+    }
+
+    // --- resending the recovery email confirmation
+
+    @Test
+    void resendRecoveryEmailConfirmation_forAnUnconfirmedEditor_sendsIt() {
+        User editor = user(Role.EDITOR);
+        editor.setRecoveryEmail("home@example.org");
+        stored(editor);
+
+        service.resendRecoveryEmailConfirmation(actor(user(Role.ADMIN)), editor.getId());
+
+        verify(recoveryEmails).sendConfirmation(editor);
+    }
+
+    @Test
+    void resendRecoveryEmailConfirmation_withoutOne_orAlreadyConfirmed_isAConflict() {
+        User none = user(Role.EDITOR);
+        none.setRecoveryEmail(null);
+        stored(none);
+        User confirmed = user(Role.EDITOR);
+        confirmed.setRecoveryEmail("home@example.org");
+        confirmed.setRecoveryEmailVerifiedAt(Instant.now());
+        stored(confirmed);
+        AuthenticatedUser admin = actor(user(Role.ADMIN));
+
+        assertThatThrownBy(() -> service.resendRecoveryEmailConfirmation(admin, none.getId()))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("no recovery email");
+        assertThatThrownBy(() -> service.resendRecoveryEmailConfirmation(admin, confirmed.getId()))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("already confirmed");
+        verify(recoveryEmails, never()).sendConfirmation(any());
+    }
+
+    @Test
+    void resendRecoveryEmailConfirmation_adminForAnotherAdmin_isForbidden_butForThemselves_isAllowed() {
+        User other = user(Role.ADMIN);
+        other.setRecoveryEmail("other@example.org");
+        stored(other);
+        User self = user(Role.ADMIN);
+        self.setRecoveryEmail("me@example.org");
+        stored(self);
+
+        assertThatThrownBy(() -> service.resendRecoveryEmailConfirmation(actor(self), other.getId()))
+                .isInstanceOf(ForbiddenException.class);
+        service.resendRecoveryEmailConfirmation(actor(self), self.getId());
+
+        verify(recoveryEmails).sendConfirmation(self);
+        verify(recoveryEmails, never()).sendConfirmation(other);
     }
 
     @Test

@@ -38,7 +38,8 @@ public class PasswordResetService {
 
     public void requestReset(ForgotPasswordRequest data) {
         userService.findByEmail(data.email()).ifPresent(user -> {
-            String destinationEmail = data.useRecoveryEmail() && user.getRecoveryEmail() != null
+            // only a confirmed recovery email: an unconfirmed one may be a typo, or someone else's
+            String destinationEmail = data.useRecoveryEmail() && user.isRecoveryEmailVerified()
                     ? user.getRecoveryEmail()
                     : user.getEmail();
             emailService.sendPasswordResetEmail(destinationEmail, issueToken(user, TOKEN_TTL));

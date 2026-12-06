@@ -42,3 +42,7 @@ export const requestPasswordReset = (values: ForgotPasswordFormValues) =>
 
 export const resetPassword = (token: string, newPassword: string) =>
   api.post<void>("/auth/reset-password", { token, newPassword });
+
+/** The link emailed to a new recovery email (anonymous; 401 invalid-token if bad, used or expired). */
+export const confirmRecoveryEmail = (token: string) =>
+  api.post<void>("/auth/confirm-recovery-email", { token });

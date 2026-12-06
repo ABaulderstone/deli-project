@@ -67,7 +67,7 @@ export default function UserForm({
         label="Recovery email (optional)"
         type="email"
         autoComplete="off"
-        hint="A second address, e.g. personal, where “Forgot password?” can send a reset link if they lose access to the first."
+        hint="A second address, e.g. personal, for password resets if they lose access to the first. We'll email it a link to confirm it, and it's only used once confirmed."
         error={errors.recoveryEmail?.message}
         {...register("recoveryEmail")}
       />

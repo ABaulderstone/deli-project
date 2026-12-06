@@ -5,9 +5,13 @@ import { useCurrentUser } from "../../features/auth/hooks/auth-hooks";
 import type { CurrentUser } from "../../features/auth/types";
 import EditUserDialog from "../../features/users/components/EditUserDialog/EditUserDialog";
 import InviteUserDialog from "../../features/users/components/InviteUserDialog/InviteUserDialog";
-import SendUserEmailDialog from "../../features/users/components/SendUserEmailDialog/SendUserEmailDialog";
+import SendUserEmailDialog, {
+  type UserEmailKind,
+} from "../../features/users/components/SendUserEmailDialog/SendUserEmailDialog";
 import ToggleUserActiveDialog from "../../features/users/components/ToggleUserActiveDialog/ToggleUserActiveDialog";
-import UserList from "../../features/users/components/UserList/UserList";
+import UserList, {
+  type UserAction,
+} from "../../features/users/components/UserList/UserList";
 import { useUsers } from "../../features/users/hooks/user-hooks";
 import type { User } from "../../features/users/types";
 import {
@@ -27,8 +31,19 @@ type ModalState =
   | { type: "invite" }
   | { type: "edit"; user: User }
   | { type: "toggle-active"; user: User }
-  | { type: "resend-invite"; user: User }
-  | { type: "send-reset"; user: User };
+  | { type: "send-email"; kind: UserEmailKind; user: User };
+
+const emailKinds: Partial<Record<UserAction, UserEmailKind>> = {
+  "resend-invite": "invite",
+  "send-reset": "reset",
+  "resend-recovery-confirmation": "recovery-confirmation",
+};
+
+const emailTitles: Record<UserEmailKind, string> = {
+  invite: "Resend invite?",
+  reset: "Send password reset?",
+  "recovery-confirmation": "Resend recovery email confirmation?",
+};
 
 export default function UsersPage() {
   const { data: currentUser } = useCurrentUser();
@@ -93,7 +108,14 @@ function ManageUsers({ currentUser }: { currentUser: CurrentUser }) {
         <UserList
           users={users.data}
           currentUser={currentUser}
-          onAction={(type, user) => setModal({ type, user })}
+          onAction={(action, user) => {
+            const kind = emailKinds[action];
+            if (kind) {
+              setModal({ type: "send-email", kind, user });
+            } else if (action === "edit" || action === "toggle-active") {
+              setModal({ type: action, user });
+            }
+          }}
         />
       )}
 
@@ -135,18 +157,14 @@ function ManageUsers({ currentUser }: { currentUser: CurrentUser }) {
         )}
       </Modal>
       <Modal
-        title={
-          modal?.type === "resend-invite"
-            ? "Resend invite?"
-            : "Send password reset?"
-        }
-        open={modal?.type === "resend-invite" || modal?.type === "send-reset"}
+        title={modal?.type === "send-email" ? emailTitles[modal.kind] : ""}
+        open={modal?.type === "send-email"}
         onClose={close}
       >
-        {(modal?.type === "resend-invite" || modal?.type === "send-reset") && (
+        {modal?.type === "send-email" && (
           <SendUserEmailDialog
             user={modal.user}
-            kind={modal.type === "resend-invite" ? "invite" : "reset"}
+            kind={modal.kind}
             onDone={close}
           />
         )}

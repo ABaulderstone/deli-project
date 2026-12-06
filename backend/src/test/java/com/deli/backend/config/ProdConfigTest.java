@@ -43,6 +43,8 @@ class ProdConfigTest {
         assertThat(env.getProperty("app.cookies.secure")).isEqualTo("true");
         assertThat(env.getProperty("app.frontend.reset-password-url"))
                 .isEqualTo("https://crm.example.org/reset-password");
+        assertThat(env.getProperty("app.frontend.confirm-recovery-email-url"))
+                .isEqualTo("https://crm.example.org/confirm-recovery-email");
         assertThat(env.getProperty("app.mail.from")).isEqualTo("no-reply@example.org");
         assertThat(env.getProperty("app.problems.base-uri")).isEqualTo("https://api.example.org/problems/");
     }
@@ -54,6 +56,7 @@ class ProdConfigTest {
         envVars.put("CORS_ALLOWED_ORIGINS", "https://admin.other.net,https://crm.example.org");
         envVars.put("CSRF_COOKIE_DOMAIN", "other.net");
         envVars.put("FRONTEND_RESET_PASSWORD_URL", "https://admin.other.net/reset");
+        envVars.put("FRONTEND_CONFIRM_RECOVERY_EMAIL_URL", "https://admin.other.net/confirm");
         envVars.put("MAIL_FROM", "hello@other.net");
         envVars.put("PROBLEMS_BASE_URI", "https://docs.other.net/problems/");
         StandardEnvironment env = prodEnvironment(envVars);
@@ -62,6 +65,8 @@ class ProdConfigTest {
                 .isEqualTo("https://admin.other.net,https://crm.example.org");
         assertThat(env.getProperty("app.cookies.csrf-domain")).isEqualTo("other.net");
         assertThat(env.getProperty("app.frontend.reset-password-url")).isEqualTo("https://admin.other.net/reset");
+        assertThat(env.getProperty("app.frontend.confirm-recovery-email-url"))
+                .isEqualTo("https://admin.other.net/confirm");
         assertThat(env.getProperty("app.mail.from")).isEqualTo("hello@other.net");
         assertThat(env.getProperty("app.problems.base-uri")).isEqualTo("https://docs.other.net/problems/");
     }
@@ -113,7 +118,7 @@ class ProdConfigTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "app.cors.allowed-origins", "app.cookies.csrf-domain", "app.frontend.reset-password-url",
-            "app.mail.from", "app.problems.base-uri" })
+            "app.frontend.confirm-recovery-email-url", "app.mail.from", "app.problems.base-uri" })
     void missingSiteDomain_failsInsteadOfFallingBack(String property) throws IOException {
         StandardEnvironment env = prodEnvironment(Map.of());
 

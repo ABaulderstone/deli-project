@@ -34,6 +34,7 @@ app:
   # shipping a wrong origin, cookie domain or link.
   frontend:
     reset-password-url: ${FRONTEND_RESET_PASSWORD_URL:https://crm.${SITE_DOMAIN}/reset-password}
+    confirm-recovery-email-url: ${FRONTEND_CONFIRM_RECOVERY_EMAIL_URL:https://crm.${SITE_DOMAIN}/confirm-recovery-email}
   cookies:
     secure: true
     # parent domain, so crm.<domain> can read the XSRF-TOKEN cookie set by api.<domain>

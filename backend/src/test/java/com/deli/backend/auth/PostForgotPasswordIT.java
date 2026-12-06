@@ -13,6 +13,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import com.deli.backend.common.IntegrationTestSuite;
 import com.deli.backend.common.Mailpit;
 import com.deli.backend.common.TestFixture;
+import com.deli.backend.common.factory.user.UserFactoryOptions;
 import com.deli.backend.user.entities.User;
 
 class PostForgotPasswordIT extends IntegrationTestSuite {
@@ -45,6 +46,33 @@ class PostForgotPasswordIT extends IntegrationTestSuite {
                     .statusCode(200);
 
             assertThat(Mailpit.latestRecipient()).isEqualTo(user.getEmail());
+        }
+
+        @Test
+        void useRecoveryEmail_whenConfirmed_sendsItThere() {
+            User user = getTestFixture().getUserFactory().create(UserFactoryOptions.builder()
+                    .recoveryEmail("confirmed@home.example").recoveryEmailVerified(true).build());
+
+            spec().withCsrf().build()
+                    .body(Map.of("email", user.getEmail(), "useRecoveryEmail", true))
+                    .when().post(ENDPOINT)
+                    .then().statusCode(200);
+
+            assertThat(Mailpit.latestRecipient()).isEqualTo("confirmed@home.example");
+        }
+
+        @Test
+        void useRecoveryEmail_whenNotConfirmed_sendsToTheSignInEmailInstead() {
+            User user = getTestFixture().getUserFactory().create(UserFactoryOptions.builder()
+                    .recoveryEmail("unconfirmed@home.example").recoveryEmailVerified(false).build());
+
+            spec().withCsrf().build()
+                    .body(Map.of("email", user.getEmail(), "useRecoveryEmail", true))
+                    .when().post(ENDPOINT)
+                    .then().statusCode(200);
+
+            assertThat(Mailpit.latestRecipient()).isEqualTo(user.getEmail());
+            assertThat(Mailpit.countTo("unconfirmed@home.example")).isZero();
         }
     }
 
