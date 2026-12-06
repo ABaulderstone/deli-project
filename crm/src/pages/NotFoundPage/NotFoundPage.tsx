@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import PageHeader from "../../ui/components/PageHeader/PageHeader";
+import { textLinkClasses } from "../../ui/styles/link";
 
 export default function NotFoundPage() {
   return (
@@ -8,10 +9,7 @@ export default function NotFoundPage() {
         title="Page not found"
         description="There's nothing at this address."
       />
-      <Link
-        to="/"
-        className="text-accent focus-visible:ring-accent/40 rounded text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-      >
+      <Link to="/" className={textLinkClasses}>
         Back to the dashboard
       </Link>
     </>

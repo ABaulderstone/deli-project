@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockApi } from "./mock-api";
+import { json, mockApi } from "./mock-api";
 
 test.describe("app shell", () => {
   test("renders the dashboard with primary navigation", async ({ page }) => {
@@ -25,7 +25,7 @@ test.describe("app shell", () => {
   test("navigates between sections and updates the URL and active link", async ({
     page,
   }) => {
-    await mockApi(page);
+    (await mockApi(page)).on("GET", "/products", json([]));
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Primary" });
 
@@ -42,7 +42,7 @@ test.describe("app shell", () => {
   });
 
   test("deep links and browser history work", async ({ page }) => {
-    await mockApi(page);
+    (await mockApi(page)).on("GET", "/products", json([]));
     await page.goto("/products");
     await expect(
       page.getByRole("heading", { level: 1, name: "Products" }),
@@ -77,7 +77,7 @@ test.describe("app shell", () => {
   test("on a phone-width screen the navigation is still reachable", async ({
     page,
   }) => {
-    await mockApi(page);
+    (await mockApi(page)).on("GET", "/products", json([]));
     await page.setViewportSize({ width: 375, height: 740 });
     await page.goto("/");
 
