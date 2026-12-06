@@ -35,9 +35,11 @@ app/
   router.ts              # createBrowserRouter(routes)
   navigation.ts          # primary nav items, in order
   AppShell/              # signed-in layout: header, nav (sidebar ≥ md, bar below), <Outlet/>
-lib/                     # cross-cutting, framework-light: query-client, form-errors, utils
+  UnsavedChangesPrompt/  # "Discard changes?" on in-app navigation + the browser's beforeunload prompt
+lib/                     # cross-cutting, framework-light: query-client, form-errors, slugify, utils
   api/                   #   client.ts (the only way to call the API), api-error, auth-events, locks, cookies
 ui/components/<Comp>/    # the design system: Comp.tsx + Comp.stories.tsx + Comp.test.tsx
+ui/styles/               # shared class strings that aren't components (e.g. textLinkClasses)
 features/<feature>/      # (from Phase 3) everything for one domain area
   api/                   #   <feature>-api.ts, <feature>-mappers.ts (+ tests)
   hooks/                 #   <feature>-hooks.ts: TanStack Query wrappers and query keys
@@ -46,6 +48,7 @@ features/<feature>/      # (from Phase 3) everything for one domain area
 pages/<Page>/            # route components: compose features and ui, little logic of their own
 test/test-utils.tsx      # renderRoute(path): the real route tree in a memory router + fresh QueryClient
 test/mock-fetch.ts       # mockFetch(routes), respond.json/empty/problem, signedIn(), signedOut(), editor
+test/product-fixtures.ts # categoryResponse/productResponse/variantResponse builders for page tests
 ```
 
 Imports are relative (no path aliases), matching the reference project.
@@ -53,7 +56,7 @@ Imports are relative (no path aliases), matching the reference project.
 ## Conventions
 
 - **Components:** one component per folder, `export default function Comp`. Props are an `interface CompProps`. Extend native element props with `Omit<ComponentProps<"button">, "className">` rather than allowing `className` overrides. Variants are `Record<Variant, string>` class maps.
-- **UI kit first.** Pages and features use `ui/components` (Button, IconButton, Modal, Alert, Spinner, Switch, Badge, PageHeader, Form/Input/Select/TextArea/FieldGroup; `Input` takes an optional `hint`, announced with the field) instead of raw styled elements. New reusable pieces go in `ui/components` with a story and a test.
+- **UI kit first.** Pages and features use `ui/components` (Button, ButtonLink, IconButton, Modal, Alert, Spinner, Switch, Badge, PageHeader, Form/Input/Select/TextArea/FieldGroup; `Input` takes an optional `hint`, announced with the field) instead of raw styled elements. Use **`ButtonLink`** (a real `<Link>` styled by `Button/button-styles.ts`) for navigation that looks like a button, and `Button` for actions. New reusable pieces go in `ui/components` with a story and a test.
 - **Accessibility is part of the component contract:** labels are tied to inputs (`useId`), errors set `aria-invalid` and `aria-describedby`, icon-only buttons need a `label`, and status messages use `role="status"`/`"alert"`. Tests query by role and label, so this is enforced by the tests.
 - **Routing:**
   - add routes in `app/routes.tsx`
@@ -88,8 +91,15 @@ Imports are relative (no path aliases), matching the reference project.
   - `Modal` focuses the first `[data-autofocus]` element when it opens, and only renders its children while open, so a reopened form starts fresh
   - mutations invalidate the feature's query key; the list is refetched rather than patched locally, because the server owns ordering and generated values (like slugs)
   - map known API conflicts onto the field they concern (e.g. `applyCategoryErrors`: 409 → `slug`) before falling back to `applyServerErrors`
-- **Decimals are strings end to end** (`"12.50"`): wire types, form values and display. Never `parseFloat` for arithmetic. If a calculation is needed (e.g. a margin), work in integer cents.
-- **Wholesale price** may be shown in the CRM (it's staff-only), but never put it anywhere that ends up on the storefront.
+- **Long forms get their own page** instead of a modal (products: `pages/NewProductPage`, after save → `pages/ProductPage`):
+  - the page owns `useForm` and the mutation; the form component stays presentational
+  - wrap it in `<UnsavedChangesPrompt when={isDirty && !saved} />`. After a successful save, store the result in state and **navigate in an effect**, not in the mutation's `onSuccess`: the blocker only sees `when=false` after that re-render
+  - seed the detail query from the create response (`setQueryData`) so the next page shows without a second request
+  - Save stays disabled from submit until the navigation, so a double click can't create two
+- **Dynamic rows** (`useFieldArray`, see `ProductForm`): key rows by `field.id`, never the index; removing a row offers Undo (`insert` back at its index) instead of a confirmation; reorder with `move`; give each row a `<fieldset>` whose first child is a `<legend>` (it names the group, so tests can use `getByRole("group", { name: "Variant 2" })`); stop Enter in row inputs from submitting the form.
+- **Cross-feature cache:** when another feature's responses embed your data, invalidate its key too (category writes invalidate `["products"]`, because products embed the category's name). Keep such keys in a small `hooks/query-keys.ts` so features don't import each other's hooks.
+- **Decimals are strings end to end** (`"12.50"`): wire types, form values and display. Never `parseFloat` for arithmetic. If a calculation is needed (e.g. a margin), work in integer cents (`features/products/utils/decimal.ts`: `toCents`, `marginPercent`, `normalizeMoney` for tidying on blur).
+- **Prices** (`price` and `wholesalePrice`) are optional (`null` in responses) and staff-only. Show them in the CRM, but never put them anywhere that ends up on the storefront (the client doesn't publish prices).
 
 ## Testing
 

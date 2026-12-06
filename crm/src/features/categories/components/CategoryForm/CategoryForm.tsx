@@ -5,7 +5,7 @@ import FieldGroup from "../../../../ui/components/Form/FieldGroup/FieldGroup";
 import Form from "../../../../ui/components/Form/Form";
 import Input from "../../../../ui/components/Form/Input/Input";
 import Switch from "../../../../ui/components/Switch/Switch";
-import { slugify } from "../../utils/slugify";
+import { slugify } from "../../../../lib/slugify";
 import type { CategoryFormValues } from "./schema";
 
 interface CategoryFormProps {

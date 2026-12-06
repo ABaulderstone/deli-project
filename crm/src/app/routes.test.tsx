@@ -47,7 +47,7 @@ describe("routes", () => {
     });
 
     it("navigates between sections from the nav", async () => {
-      mockFetch(signedIn());
+      mockFetch({ ...signedIn(), "GET /products": respond.json(200, []) });
       const { user, router } = renderRoute("/");
 
       await user.click(
@@ -72,7 +72,7 @@ describe("routes", () => {
     });
 
     it("sends a signed-in visitor on /login straight to the app", async () => {
-      mockFetch(signedIn());
+      mockFetch({ ...signedIn(), "GET /products": respond.json(200, []) });
       const { router } = renderRoute("/login?next=%2Fproducts");
 
       expect(await heading("Products")).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("routes", () => {
 
   describe("session changes", () => {
     it("returns to /login when the session ends in any tab", async () => {
-      mockFetch(signedIn());
+      mockFetch({ ...signedIn(), "GET /products": respond.json(200, []) });
       const { router } = renderRoute("/products");
       expect(await heading("Products")).toBeInTheDocument();
 

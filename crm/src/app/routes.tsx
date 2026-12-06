@@ -7,7 +7,9 @@ import DashboardPage from "../pages/DashboardPage/DashboardPage";
 import ErrorPage from "../pages/ErrorPage/ErrorPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage/ForgotPasswordPage";
 import LoginPage from "../pages/LoginPage/LoginPage";
+import NewProductPage from "../pages/NewProductPage/NewProductPage";
 import NotFoundPage from "../pages/NotFoundPage/NotFoundPage";
+import ProductPage from "../pages/ProductPage/ProductPage";
 import ProductsPage from "../pages/ProductsPage/ProductsPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage/ResetPasswordPage";
 
@@ -38,6 +40,8 @@ export const routes: RouteObject[] = [
               { index: true, element: <DashboardPage /> },
               { path: "categories", element: <CategoriesPage /> },
               { path: "products", element: <ProductsPage /> },
+              { path: "products/new", element: <NewProductPage /> },
+              { path: "products/:id", element: <ProductPage /> },
               { path: "*", element: <NotFoundPage /> },
             ],
           },
