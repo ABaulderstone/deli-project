@@ -12,17 +12,22 @@ This file holds what applies across both: the deployment layout, the API contrac
 
 ## Deployment
 
-Planned production layout. All three are publicly reachable, and staff access is protected by login.
+Planned production layout, **Azure-native**. All three are publicly reachable, and staff access is protected by login.
 
 > **`deli.com` is a placeholder.** The real domain hasn't been chosen. Everywhere in these docs, read `deli.com` as "the site's domain". Code and config must **never** hard-code it: prod takes it from the `SITE_DOMAIN` env var (see "Configuration per environment" in `backend/CLAUDE.md`). Tests use `deli.test`.
 
-| Host | What | Talks to the API how |
-|------|------|----------------------|
-| `api.deli.com` | `backend/` | n/a |
-| `crm.deli.com` | `crm/` (React + react-hook-form staff app) | From the browser, with cookie auth (JWT cookies + CSRF) and CORS credentials |
-| `deli.com` | Astro static storefront, built on hosted CI (not in this repo yet) | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
+| Host | What | Runs on | Talks to the API how |
+|------|------|---------|----------------------|
+| `api.deli.com` | `backend/` | Azure Container Apps (scales to zero), Azure SQL Database serverless (auto-pause) | n/a |
+| `crm.deli.com` | `crm/` (React + react-hook-form staff app) | Azure Static Web Apps | From the browser, with cookie auth (JWT cookies + CSRF) and CORS credentials |
+| `deli.com` | Astro static storefront, built on hosted CI (not in this repo yet) | Azure Static Web Apps | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
+
+Also: Azure Blob Storage for product images (planned), and Azure Communication Services for email.
 
 Implications:
+- **Custom domains are required in every environment with a login.** Default Azure hostnames break the cookie design: `azurestaticapps.net` is a public suffix, so a CRM on its default host is cross-site to the API.
+- **Staging gets its own registrable domain** (not `staging.deli.com`), set through its own `SITE_DOMAIN`. Prod's CSRF cookie is scoped to `.deli.com`, so a staging subdomain would receive two `XSRF-TOKEN` cookies. Like `deli.com`, the staging domain is never hard-coded.
+- **Cold starts are expected.** After a quiet spell, the first request waits for the container to start and the database to resume (up to about 1–1.5 minutes). Only staff and the storefront build call the API, so customers never wait. The build must retry and use generous timeouts.
 - The CRM and the API are **same-site** (`deli.com`), so `SameSite=Strict` auth cookies still flow, but they are **cross-origin**. CORS must allow `https://crm.deli.com` with credentials.
 - The CSRF cookie is set by `api.deli.com`. JavaScript on `crm.deli.com` can only read it if the cookie is scoped to `.deli.com`, or if the token is exposed another way. Auth cookies (`access_token`, `refresh_token`) must stay **host-only** on `api.deli.com`, never `.deli.com`.
 - In local dev the CRM runs on `http://localhost:5173` and the API on `http://localhost:8080`. The backend's dev CORS origin and password-reset link both expect port 5173, so the CRM's dev server is pinned to it.

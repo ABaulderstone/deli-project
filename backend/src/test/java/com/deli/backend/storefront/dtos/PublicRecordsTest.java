@@ -21,7 +21,7 @@ import org.springframework.core.type.filter.AssignableTypeFilter;
 class PublicRecordsTest {
 
     private static final Pattern PRIVATE = Pattern.compile(
-            "(?i).*(price|wholesale|cost|margin|password|email|token).*|id|.*Id|active|createdAt|s3Key");
+            "(?i).*(price|wholesale|cost|margin|password|email|token).*|id|.*Id|active|createdAt|storageKey");
 
     private static List<Class<?>> publicRecords() throws ClassNotFoundException {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
@@ -53,7 +53,7 @@ class PublicRecordsTest {
     @Test
     void guardPatternCatchesTheFieldsItIsFor() {
         assertThat(List.of("price", "wholesalePrice", "costPrice", "marginPercent", "id", "productId", "active",
-                "createdAt", "s3Key")).allMatch(name -> PRIVATE.matcher(name).matches());
+                "createdAt", "storageKey")).allMatch(name -> PRIVATE.matcher(name).matches());
         assertThat(List.of("name", "slug", "label", "unitSize", "sortOrder", "description", "variants"))
                 .noneMatch(name -> PRIVATE.matcher(name).matches());
     }

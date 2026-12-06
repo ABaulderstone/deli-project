@@ -64,7 +64,7 @@ db-clear-dev:
 
 help:
 	@echo "Available targets:"
-	@echo "  up             - start dev infra (sql server, minio, mailpit)"
+	@echo "  up             - start dev infra (sql server, azurite, mailpit)"
 	@echo "  down           - stop dev infra"
 	@echo "  restart        - wipe volumes and restart infra clean"
 	@echo "  logs           - tail all container logs"

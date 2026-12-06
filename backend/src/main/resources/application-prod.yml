@@ -1,14 +1,24 @@
 spring:
   datasource:
-    url: jdbc:sqlserver://${DB_HOST}:${DB_PORT:1433};databaseName=${DB_NAME};encrypt=true
+    # Azure SQL Database (serverless, auto-pauses when idle). While it resumes (up to about a minute)
+    # new connections fail, so the timeouts below wait it out instead of failing fast.
+    url: jdbc:sqlserver://${DB_HOST}:${DB_PORT:1433};databaseName=${DB_NAME};encrypt=true;loginTimeout=30
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      connection-timeout: 90000 # a request waits out a resume instead of failing after the 30 s default
+      initialization-fail-timeout: 90000 # startup (Flyway) keeps retrying instead of crashing the container
+      # don't hold idle connections: an open session stops serverless SQL from auto-pausing
+      minimum-idle: 0
+      idle-timeout: 300000
 
   mail:
-    host: email-smtp.ap-southeast-2.amazonaws.com
+    # Azure Communication Services Email over SMTP (STARTTLS on 587). The username is an SMTP username
+    # created on the ACS resource for an Entra app; the password is that app's client secret.
+    host: ${MAIL_SMTP_HOST:smtp.azurecomm.net}
     port: 587
-    username: ${SES_SMTP_USER}
-    password: ${SES_SMTP_PASS}
+    username: ${MAIL_SMTP_USERNAME}
+    password: ${MAIL_SMTP_PASSWORD}
     properties:
       mail:
         smtp:
@@ -31,16 +41,24 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://crm.${SITE_DOMAIN}} # comma-separated when overriding
   mail:
+    # must be a sender address configured on the ACS verified domain
     from: ${MAIL_FROM:no-reply@${SITE_DOMAIN}}
   problems:
     base-uri: ${PROBLEMS_BASE_URI:https://api.${SITE_DOMAIN}/problems/}
   jwt:
     secret: ${JWT_SECRET}
-  s3:
-    endpoint: # empty — falls back to real AWS S3 default credential chain
-    region: ap-southeast-2
-    bucket: ${S3_BUCKET}
-    public-url-base: https://${CLOUDFRONT_DOMAIN}
+  storage:
+    # Azure Blob Storage, e.g. https://<account>.blob.core.windows.net. Prod authenticates with the
+    # container app's managed identity, so there is no connection string or key. Read by the
+    # product-image feature.
+    endpoint: ${STORAGE_BLOB_ENDPOINT}
+    public-container: ${STORAGE_PUBLIC_CONTAINER:product-images}
+    upload-container: ${STORAGE_UPLOAD_CONTAINER:uploads}
+
+server:
+  # TLS ends at the Container Apps ingress, which forwards X-Forwarded-Proto/-For. "native" lets
+  # Tomcat apply them only when the request comes from an internal (private-range) proxy address.
+  forward-headers-strategy: native
 
 logging:
   level:

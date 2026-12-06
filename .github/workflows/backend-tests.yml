@@ -53,14 +53,10 @@ jobs:
           DB_PASSWORD=CiPassword-123!
           DB_NAME=deli
           DB_NAME_TEST=deli_test
-          MINIO_ROOT_USER=ci-minio
-          MINIO_ROOT_PASSWORD=ci-minio-password
-          MINIO_BUCKET=deli-ci
           JWT_SECRET=ci-only-jwt-secret-at-least-32-bytes-long
           EOF
 
-      # Only the services the tests use — nothing talks to MinIO yet, and the
-      # minio/mc image can no longer be pulled anonymously from Docker Hub.
+      # Only the services the tests use: nothing talks to Azurite (Blob Storage) yet.
       - name: Start infrastructure
         run: docker compose up -d mssql mssql-init mailpit
 

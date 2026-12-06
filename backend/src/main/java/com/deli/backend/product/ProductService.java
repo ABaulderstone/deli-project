@@ -125,7 +125,7 @@ public class ProductService {
      * Deletes the product with its variants and image rows (JPA cascade, backed by
      * {@code ON DELETE CASCADE}).
      *
-     * <p>TODO: once images are uploaded to S3, delete their objects too (after the commit), or they
+     * <p>TODO: once images are uploaded to Blob Storage, delete their blobs too (after the commit), or they
      * become orphans. Once orders reference variants, ordered products must be deactivated instead.
      */
     @Transactional

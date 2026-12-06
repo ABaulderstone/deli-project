@@ -33,23 +33,17 @@ services:
       "IF DB_ID('${DB_NAME}') IS NULL CREATE DATABASE [${DB_NAME}];
        IF DB_ID('${DB_NAME_TEST}') IS NULL CREATE DATABASE [${DB_NAME_TEST}];"
 
-  minio:
-    image: minio/minio
-    container_name: deli-minio
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+  # Local stand-in for Azure Blob Storage (blob service only). Uses Azurite's well-known
+  # development account (devstoreaccount1), so there are no credentials to configure.
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    container_name: deli-azurite
     ports:
-      - '9000:9000' # S3 API
-      - '9001:9001' # web console
+      - '10000:10000' # Blob service
     volumes:
-      - minio_data:/data
-    command: server /data --console-address ":9001"
-    healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
-      interval: 5s
-      timeout: 5s
-      retries: 5
+      - azurite_data:/data
+    # --skipApiVersionCheck: newer Azure SDKs otherwise get rejected by an older Azurite image
+    command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000 --location /data --skipApiVersionCheck
 
   mailpit:
     image: axllent/mailpit
@@ -58,20 +52,6 @@ services:
       - '8025:8025' # web UI
       - '1025:1025' # SMTP
 
-  minio-init:
-    image: minio/mc
-    container_name: deli-minio-init
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD};
-      mc mb local/${MINIO_BUCKET} --ignore-existing;
-      mc anonymous set download local/${MINIO_BUCKET};
-      exit 0;
-      "
-
 volumes:
   mssql_data:
-  minio_data:
+  azurite_data:

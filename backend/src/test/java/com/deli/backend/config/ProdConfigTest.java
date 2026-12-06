@@ -66,6 +66,36 @@ class ProdConfigTest {
         assertThat(env.getProperty("app.problems.base-uri")).isEqualTo("https://docs.other.net/problems/");
     }
 
+    @Test
+    void azureHosting_mailDbAndProxySettings() throws IOException {
+        Map<String, Object> envVars = new HashMap<>();
+        envVars.put("SITE_DOMAIN", "example.org");
+        envVars.put("MAIL_SMTP_USERNAME", "acs-smtp-user");
+        envVars.put("MAIL_SMTP_PASSWORD", "entra-app-secret");
+        envVars.put("STORAGE_BLOB_ENDPOINT", "https://deliimages.blob.core.windows.net");
+        StandardEnvironment env = prodEnvironment(envVars);
+
+        // Azure Communication Services Email over SMTP
+        assertThat(env.getProperty("spring.mail.host")).isEqualTo("smtp.azurecomm.net");
+        assertThat(env.getProperty("spring.mail.port")).isEqualTo("587");
+        assertThat(env.getProperty("spring.mail.username")).isEqualTo("acs-smtp-user");
+        assertThat(env.getProperty("spring.mail.password")).isEqualTo("entra-app-secret");
+        assertThat(env.getProperty("spring.mail.properties.mail.smtp.starttls.enable")).isEqualTo("true");
+
+        // serverless Azure SQL: wait out an auto-pause resume, and don't hold sessions that keep it awake
+        assertThat(env.getProperty("spring.datasource.hikari.connection-timeout")).isEqualTo("90000");
+        assertThat(env.getProperty("spring.datasource.hikari.initialization-fail-timeout")).isEqualTo("90000");
+        assertThat(env.getProperty("spring.datasource.hikari.minimum-idle")).isEqualTo("0");
+
+        // TLS ends at the Container Apps ingress
+        assertThat(env.getProperty("server.forward-headers-strategy")).isEqualTo("native");
+
+        assertThat(env.getProperty("app.storage.endpoint")).isEqualTo("https://deliimages.blob.core.windows.net");
+        assertThat(env.getProperty("app.storage.public-container")).isEqualTo("product-images");
+        assertThat(env.getProperty("app.storage.upload-container")).isEqualTo("uploads");
+        assertThat(env.getProperty("app.storage.connection-string")).isNull(); // managed identity in prod
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "app.cors.allowed-origins", "app.cookies.csrf-domain", "app.frontend.reset-password-url",
             "app.mail.from", "app.problems.base-uri" })
