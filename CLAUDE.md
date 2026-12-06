@@ -57,6 +57,17 @@ Both sides must agree on these. The backend's implementation rules are in `backe
     - `POST /auth/mfa/verify` with `{ code }` (a 6-digit code, or a recovery code like `abcde-fghij`) signs in. A wrong code is `400` on `code`, and five in a row is **`429 too-many-attempts`** (15 minutes).
     - First sign-in: `POST /auth/mfa/setup` returns `{ secret, otpauthUri }` for a QR code. Then `POST /auth/mfa/confirm` with `{ code }` turns it on, signs in, and returns `{ recoveryCodes }` (10, shown once).
     - In the **dev profile only**, the code `000000` is also accepted. Staging and prod need a real code.
+  - **Users** (`/users`; admins and the maintainer, editors get `403 access-denied`). `UserResponse` is `{ id, email, recoveryEmail, name, role, active, invitePending, createdAt }`.
+    - `GET /users` lists everyone, including the support (maintainer) account and deactivated users.
+    - `POST /users` with `{ name, email, role }` **invites**: it creates the account (`invitePending: true`) and emails a link to choose a password (3 days; the CRM's reset-password page with `&welcome=1`).
+    - `PATCH /users/{id}` with `{ name?, email?, role?, active? }`.
+    - `POST /users/{id}/invite` resends a pending invite. `POST /users/{id}/password-reset` emails a reset link. Both return 204.
+    - **Rules:**
+      - **Admins** manage **editors**, and may only deactivate or reactivate the support account.
+      - **Only the maintainer** gives or removes ADMIN. **Nobody** can be given MAINTAINER.
+      - Nobody changes their own role or deactivates themselves (409), and the **last active admin** can't be demoted or deactivated (409).
+      - Users are deactivated, never deleted. Deactivating ends their sessions.
+      - A permission rule that isn't met is `403 access-denied`, with the reason in `detail`. Emails are unique ignoring case (409).
   - **Logout (`POST /auth/logout`)** signs out **this device only** (it revokes the refresh token in the cookie, and other sessions stay signed in), works with an expired access token, and always returns 200 and clears the cookies.
   - The CRM's side (single-flight refresh, a cross-tab lock, the CSRF retry, session events across tabs) lives in `crm/src/lib/api/client.ts`. See "API calls" in `crm/CLAUDE.md`.
 

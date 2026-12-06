@@ -9,8 +9,10 @@ public final class UserFactoryOptions {
     private final Role role;
     private final String recoveryEmail;
     private final Boolean active;
+    private final Boolean invitePending;
 
     private UserFactoryOptions(Builder builder) {
+        this.invitePending = builder.invitePending;
         this.email = builder.email;
         this.rawPassword = builder.rawPassword;
         this.name = builder.name;
@@ -43,6 +45,10 @@ public final class UserFactoryOptions {
         return active;
     }
 
+    public Boolean getInvitePending() {
+        return invitePending;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -54,6 +60,7 @@ public final class UserFactoryOptions {
         private Role role;
         private String recoveryEmail;
         private Boolean active;
+        private Boolean invitePending;
 
         public Builder email(String email) {
             this.email = email;
@@ -82,6 +89,12 @@ public final class UserFactoryOptions {
 
         public Builder active(Boolean active) {
             this.active = active;
+            return this;
+        }
+
+        /** Invited but no password chosen yet ({@code passwordSetAt} null). Default: false. */
+        public Builder invitePending(Boolean invitePending) {
+            this.invitePending = invitePending;
             return this;
         }
 

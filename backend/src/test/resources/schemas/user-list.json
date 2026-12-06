@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "User list",
+  "description": "Array of user.json items.",
+  "type": "array",
+  "items": { "$ref": "user.json" }
+}

@@ -30,6 +30,28 @@ public final class Mailpit {
                 .path("messages[0].To[0].Address");
     }
 
+    public static String latestSubject() {
+        return given()
+                .baseUri(BASE_URI)
+                .when().get("/api/v1/messages")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("messages[0].Subject");
+    }
+
+    /** How many emails Mailpit holds (0 after {@link #clear()}). */
+    public static int count() {
+        Integer total = given()
+                .baseUri(BASE_URI)
+                .when().get("/api/v1/messages")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("messages_count");
+        return total == null ? 0 : total;
+    }
+
     public static String latestResetToken() {
         String messageId = given()
                 .baseUri(BASE_URI)

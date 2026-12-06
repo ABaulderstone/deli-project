@@ -1,5 +1,6 @@
 package com.deli.backend.common.factory.user;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.context.annotation.Profile;
@@ -43,6 +44,7 @@ public class UserFactory extends BaseFactory {
         created.setActive(isActive);
         created.setPasswordHash(hashedPassword);
         created.setRecoveryEmail(recoveryEmail);
+        created.setPasswordSetAt(Boolean.TRUE.equals(options.getInvitePending()) ? null : Instant.now());
         return created;
     }
 

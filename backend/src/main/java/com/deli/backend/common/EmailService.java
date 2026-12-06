@@ -40,4 +40,28 @@ public class EmailService {
 
         mailSender.send(message);
     }
+
+    /**
+     * The welcome email for an invited account: the same reset-password page sets the first
+     * password (the {@code welcome=1} flag lets the CRM word it as "Set your password").
+     */
+    public void sendInviteEmail(String toEmail, String name, String rawToken) {
+        String link = resetPasswordUrl + "?token=" + rawToken + "&welcome=1";
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(toEmail);
+        message.setFrom(fromAddress);
+        message.setSubject("You've been invited to Deli CRM");
+        message.setText("""
+                Hi %s,
+
+                You've been given an account on Deli CRM. Choose your password to sign in:
+
+                %s
+
+                This link expires in 3 days. If it has expired, ask your admin to send a new invite.
+                """.formatted(name, link));
+
+        mailSender.send(message);
+    }
 }
