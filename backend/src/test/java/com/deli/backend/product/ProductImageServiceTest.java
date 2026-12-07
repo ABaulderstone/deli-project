@@ -28,6 +28,7 @@ import com.deli.backend.common.exceptions.ValidationException;
 import com.deli.backend.product.dtos.AttachImageRequest;
 import com.deli.backend.product.dtos.CreateImageUploadRequest;
 import com.deli.backend.product.dtos.ImageUploadResponse;
+import com.deli.backend.product.dtos.UpdateImageRequest;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductImage;
@@ -68,10 +69,13 @@ class ProductImageServiceTest {
         TransactionSynchronizationManager.clearSynchronization();
     }
 
+    private static final Instant LONG_AGO = Instant.parse("2026-01-01T00:00:00Z");
+
     private Product product() {
         Product product = new Product();
         product.setId(productId);
         product.setCategory(new Category());
+        product.setUpdatedAt(LONG_AGO);
         return product;
     }
 
@@ -213,6 +217,7 @@ class ProductImageServiceTest {
         assertThat(product.getImages()).containsExactly(existing);
         assertThat(existing.getStorageKey()).isEqualTo("new.jpg");
         assertThat(existing.getAltText()).isNull(); // full replacement: blank clears
+        assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
         completeTransaction(TransactionSynchronization.STATUS_COMMITTED);
         verify(storage).deletePublished("old.png");
     }
@@ -252,8 +257,23 @@ class ProductImageServiceTest {
         service.delete(productId);
 
         assertThat(product.getImages()).isEmpty();
+        assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
         verify(storage, never()).deletePublished(anyString());
         completeTransaction(TransactionSynchronization.STATUS_COMMITTED);
         verify(storage).deletePublished("old.png");
+    }
+
+    @Test
+    void updateAltText_setsItAndMarksTheProductChanged() {
+        Product product = product();
+        ProductImage existing = new ProductImage();
+        existing.setStorageKey("old.png");
+        product.addImage(existing);
+        when(productRepo.findForUpdateById(productId)).thenReturn(Optional.of(product));
+
+        service.updateAltText(productId, new UpdateImageRequest("A wedge of brie"));
+
+        assertThat(existing.getAltText()).isEqualTo("A wedge of brie");
+        assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
     }
 }

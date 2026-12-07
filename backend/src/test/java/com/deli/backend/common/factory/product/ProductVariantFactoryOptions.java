@@ -12,6 +12,7 @@ public class ProductVariantFactoryOptions {
     private final BigDecimal price;
     private final BigDecimal wholesalePrice;
     private final Boolean active;
+    private final boolean unpriced;
 
     private ProductVariantFactoryOptions(Builder builder) {
         this.label = builder.label;
@@ -20,6 +21,7 @@ public class ProductVariantFactoryOptions {
         this.price = builder.price;
         this.wholesalePrice = builder.wholesalePrice;
         this.active = builder.active;
+        this.unpriced = builder.unpriced;
     }
 
     public String getLabel() {
@@ -46,6 +48,10 @@ public class ProductVariantFactoryOptions {
         return active;
     }
 
+    public boolean isUnpriced() {
+        return unpriced;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -57,6 +63,7 @@ public class ProductVariantFactoryOptions {
         private BigDecimal price;
         private BigDecimal wholesalePrice;
         private Boolean active;
+        private boolean unpriced;
 
         public Builder label(String label) {
             this.label = label;
@@ -82,6 +89,12 @@ public class ProductVariantFactoryOptions {
 
         public Builder active(Boolean active) {
             this.active = active;
+            return this;
+        }
+
+        /** No retail or wholesale price (both optional since V6). Overrides {@link #price} and {@link #wholesalePrice}. */
+        public Builder unpriced() {
+            this.unpriced = true;
             return this;
         }
 

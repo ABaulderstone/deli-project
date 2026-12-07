@@ -1,5 +1,6 @@
 package com.deli.backend.common.factory.product;
 
+import java.time.Instant;
 import java.util.List;
 
 import com.deli.backend.product.entities.Category;
@@ -13,6 +14,7 @@ public class ProductFactoryOptions {
     private final Integer sortOrder;
     private final Boolean active;
     private final List<ProductVariantFactoryOptions> variants;
+    private final Instant updatedAt;
 
     private ProductFactoryOptions(Builder builder) {
         this.category = builder.category;
@@ -22,6 +24,7 @@ public class ProductFactoryOptions {
         this.sortOrder = builder.sortOrder;
         this.active = builder.active;
         this.variants = builder.variants;
+        this.updatedAt = builder.updatedAt;
     }
 
     public Category getCategory() {
@@ -52,6 +55,10 @@ public class ProductFactoryOptions {
         return variants;
     }
 
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -64,6 +71,7 @@ public class ProductFactoryOptions {
         private Integer sortOrder;
         private Boolean active;
         private List<ProductVariantFactoryOptions> variants;
+        private Instant updatedAt;
 
         /** A saved category. When null, the factory creates one. */
         public Builder category(Category category) {
@@ -99,6 +107,12 @@ public class ProductFactoryOptions {
         /** One entry per variant, in sort order. When null, the product gets one default variant. */
         public Builder variants(List<ProductVariantFactoryOptions> variants) {
             this.variants = variants;
+            return this;
+        }
+
+        /** When it last changed. When null, its creation time. */
+        public Builder updatedAt(Instant updatedAt) {
+            this.updatedAt = updatedAt;
             return this;
         }
 

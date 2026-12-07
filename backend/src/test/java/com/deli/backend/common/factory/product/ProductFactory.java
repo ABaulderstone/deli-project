@@ -82,6 +82,9 @@ public class ProductFactory extends BaseFactory {
         product.setDescription(options.getDescription());
         product.setSortOrder(options.getSortOrder() != null ? options.getSortOrder() : 0);
         product.setActive(options.getActive() != null ? options.getActive() : true);
+        if (options.getUpdatedAt() != null) {
+            product.setUpdatedAt(options.getUpdatedAt());
+        }
 
         List<ProductVariantFactoryOptions> variants = options.getVariants() != null ? options.getVariants()
                 : List.of(ProductVariantFactoryOptions.builder().build());

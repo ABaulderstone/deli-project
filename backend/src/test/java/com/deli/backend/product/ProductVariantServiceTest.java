@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,6 +41,7 @@ class ProductVariantServiceTest {
 
     private final UUID productId = UUID.randomUUID();
     private Product product;
+    private static final Instant LONG_AGO = Instant.parse("2026-01-01T00:00:00Z");
 
     @BeforeEach
     void setUp() {
@@ -47,6 +49,7 @@ class ProductVariantServiceTest {
         product.setId(productId);
         product.setName("Brie");
         product.setCategory(new Category());
+        product.setUpdatedAt(LONG_AGO);
     }
 
     private ProductVariant addVariant(String label, boolean active, int sortOrder) {
@@ -81,6 +84,7 @@ class ProductVariantServiceTest {
         assertThat(added.isActive()).isTrue();
         assertThat(product.getVariants()).last().isSameAs(added);
         verify(productRepo).flush();
+        assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
     }
 
     @Test
@@ -130,6 +134,7 @@ class ProductVariantServiceTest {
         assertThat(small.getWholesalePrice()).isNull();
         assertThat(small.isActive()).isFalse();
         verify(productRepo).flush();
+        assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
     }
 
     @Test
@@ -151,6 +156,7 @@ class ProductVariantServiceTest {
         assertThatThrownBy(() -> service.update(productId, small.getId(), update("Renamed", false)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("'Small' is the only active variant of 'Brie'. Activate another variant first");
+        assertThat(product.getUpdatedAt()).isEqualTo(LONG_AGO);
         assertThat(small.getLabel()).isEqualTo("Small");
         assertThat(small.isActive()).isTrue();
     }
@@ -206,6 +212,7 @@ class ProductVariantServiceTest {
 
         assertThat(product.getVariants()).extracting(ProductVariant::getLabel).containsExactly("Small");
         verify(productRepo).flush();
+        assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
     }
 
     @Test
@@ -219,6 +226,7 @@ class ProductVariantServiceTest {
 
         assertThat(result.getVariants()).containsExactly(c, a, b);
         assertThat(result.getVariants()).extracting(ProductVariant::getSortOrder).containsExactly(0, 1, 2);
+        assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
     }
 
     @Test

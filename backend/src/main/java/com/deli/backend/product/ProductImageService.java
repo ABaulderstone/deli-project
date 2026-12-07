@@ -94,6 +94,7 @@ public class ProductImageService {
         }
         image.setStorageKey(key);
         image.setAltText(emptyToNull(data.altText()));
+        product.markChanged();
         productRepo.flush();
 
         afterCompletion(committed -> {
@@ -114,6 +115,7 @@ public class ProductImageService {
         Product product = lockProduct(productId);
         ProductImage image = product.getImage().orElseThrow(() -> noImage(productId));
         image.setAltText(emptyToNull(data.altText()));
+        product.markChanged();
         productRepo.flush();
         return loaded(product);
     }
@@ -124,6 +126,7 @@ public class ProductImageService {
         ProductImage image = product.getImage().orElseThrow(() -> noImage(productId));
         String key = image.getStorageKey();
         product.getImages().remove(image); // orphanRemoval deletes the row
+        product.markChanged();
         productRepo.flush();
         afterCompletion(committed -> {
             if (committed) {
