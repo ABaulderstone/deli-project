@@ -99,6 +99,7 @@ class ProductServiceTest {
 
     @Test
     void search_defaults_firstPageOfTwentyBySortOrderNameThenId() {
+        // page 1 in the API is Spring Data's page 0
         when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
 
         productService.search(params(null, null));
@@ -114,7 +115,7 @@ class ProductServiceTest {
     void search_emptyPage_skipsLoadingVariants() {
         when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
 
-        assertThat(productService.search(params(3, 10))).isEmpty();
+        assertThat(productService.search(params(4, 10))).isEmpty();
         verify(repo, never()).findWithVariantsByIdIn(any());
     }
 
@@ -131,7 +132,7 @@ class ProductServiceTest {
         // the graph query returns them in any order; "gone" was deleted in between
         when(repo.findWithVariantsByIdIn(List.of(first, second, gone))).thenReturn(List.of(loadedSecond, loadedFirst));
 
-        Page<Product> result = productService.search(params(1, 3));
+        Page<Product> result = productService.search(params(2, 3));
 
         assertThat(result.getContent()).containsExactly(loadedFirst, loadedSecond);
         assertThat(result.getTotalElements()).isEqualTo(6);

@@ -65,7 +65,7 @@ describe("hasFilters", () => {
 
 describe("toApiQuery", () => {
   it("asks for the first page of everything by default", () => {
-    expect(toApiQuery(DEFAULT_LIST_PARAMS)).toBe("page=0&size=20");
+    expect(toApiQuery(DEFAULT_LIST_PARAMS)).toBe("page=1&size=20");
   });
 
   it("maps the URL's state onto the API's parameters", () => {
@@ -80,6 +80,6 @@ describe("toApiQuery", () => {
     expect(query.get("q")).toBe("brie");
     expect(query.getAll("categoryId")).toEqual(["c1", "c2"]);
     expect(query.get("active")).toBe("false");
-    expect(query.get("page")).toBe("2");
+    expect(query.get("page")).toBe("3");
   });
 });

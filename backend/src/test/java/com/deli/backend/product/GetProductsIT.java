@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -83,10 +84,12 @@ class GetProductsIT extends IntegrationTestSuite {
                     .body("content[0].category.name", equalTo("Cheese"))
                     .body("content[1].active", equalTo(false))
                     .body("content[2].variants.label", contains("Small", "Large", "Jar"))
-                    .body("page", equalTo(0))
+                    .body("page", equalTo(1))
                     .body("size", equalTo(20))
                     .body("totalElements", equalTo(3))
-                    .body("totalPages", equalTo(1));
+                    .body("totalPages", equalTo(1))
+                    .body("previousPage", nullValue())
+                    .body("nextPage", nullValue());
         }
 
         @Test
@@ -255,7 +258,7 @@ class GetProductsIT extends IntegrationTestSuite {
         }
 
         @Test
-        void pageAndSize_returnThatSliceWithTotals() {
+        void pageAndSize_returnThatSliceWithTotals_pagesCountFromOne() {
             Category deli = category("Deli");
             for (String name : List.of("A", "B", "C", "D", "E")) {
                 product(name, name.toLowerCase(), deli, true);
@@ -263,17 +266,19 @@ class GetProductsIT extends IntegrationTestSuite {
 
             spec().withJwt(editor())
                     .build()
-                    .queryParam("page", 1)
+                    .queryParam("page", 2)
                     .queryParam("size", 2)
                     .when().get(ENDPOINT)
                     .then()
                     .statusCode(200)
                     .body(matchesJsonSchemaInClasspath("schemas/product-page.json"))
                     .body("content.name", contains("C", "D"))
-                    .body("page", equalTo(1))
+                    .body("page", equalTo(2))
                     .body("size", equalTo(2))
                     .body("totalElements", equalTo(5))
-                    .body("totalPages", equalTo(3));
+                    .body("totalPages", equalTo(3))
+                    .body("previousPage", equalTo(1))
+                    .body("nextPage", equalTo(3));
         }
 
         @Test
@@ -288,12 +293,16 @@ class GetProductsIT extends IntegrationTestSuite {
                     .statusCode(200)
                     .body(matchesJsonSchemaInClasspath("schemas/product-page.json"))
                     .body("content", empty())
+                    .body("page", equalTo(4))
                     .body("totalElements", equalTo(1))
-                    .body("totalPages", equalTo(1));
+                    .body("totalPages", equalTo(1))
+                    // back to the last page that has products
+                    .body("previousPage", equalTo(1))
+                    .body("nextPage", nullValue());
         }
 
         @ParameterizedTest
-        @CsvSource({ "size, 0", "size, 101", "page, -1", "page, two", "categoryId, not-a-uuid", "active, maybe" })
+        @CsvSource({ "size, 0", "size, 101", "page, 0", "page, two", "categoryId, not-a-uuid", "active, maybe" })
         void invalidParam_returns400OnThatParam(String name, String value) {
             spec().withJwt(editor())
                     .build()

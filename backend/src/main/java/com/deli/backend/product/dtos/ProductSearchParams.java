@@ -17,14 +17,14 @@ import jakarta.validation.constraints.Size;
  *                   and the category's name, ignoring case
  * @param categoryId repeatable ({@code ?categoryId=a&categoryId=b}): products in any of them
  * @param active     {@code true} or {@code false}; missing means both
- * @param page       zero-based, default 0
+ * @param page       one-based, default 1
  * @param size       1 to {@value #MAX_SIZE}, default {@value #DEFAULT_SIZE}
  */
 public record ProductSearchParams(
         @Size(max = 100) String q,
         @Size(max = 50) List<UUID> categoryId,
         Boolean active,
-        @Min(0) Integer page,
+        @Min(1) Integer page,
         @Min(1) @Max(MAX_SIZE) Integer size) {
 
     public static final int DEFAULT_SIZE = 20;
@@ -35,8 +35,9 @@ public record ProductSearchParams(
         categoryId = categoryId == null ? List.of() : List.copyOf(categoryId);
     }
 
+    /** One-based: the first page is 1. */
     public int pageOrDefault() {
-        return page == null ? 0 : page;
+        return page == null ? 1 : page;
     }
 
     public int sizeOrDefault() {

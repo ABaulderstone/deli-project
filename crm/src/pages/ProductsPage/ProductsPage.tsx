@@ -67,17 +67,20 @@ export default function ProductsPage() {
     return query ? `/products?${query}` : "/products";
   };
 
-  // a page past the end (e.g. after deleting the last product on it): go to the last page
-  const totalPages = products.data?.totalPages ?? 0;
+  // a page past the end (e.g. after deleting the last product on it): the API's previousPage is
+  // then the last page with products, so go there
+  const pastTheEnd =
+    !products.isPlaceholderData &&
+    products.data !== undefined &&
+    products.data.content.length === 0 &&
+    products.data.previousPage !== null
+      ? products.data.previousPage
+      : null;
   useEffect(() => {
-    if (
-      !products.isPlaceholderData &&
-      totalPages > 0 &&
-      params.page > totalPages
-    ) {
-      update({ ...params, page: totalPages }, { replace: true });
+    if (pastTheEnd !== null) {
+      update({ ...params, page: pastTheEnd }, { replace: true });
     }
-  }, [products.isPlaceholderData, totalPages, params, update]);
+  }, [pastTheEnd, params, update]);
 
   const filtered = hasFilters(params);
 
@@ -159,8 +162,10 @@ export default function ProductsPage() {
             <ProductList products={products.data.content} />
           ) : null}
           <Pagination
-            page={params.page}
+            page={products.data.page}
             totalPages={products.data.totalPages}
+            previousPage={products.data.previousPage}
+            nextPage={products.data.nextPage}
             hrefFor={hrefFor}
             label="Product pages"
           />

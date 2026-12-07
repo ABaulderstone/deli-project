@@ -9,6 +9,10 @@ interface PaginationProps {
   /** one-based */
   page: number;
   totalPages: number;
+  /** the page "Previous" goes to, or null on the first page (e.g. the API's `previousPage`) */
+  previousPage: number | null;
+  /** the page "Next" goes to, or null on the last page (the API's `nextPage`) */
+  nextPage: number | null;
   /** the link for a page, e.g. the current URL with `page` replaced */
   hrefFor: (page: number) => string;
   /** what's being paged, for the nav's name, e.g. "Products pages" */
@@ -28,17 +32,17 @@ const disabledClasses =
 export default function Pagination({
   page,
   totalPages,
+  previousPage,
+  nextPage,
   hrefFor,
   label = "Pagination",
 }: PaginationProps) {
   if (totalPages <= 1) return null;
-  const hasPrevious = page > 1;
-  const hasNext = page < totalPages;
 
   return (
     <nav aria-label={label} className="flex items-center justify-between gap-3">
-      {hasPrevious ? (
-        <Link to={hrefFor(page - 1)} className={linkClasses} rel="prev">
+      {previousPage !== null ? (
+        <Link to={hrefFor(previousPage)} className={linkClasses} rel="prev">
           <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" />
           Previous
         </Link>
@@ -51,8 +55,8 @@ export default function Pagination({
       <p className="text-sm tabular-nums">
         Page {page} of {totalPages}
       </p>
-      {hasNext ? (
-        <Link to={hrefFor(page + 1)} className={linkClasses} rel="next">
+      {nextPage !== null ? (
+        <Link to={hrefFor(nextPage)} className={linkClasses} rel="next">
           Next
           <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
         </Link>

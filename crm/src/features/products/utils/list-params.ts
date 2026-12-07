@@ -16,7 +16,7 @@ export interface ProductListParams {
   /** category ids, in the order picked; empty means every category */
   categoryIds: string[];
   status: ProductStatus;
-  /** one-based */
+  /** one-based, like the API's */
   page: number;
 }
 
@@ -55,7 +55,7 @@ export function toSearchParams(params: ProductListParams): URLSearchParams {
 export const hasFilters = (params: ProductListParams) =>
   params.q !== "" || params.categoryIds.length > 0 || params.status !== "all";
 
-/** The API's query string for `GET /products` (zero-based page, `active` instead of status). */
+/** The API's query string for `GET /products` (`categoryId` and `active` instead of `category` and status). */
 export function toApiQuery(
   params: ProductListParams,
   size = PRODUCTS_PAGE_SIZE,
@@ -65,7 +65,7 @@ export function toApiQuery(
   params.categoryIds.forEach((id) => query.append("categoryId", id));
   if (params.status !== "all")
     query.set("active", String(params.status === "active"));
-  query.set("page", String(params.page - 1));
+  query.set("page", String(params.page));
   query.set("size", String(size));
   return query.toString();
 }

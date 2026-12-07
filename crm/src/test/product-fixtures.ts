@@ -54,9 +54,11 @@ export const productPage = (
   overrides: Partial<PageResponse<ProductResponse>> = {},
 ): PageResponse<ProductResponse> => ({
   content,
-  page: 0,
+  page: 1,
   size: 20,
   totalElements: content.length,
   totalPages: content.length === 0 ? 0 : 1,
+  previousPage: null,
+  nextPage: null,
   ...overrides,
 });

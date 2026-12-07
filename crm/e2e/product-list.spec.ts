@@ -47,8 +47,8 @@ const product = (n: number): ProductResponse => ({
 });
 
 /**
- * A tiny fake of GET /products: 45 products, filtered by q (name) and paged like the API
- * (zero-based `page`, `size`).
+ * A tiny fake of GET /products: 45 products, filtered by q (name) and paged like the API (pages
+ * count from 1).
  */
 const productsApi = (route: Route) => {
   const query = new URL(route.request().url()).searchParams;
@@ -58,13 +58,16 @@ const productsApi = (route: Route) => {
   const all = Array.from({ length: 45 }, (_, i) => product(i + 1)).filter((p) =>
     p.name.toLowerCase().includes(q),
   );
+  const totalPages = Math.ceil(all.length / size);
   return route.fulfill({
     json: {
-      content: all.slice(page * size, page * size + size),
+      content: all.slice((page - 1) * size, page * size),
       page,
       size,
       totalElements: all.length,
-      totalPages: Math.ceil(all.length / size),
+      totalPages,
+      previousPage: page > 1 ? Math.min(page - 1, totalPages) : null,
+      nextPage: page < totalPages ? page + 1 : null,
     },
   });
 };

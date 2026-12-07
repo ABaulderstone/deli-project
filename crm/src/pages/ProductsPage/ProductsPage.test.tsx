@@ -136,7 +136,7 @@ describe("ProductsPage", () => {
       expect(query.get("q")).toBe("brie");
       expect(query.getAll("categoryId")).toEqual(["c-cheese", "c-olives"]);
       expect(query.get("active")).toBe("false");
-      expect(query.get("page")).toBe("1"); // the API's pages start at 0
+      expect(query.get("page")).toBe("2"); // pages count from 1 in the URL and the API
       expect(query.get("size")).toBe("20");
     });
 
@@ -217,9 +217,11 @@ describe("ProductsPage", () => {
       mockFetch(
         routes(
           productPage([productResponse()], {
-            page: 1,
+            page: 2,
             totalElements: 45,
             totalPages: 3,
+            previousPage: 1,
+            nextPage: 3,
           }),
         ),
       );
@@ -241,7 +243,14 @@ describe("ProductsPage", () => {
 
     it("moves to the last page when the URL's page is past the end", async () => {
       mockFetch(
-        routes(productPage([], { page: 8, totalElements: 21, totalPages: 2 })),
+        routes(
+          productPage([], {
+            page: 9,
+            totalElements: 21,
+            totalPages: 2,
+            previousPage: 2,
+          }),
+        ),
       );
       const { router } = renderRoute("/products?q=b&page=9");
 

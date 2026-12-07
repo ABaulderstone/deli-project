@@ -69,7 +69,8 @@ public class ProductService {
     // Spring's annotation (the class uses jakarta's elsewhere), for readOnly
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Page<Product> search(ProductSearchParams params) {
-        Pageable pageable = PageRequest.of(params.pageOrDefault(), params.sizeOrDefault(), DEFAULT_SORT);
+        // the API counts pages from 1, Spring Data from 0
+        Pageable pageable = PageRequest.of(params.pageOrDefault() - 1, params.sizeOrDefault(), DEFAULT_SORT);
         Page<Product> page = repo.findAll(ProductSpecifications.matching(params), pageable);
         if (page.isEmpty()) {
             return page;

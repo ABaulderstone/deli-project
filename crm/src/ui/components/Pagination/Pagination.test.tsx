@@ -9,6 +9,8 @@ const renderPagination = (page: number, totalPages: number) =>
       <Pagination
         page={page}
         totalPages={totalPages}
+        previousPage={page > 1 ? page - 1 : null}
+        nextPage={page < totalPages ? page + 1 : null}
         hrefFor={(p) => `/things?page=${p}`}
         label="Things pages"
       />
