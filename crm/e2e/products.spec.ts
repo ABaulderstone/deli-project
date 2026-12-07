@@ -12,6 +12,7 @@ import {
   mockApi,
   problem,
   sequence,
+  pageOf,
 } from "./mock-api";
 
 const cheese: CategoryResponse = {
@@ -67,7 +68,7 @@ test.describe("products", () => {
     });
     const api = await mockApi(page);
     api
-      .on("GET", "/products", json([brie]))
+      .on("GET", "/products", json(pageOf([brie])))
       .on("GET", "/products/p-brie", json(brie));
 
     await page.goto("/products");
@@ -93,7 +94,7 @@ test.describe("products", () => {
     const save = deferred(json(created, 201));
     const api = await mockApi(page);
     api
-      .on("GET", "/products", json([]))
+      .on("GET", "/products", json(pageOf([])))
       .on("GET", "/categories", json([cheese]))
       .on("POST", "/products", save.handler);
 
@@ -187,7 +188,7 @@ test.describe("products", () => {
     const api = await mockApi(page);
     api
       .on("GET", "/categories", json([cheese]))
-      .on("GET", "/products", json([]));
+      .on("GET", "/products", json(pageOf([])));
 
     await page.goto("/products/new");
     await page.getByLabel("Name").fill("Brie");
@@ -242,7 +243,7 @@ test.describe("products", () => {
       const api = await mockApi(page);
       api
         .on("GET", "/categories", json([cheese]))
-        .on("GET", "/products", json([brie]))
+        .on("GET", "/products", json(pageOf([brie])))
         .on(
           "GET",
           "/products/p-brie",
@@ -319,7 +320,7 @@ test.describe("products", () => {
       const api = await mockApi(page);
       api
         .on("GET", "/categories", json([cheese]))
-        .on("GET", "/products", json([]))
+        .on("GET", "/products", json(pageOf([])))
         .on(
           "GET",
           "/products/p-brie",

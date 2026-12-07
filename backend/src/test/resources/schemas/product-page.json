@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Page of products (GET /products)",
+  "type": "object",
+  "required": [
+    "content",
+    "page",
+    "size",
+    "totalElements",
+    "totalPages",
+    "previousPage",
+    "nextPage"
+  ],
+  "properties": {
+    "content": {
+      "type": "array",
+      "items": {
+        "$ref": "product.json"
+      }
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "totalElements": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalPages": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "previousPage": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "nextPage": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 2
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import {
   addVariant,
@@ -24,19 +29,31 @@ import type {
   UpdateProductRequest,
   UpdateVariantRequest,
 } from "../types";
-import { PRODUCTS_KEY, productKey } from "./query-keys";
+import type { ProductListParams } from "../utils/list-params";
+import { PRODUCT_LISTS_KEY, productKey, productListKey } from "./query-keys";
 
-export function useProducts() {
-  return useQuery({ queryKey: PRODUCTS_KEY, queryFn: getProducts });
+/**
+ * One page of the list. While a new page or filter loads, the previous result stays on screen
+ * (`keepPreviousData`, with `isPlaceholderData` true) instead of flashing a spinner.
+ */
+export function useProducts(params: ProductListParams) {
+  return useQuery({
+    queryKey: productListKey(params),
+    queryFn: () => getProducts(params),
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useProduct(id: string) {
   return useQuery({ queryKey: productKey(id), queryFn: () => getProduct(id) });
 }
 
-/** The list shows names, thumbnails, statuses and variant counts, so every product write refetches it. */
+/**
+ * The list shows names, thumbnails, statuses and variant counts, and a write can move a product
+ * between pages or filters, so every product write refetches every cached page of it.
+ */
 const invalidateList = (queryClient: ReturnType<typeof useQueryClient>) =>
-  queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY, exact: true });
+  queryClient.invalidateQueries({ queryKey: PRODUCT_LISTS_KEY });
 
 /**
  * Seeds the new product's detail query with the response (the page goes there next, so it shows

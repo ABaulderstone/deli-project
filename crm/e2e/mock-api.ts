@@ -165,3 +165,14 @@ export const mockApi = async (page: Page) => {
     .on("GET", "/auth/csrf", empty(204));
   return api;
 };
+
+/** A backend `PageResponse` holding all of `content` on one page (e.g. `GET /products`). */
+export const pageOf = <T>(content: T[]) => ({
+  content,
+  page: 1,
+  size: 20,
+  totalElements: content.length,
+  totalPages: content.length === 0 ? 0 : 1,
+  previousPage: null,
+  nextPage: null,
+});
