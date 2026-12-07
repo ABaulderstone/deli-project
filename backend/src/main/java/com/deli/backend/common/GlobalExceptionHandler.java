@@ -74,16 +74,25 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     // --- Spring MVC exceptions mapped onto our problem types ---
 
-    // @Valid failures on @RequestBody DTOs (e.g. LoginRequest, CreateUserRequest)
+    // @Valid failures on @RequestBody DTOs (e.g. LoginRequest) and @ModelAttribute query params (ProductSearchParams)
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, List<String>> errors = ex.getBindingResult().getFieldErrors().stream()
                 .collect(Collectors.groupingBy(
                         FieldError::getField,
-                        Collectors.mapping(FieldError::getDefaultMessage, Collectors.toList())));
+                        Collectors.mapping(GlobalExceptionHandler::message, Collectors.toList())));
 
         return handleExceptionInternal(ex, problems.validation(errors), headers, status, request);
+    }
+
+    /**
+     * A value that couldn't be converted (e.g. {@code ?page=two} or a malformed UUID in a query
+     * parameter bound with {@code @ModelAttribute}) gets a short message instead of Spring's
+     * conversion stack ("Failed to convert property value of type ...").
+     */
+    private static String message(FieldError error) {
+        return error.isBindingFailure() ? "is not a valid value" : error.getDefaultMessage();
     }
 
     // missing/malformed JSON body

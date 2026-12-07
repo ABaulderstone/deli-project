@@ -5,10 +5,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -21,6 +28,7 @@ import com.deli.backend.common.utils.ConstraintViolations;
 import com.deli.backend.common.utils.SlugResolver;
 import com.deli.backend.product.dtos.CreateProductRequest;
 import com.deli.backend.product.dtos.CreateVariantRequest;
+import com.deli.backend.product.dtos.ProductSearchParams;
 import com.deli.backend.product.dtos.UpdateProductRequest;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
@@ -36,8 +44,8 @@ public class ProductService {
     // defined in V2__catalog_schema.sql
     private static final String SLUG_UNIQUE_CONSTRAINT = "uq_products_slug";
     private static final String VARIANT_LABEL_UNIQUE_CONSTRAINT = "uq_product_variant_label";
-    // same order as categories; variants inside each product follow their own sortOrder
-    private static final Sort DEFAULT_SORT = Sort.by("sortOrder", "name");
+    // same order as categories (id last, so pages are stable); variants follow their own sortOrder
+    private static final Sort DEFAULT_SORT = Sort.by("sortOrder", "name", "id");
 
     private final ProductRepository repo;
     private final CategoryRepository categoryRepo;
@@ -52,9 +60,26 @@ public class ProductService {
         this.imageStorage = imageStorage;
     }
 
-    /** All products, active and inactive (this is the staff view), with their variants. */
-    public List<Product> findAll() {
-        return repo.findAllWithVariantsBy(DEFAULT_SORT);
+    /**
+     * One page of the products matching {@code params} (active and inactive unless filtered: this is
+     * the staff view), with their category, variants and image loaded. Two queries: the page (plus
+     * its count) without collections, then those products' variants and images. One read-only
+     * transaction, so the second query fills in the same instances the first returned.
+     */
+    // Spring's annotation (the class uses jakarta's elsewhere), for readOnly
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public Page<Product> search(ProductSearchParams params) {
+        Pageable pageable = PageRequest.of(params.pageOrDefault(), params.sizeOrDefault(), DEFAULT_SORT);
+        Page<Product> page = repo.findAll(ProductSpecifications.matching(params), pageable);
+        if (page.isEmpty()) {
+            return page;
+        }
+        List<UUID> ids = page.getContent().stream().map(Product::getId).toList();
+        Map<UUID, Product> loaded = repo.findWithVariantsByIdIn(ids).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        // keep the page's order; a product deleted between the queries drops out
+        List<Product> ordered = ids.stream().map(loaded::get).filter(Objects::nonNull).toList();
+        return new PageImpl<>(ordered, pageable, page.getTotalElements());
     }
 
     public Product findById(UUID id) {

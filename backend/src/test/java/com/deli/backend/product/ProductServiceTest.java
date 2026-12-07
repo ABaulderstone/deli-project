@@ -25,6 +25,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import com.deli.backend.product.dtos.ProductSearchParams;
 
 import com.deli.backend.common.exceptions.ConflictException;
 import com.deli.backend.common.exceptions.NotFoundException;
@@ -81,12 +87,55 @@ class ProductServiceTest {
         when(repo.saveAndFlush(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
-    @Test
-    void findAll_usesVariantGraphSortedBySortOrderThenName() {
-        List<Product> products = List.of(new Product());
-        when(repo.findAllWithVariantsBy(Sort.by("sortOrder", "name"))).thenReturn(products);
+    private static Product withId(UUID id) {
+        Product product = new Product();
+        product.setId(id);
+        return product;
+    }
 
-        assertThat(productService.findAll()).isSameAs(products);
+    private static ProductSearchParams params(Integer page, Integer size) {
+        return new ProductSearchParams(null, null, null, page, size);
+    }
+
+    @Test
+    void search_defaults_firstPageOfTwentyBySortOrderNameThenId() {
+        when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
+
+        productService.search(params(null, null));
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(repo).findAll(any(Specification.class), pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isZero();
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(20);
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by("sortOrder", "name", "id"));
+    }
+
+    @Test
+    void search_emptyPage_skipsLoadingVariants() {
+        when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
+
+        assertThat(productService.search(params(3, 10))).isEmpty();
+        verify(repo, never()).findWithVariantsByIdIn(any());
+    }
+
+    @Test
+    void search_loadsVariantsForThePageAndKeepsItsOrder() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID gone = UUID.randomUUID();
+        Pageable pageable = PageRequest.of(1, 3);
+        when(repo.findAll(any(Specification.class), any(Pageable.class))).thenReturn(
+                new PageImpl<>(List.of(withId(first), withId(second), withId(gone)), pageable, 6));
+        Product loadedFirst = withId(first);
+        Product loadedSecond = withId(second);
+        // the graph query returns them in any order; "gone" was deleted in between
+        when(repo.findWithVariantsByIdIn(List.of(first, second, gone))).thenReturn(List.of(loadedSecond, loadedFirst));
+
+        Page<Product> result = productService.search(params(1, 3));
+
+        assertThat(result.getContent()).containsExactly(loadedFirst, loadedSecond);
+        assertThat(result.getTotalElements()).isEqualTo(6);
+        assertThat(result.getNumber()).isEqualTo(1);
     }
 
     @Test
@@ -295,7 +344,7 @@ class ProductServiceTest {
         when(repo.findWithVariantsById(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> productService.delete(id)).isInstanceOf(NotFoundException.class);
-        verify(repo, never()).delete(any());
+        verify(repo, never()).delete(any(Product.class));
     }
 
     private static DataIntegrityViolationException violation(String constraint) {

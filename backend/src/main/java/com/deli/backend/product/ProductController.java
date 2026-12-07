@@ -1,12 +1,12 @@
 package com.deli.backend.product;
 
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.deli.backend.auth.CanManageCatalog;
 import com.deli.backend.product.dtos.CreateProductRequest;
+import com.deli.backend.common.dtos.PageResponse;
 import com.deli.backend.product.dtos.ProductResponse;
+import com.deli.backend.product.dtos.ProductSearchParams;
 import com.deli.backend.product.dtos.UpdateProductRequest;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.storage.ImageStorage;
@@ -39,9 +41,10 @@ public class ProductController {
         return ProductResponse.from(product, storage::publicUrl);
     }
 
+    /** One page of products, filtered by the query parameters (see {@link ProductSearchParams}). */
     @GetMapping
-    public ResponseEntity<List<ProductResponse>> findAll() {
-        return ResponseEntity.ok(productService.findAll().stream().map(this::toResponse).toList());
+    public ResponseEntity<PageResponse<ProductResponse>> search(@ModelAttribute @Valid ProductSearchParams params) {
+        return ResponseEntity.ok(PageResponse.from(productService.search(params), this::toResponse));
     }
 
     @GetMapping("/{id}")
