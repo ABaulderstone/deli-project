@@ -1,0 +1,125 @@
+# storefront/CLAUDE.md
+
+The public website at `<domain>`: a fully static **Astro 7** site with TypeScript and Tailwind v4, built from the API's anonymous `GET /public/catalog`. Cross-project rules (deployment layout, the API contract, git workflow) are in the root `CLAUDE.md`.
+
+Run all commands from `storefront/`.
+
+## Commands
+
+```bash
+npm install             # first time (versions are pinned by package-lock.json)
+npm run dev             # dev server on http://localhost:4321, catalogue from CATALOG_API_URL (.env)
+npm run dev:fixture     # the same, from fixtures/catalog.json (no API needed)
+npm run build           # astro check + static build into dist/ (needs CATALOG_API_URL)
+npm run build:fixture   # astro check + build from the fixture (what CI does)
+npm run preview         # serve dist/
+npm run lint            # ESLint (TypeScript + Astro)
+npx prettier --write .  # format (CI runs `prettier --check .`)
+npm test                # Vitest in watch mode; `npx vitest run` for a single run
+npm run test:e2e        # Playwright against `astro preview` of dist/: run `npm run build:fixture` first
+```
+
+First Playwright run: `npx playwright install chromium`.
+
+Config: copy `.env.example` to `.env`. Every variable is **build-time only** (none has the `PUBLIC_` prefix, so none reaches the browser):
+
+- `CATALOG_API_URL`: the API's base URL. Locally `http://localhost:8080` (`make run` in `backend/`).
+- `CATALOG_FIXTURE=1`: build from `fixtures/catalog.json` instead. Tests and CI use it.
+- `SITE_DOMAIN`: gives pages canonical URLs and breadcrumb JSON-LD. **Never hard-code a domain** (root `CLAUDE.md`). Unset locally and in CI.
+
+## How the catalogue gets in
+
+- **Customers' browsers never call the API.** Only the build does, once (`getCatalog()` in `src/lib/catalog/index.ts` memoises the request for every page).
+- **In `astro dev`**, `getCatalog()` reuses a fetch for only 2 s, so a refresh shows CRM changes on lists and category pages. Astro caches each route's `getStaticPaths` until a source file changes, though, so **added or removed products' pages need a dev-server restart** (or a build). The README's "Demo: from the CRM to the storefront" uses build + preview for that reason; `astro preview` serves each new `dist/` without restarting.
+- `fetchCatalog` (`lib/catalog/load.ts`) **retries through a cold start**: 6 attempts, 45 s timeout each, 5 → 10 → 20 → 30 → 30 s apart (about 4 minutes in all). A 4xx other than 408/429 fails at once.
+- The response is **validated with zod** (`lib/catalog/schema.ts`). A contract change fails the build instead of rendering a broken page. Objects aren't strict (the API's changes are additive), and unknown fields are **dropped**, so nothing the site doesn't know about (a price added by mistake) can reach a page.
+- `buildCatalog` (`lib/catalog/model.ts`) turns the response into what pages use: hrefs, variant slugs, readable sizes ("1.5 kg", "Pack of 4"), the first image, a flat product list with a `position` (display order). **Pages never read the raw response.**
+- The published site only changes when it's rebuilt. A rebuild trigger (deploy hook or a CRM "Publish" button) isn't built yet.
+- `fixtures/catalog.json` is a real dev response, minus smoke-test leftovers, with images swapped for inline SVG `data:` URIs so the fixture build needs no network. Regenerate it with `scripts/make-fixture.py` (see its docstring). **The e2e tests depend on its contents** (16 products, 5 categories, Brie's two options…).
+
+## Routes (`src/pages/`)
+
+| Route                            | File                                  | Notes                                                                                                            |
+| -------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `/`                              | `index.astro`                         | hero, category tiles, a few products (first with a photo per category: placeholder curation), visit panel        |
+| `/about`                         | `about.astro`                         | story, shop photo, address, hours, Google Maps embed and directions link                                         |
+| `/contact`                       | `contact.astro`                       | **dummy form**: validates, then says it isn't connected. Nothing is sent. See `ideation/2026-12-07-enquiries.md` |
+| `/products`                      | `products/index.astro`                | every product as a card, with search, category filter, sort and paging (below)                                   |
+| `/products/<category>`           | `products/[category]/index.astro`     | every product in one category, breadcrumbs, links to the other categories                                        |
+| `/products/<category>/<product>` | `products/[category]/[product].astro` | breadcrumbs, image, description, variant picker, more from the category                                          |
+| 404                              | `404.astro`                           |                                                                                                                  |
+
+- Product URLs are **nested under the category** (for the breadcrumbs). Product slugs are unique across the catalogue, but moving a product to another category changes its URL. Static Web Apps redirects would be needed to keep old links working.
+- Links have no trailing slash (`trailingSlash: "ignore"`, `build.format: "directory"`).
+
+## Folder structure (`src/`)
+
+```
+config/site.ts       # the shop's name, address, phone, email, hours, map query: ALL PLACEHOLDERS for now
+layouts/BaseLayout   # <head> (title "Page · Shop", description, canonical when SITE_DOMAIN is set), skip link, header, footer
+components/          # SiteHeader (nav + category drop-down), SiteFooter, Breadcrumbs, PageIntro,
+                     #   ProductCard, ProductImage (image or initial-letter placeholder), VariantPicker
+lib/                 # pure TypeScript, unit tested; safe to import from pages AND browser scripts
+  catalog/           #   schema (zod), load (fetch + retry, fixture), model (derived catalogue), index (getCatalog)
+  product-list.ts    #   search/filter/sort/paging for /products, URL ⇄ params
+  slugify.ts         #   mirrors the backend's SlugUtils (tested against shared/slug-cases.json)
+scripts/             # browser scripts, imported from a component's <script>: site-nav, product-list,
+                     #   variant-picker, contact-form
+styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, heading, line, accent, olive)
+                     #   and utilities (container-page, link, button-primary/secondary, field)
+```
+
+`lib/catalog/index.ts` and `load.ts` use Node APIs (`fs`, `process`): import them only from pages and components (build time), never from `scripts/`.
+
+## Conventions
+
+- **Static HTML first, JavaScript to enhance.** Every page is complete without JavaScript. Scripts are plain TypeScript in `<script>` tags (Astro bundles them); there's no UI framework. Add one (an island) only if a page really needs it.
+- **Accessibility:**
+  - one `h1` per page (via `PageIntro`, or the page's own)
+  - the header uses the **disclosure navigation** pattern (buttons with `aria-expanded`, not ARIA menus). Escape closes and returns focus, and clicking or tabbing away closes
+  - breadcrumbs follow the WAI-ARIA pattern (labelled `nav`, `ol`, `aria-current="page"` on the last)
+  - cards are one click target via a stretched link (`after:absolute after:inset-0` on the name's link); their image is decorative (`alt=""`), since the name is right there
+  - status text uses `role="status"`; form errors set `aria-invalid` and `aria-describedby`
+- **Decimals stay strings** (`trimDecimal`, `formatUnitSize`). Never `parseFloat`.
+- **No prices anywhere.** The API doesn't send them to `/public/**`, and the zod schema would drop them if it did. If the client starts publishing retail prices: add `price` to the API's `PublicVariant` (additive), then to `publicVariantSchema` and `Variant`, and show it in `VariantPicker`'s per-variant panel. Wholesale never goes public.
+- **The shop's details live only in `config/site.ts`.** Don't repeat the address or hours in a page.
+
+### The `/products` list
+
+- All products are rendered in display order, so the page works without JavaScript (everything shown, no controls).
+- `scripts/product-list.ts` reveals the controls and **moves and hides the existing cards** in place, using the pure functions in `lib/product-list.ts` (the same ones the unit tests cover). Cards carry `data-name`, `data-category`, `data-search` (slugified name, category and description) and `data-position`.
+- **The URL is the only state**: `?q=&category=<slug>` (repeatable) `&sort=featured|name-asc|name-desc&page=` (one-based, as in the API), defaults left out. Unknown values fall back to the defaults, and a page past the end is moved back to the last page (`replaceState`).
+- History: typing a search **replaces** the entry (debounced 250 ms; Enter searches at once). Category, sort and page changes **push** one, so Back undoes them. `popstate` re-reads the URL.
+- Search ignores case and accents, and needs every word somewhere ("comte" finds Comté, "brie meaux" finds Brie de Meaux, "olive" also finds products in "Olives & Antipasti").
+- Pagination links are real `?page=N` URLs (middle-click works). A plain click is handled in place: it scrolls to the top of the results and focuses the first card.
+- `PAGE_SIZE` is 12. Fine for tens or a few hundred products. With thousands, render pages statically instead.
+
+### Variants and the `#hash`
+
+- More than one variant: native radios (arrow keys move between them) in a fieldset "Options". One variant: just its size, if it has one.
+- **The hash is the variant's slug** (`#half-wheel`). It's derived from the label with `slugify`, since the API sends no variant slug: clashes get `-2`, `-3`…, and labels that slugify to nothing get `option-N` (`variantSlugs`).
+- On load and on `hashchange`, a hash naming a variant selects it. An unknown hash is ignored. Choosing an option writes the hash with `replaceState` (shareable, no history entry per click).
+- Element ids on the product page are prefixed (`variant-details-…`, `main-content`) so no id equals a variant slug, which would make the browser scroll to it.
+- Each variant has its own details panel (`data-variant-panel`): that's where a per-variant price would go.
+
+### Images
+
+- Product images are the API's Blob Storage URLs, used as they are with `loading="lazy"` (eager on the product page) in a 4:3 box with `object-cover`. **They aren't resized**: cards load the full processed image (up to 2400 px). Lighter renditions (the thumbnail idea, or Astro's image service at build time) are a follow-up.
+- No image: `ProductImage` shows the name's initial on a muted tile (`role="img"` "No photo yet", or hidden from screen readers where decorative).
+- The shop photo is a placeholder SVG (`public/images/shop-front.svg`).
+
+## Testing
+
+| Layer | Tool       | Files              | What                                                                                                                                                                                                                                                                                                   |
+| ----- | ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit  | Vitest     | `src/**/*.test.ts` | slugify (shared cases), the loader (retries, failures, dropping unknown fields, the fixture parses), the catalogue model, list params/filter/sort/paging                                                                                                                                               |
+| E2E   | Playwright | `e2e/*.spec.ts`    | the **built** fixture site in Chromium: navigation (desktop drop-down; `mobile-*.spec.ts` run in a phone-sized `mobile` project), the product list (search, filters, sort, paging, URL, Back, no-JS), the product page (breadcrumbs, variant hash), the other pages, the dummy form sends nothing, 404 |
+
+- Write `it("...")`/`test("...")` names as behaviour. Query by role and label.
+- The e2e tests run against `dist/`, so **rebuild (`npm run build:fixture`) after changing source**, or they test the old build. Locally Playwright reuses a preview server already on :4322.
+- Before a PR: `npm run lint && npx prettier --check . && npm run build:fixture && npx vitest run && npm run test:e2e`.
+
+## Not built yet
+
+- Deployment (Static Web Apps, built on hosted CI with `CATALOG_API_URL` and `SITE_DOMAIN`), and a rebuild trigger when the catalogue changes.
+- The real enquiry form (ideation: enquiries), a sitemap, analytics (Cloudflare Web Analytics, ideation: dashboard-telemetry), image renditions, real copy and photos from the client.

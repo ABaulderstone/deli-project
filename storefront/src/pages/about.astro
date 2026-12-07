@@ -1,0 +1,97 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PageIntro from "../components/PageIntro.astro";
+import { SITE, directionsUrl, mapEmbedUrl } from "../config/site";
+---
+
+<BaseLayout
+  title="About us"
+  description={`Who we are, and where to find ${SITE.name}: address, opening hours and a map.`}
+>
+  <div class="container-page py-12">
+    <PageIntro title="About us" lead={SITE.description} />
+
+    <div class="mt-10 grid items-start gap-10 lg:grid-cols-2">
+      <figure>
+        <img
+          src="/images/shop-front.svg"
+          alt="The front of the shop"
+          width="1200"
+          height="800"
+          class="w-full rounded-2xl border border-line shadow-card"
+        />
+        <figcaption class="mt-2 text-sm text-body/80">
+          Our shop. A real photo is on its way.
+        </figcaption>
+      </figure>
+      <div class="max-w-prose space-y-4 text-lg">
+        {/* PLACEHOLDER copy until the client sends their story */}
+        <h2 class="text-2xl font-semibold">Our story</h2>
+        <p>
+          We opened our doors to bring the kind of food we love to eat to our
+          neighbourhood: cheeses from small farms, cured meats sliced to order,
+          bread baked that morning and the pantry staples that make a simple
+          meal special.
+        </p>
+        <p>
+          Everything on our shelves is something we've tasted and would happily
+          serve at our own table. If you're not sure what to choose, ask:
+          there's always something open to try.
+        </p>
+        <p>
+          We also make platters and hampers for gatherings of every size.{" "}
+          <a class="link" href="/contact">
+            Get in touch
+          </a>{" "}
+          to talk through what you need.
+        </p>
+      </div>
+    </div>
+
+    <section id="find-us" class="mt-16" aria-labelledby="find-us-heading">
+      <h2 id="find-us-heading" class="text-2xl font-semibold sm:text-3xl">
+        Find us
+      </h2>
+      <div class="mt-6 grid gap-8 lg:grid-cols-[1fr_2fr]">
+        <div class="space-y-6">
+          <div>
+            <h3 class="text-lg font-semibold">Address</h3>
+            <address class="mt-1 not-italic">
+              {SITE.address.lines.map((line) => (
+                <span class="block">{line}</span>
+              ))}
+            </address>
+            <a
+              class="link mt-2 inline-block"
+              href={directionsUrl(SITE.address.mapQuery)}
+              target="_blank"
+              rel="noopener"
+            >
+              Get directions
+              <span class="sr-only"> (opens Google Maps in a new tab)</span>
+            </a>
+          </div>
+          <div>
+            <h3 class="text-lg font-semibold">Opening hours</h3>
+            <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+              {SITE.hours.map(({ days, time }) => (
+                <>
+                  <dt>{days}</dt>
+                  <dd class="font-medium text-heading">{time}</dd>
+                </>
+              ))}
+            </dl>
+          </div>
+        </div>
+        <iframe
+          title={`Map showing ${SITE.name}`}
+          src={mapEmbedUrl(SITE.address.mapQuery)}
+          class="aspect-4/3 w-full rounded-2xl border border-line lg:aspect-video"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen
+        ></iframe>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

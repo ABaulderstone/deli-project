@@ -1,0 +1,135 @@
+---
+import { SITE } from "../config/site";
+import { getCatalog, PRODUCTS_HREF } from "../lib/catalog";
+
+const { categories } = await getCatalog();
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+
+const NAV = [
+  { href: "/", label: "Home" },
+  { href: PRODUCTS_HREF, label: "Products" },
+  { href: "/about", label: "About us" },
+  { href: "/contact", label: "Contact" },
+];
+
+/** The page itself gets aria-current="page"; its section is highlighted too. */
+const isPage = (href: string) => path === href;
+const inSection = (href: string) =>
+  href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
+
+const linkClasses = (href: string) => [
+  "block rounded-md px-3 py-2 font-medium transition-colors hover:text-accent",
+  inSection(href) ? "text-accent" : "text-heading",
+];
+---
+
+<header class="sticky top-0 z-40 border-b border-line bg-page/95 backdrop-blur">
+  <div class="container-page flex h-16 items-center justify-between gap-4">
+    <a href="/" class="font-serif text-xl font-semibold text-heading">
+      {SITE.name}
+    </a>
+
+    <nav aria-label="Main" class="group/nav" data-site-nav>
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 rounded-full border border-line px-4 py-1.5 font-medium text-heading md:hidden"
+        aria-expanded="false"
+        aria-controls="site-nav-list"
+        data-menu-toggle
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          class="size-4"
+          fill="currentColor"
+        >
+          <path d="M2 4h16v2H2zM2 9h16v2H2zM2 14h16v2H2z"></path>
+        </svg>
+        Menu
+      </button>
+
+      <ul
+        id="site-nav-list"
+        class="absolute inset-x-0 top-16 hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-b border-line bg-page px-4 pb-4 shadow-card group-data-[open]/nav:block md:static md:flex md:max-h-none md:items-center md:gap-1 md:overflow-visible md:border-0 md:bg-transparent md:p-0 md:shadow-none"
+      >
+        {NAV.map(({ href, label }) =>
+          href !== PRODUCTS_HREF ? (
+            <li>
+              <a
+                href={href}
+                class:list={linkClasses(href)}
+                aria-current={isPage(href) ? "page" : undefined}
+              >
+                {label}
+              </a>
+            </li>
+          ) : (
+            <li class="group/products relative" data-submenu>
+              <div class="flex items-center">
+                <a
+                  href={href}
+                  class:list={linkClasses(href)}
+                  aria-current={isPage(href) ? "page" : undefined}
+                >
+                  {label}
+                </a>
+                <button
+                  type="button"
+                  class="-ml-2 hidden rounded-md p-2 text-heading hover:text-accent md:inline-flex"
+                  aria-expanded="false"
+                  aria-controls="products-submenu"
+                  data-submenu-toggle
+                >
+                  <span class="sr-only">Product categories</span>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    class="size-4 transition-transform group-data-[open]/products:rotate-180"
+                    fill="currentColor"
+                  >
+                    <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" />
+                  </svg>
+                </button>
+              </div>
+              {/* below md it's always shown, indented inside the open menu */}
+              <ul
+                id="products-submenu"
+                class="ml-3 border-l border-line pl-2 md:absolute md:top-full md:left-0 md:ml-0 md:hidden md:min-w-56 md:rounded-xl md:border md:bg-surface md:p-2 md:shadow-card md:group-data-[open]/products:block"
+              >
+                <li>
+                  <a
+                    href={PRODUCTS_HREF}
+                    class="block rounded-md px-3 py-1.5 text-heading hover:bg-muted"
+                  >
+                    All products
+                  </a>
+                </li>
+                {categories.map((category) => (
+                  <li>
+                    <a
+                      href={category.href}
+                      class:list={[
+                        "block rounded-md px-3 py-1.5 hover:bg-muted",
+                        inSection(category.href)
+                          ? "text-accent"
+                          : "text-heading",
+                      ]}
+                      aria-current={isPage(category.href) ? "page" : undefined}
+                    >
+                      {category.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ),
+        )}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<script>
+  import { initSiteNav } from "../scripts/site-nav";
+  initSiteNav();
+</script>

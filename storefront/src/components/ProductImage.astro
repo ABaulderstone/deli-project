@@ -1,0 +1,48 @@
+---
+import type { Image } from "../lib/catalog";
+
+interface Props {
+  image: Image | null;
+  /** The product's name, for the placeholder's initial. */
+  name: string;
+  /**
+   * Decorative where the product's name is right next to it (cards): the image gets alt="" and
+   * the placeholder is hidden from screen readers.
+   */
+  decorative?: boolean;
+  /** The product page's main image loads straight away; cards load lazily. */
+  eager?: boolean;
+  class?: string;
+}
+
+const {
+  image,
+  name,
+  decorative = false,
+  eager = false,
+  class: className,
+} = Astro.props;
+---
+
+<div class:list={["relative aspect-4/3 overflow-hidden bg-muted", className]}>
+  {image ? (
+    <img
+      src={image.url}
+      alt={decorative ? "" : image.alt}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      class="size-full object-cover"
+    />
+  ) : (
+    <div
+      class="flex size-full items-center justify-center"
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : "No photo yet"}
+      aria-hidden={decorative ? "true" : undefined}
+    >
+      <span class="font-serif text-6xl text-heading/25">
+        {name.trim().charAt(0).toUpperCase()}
+      </span>
+    </div>
+  )}
+</div>

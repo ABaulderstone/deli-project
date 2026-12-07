@@ -1,0 +1,165 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PageIntro from "../components/PageIntro.astro";
+import { SITE } from "../config/site";
+
+// PLACEHOLDER types until the client says what counts as an enquiry (ideation: enquiries)
+const ENQUIRY_TYPES = [
+  "General question",
+  "Catering and platters",
+  "Hampers and gifts",
+  "Wholesale",
+];
+---
+
+<BaseLayout title="Contact" description={`Get in touch with ${SITE.name}.`}>
+  <div class="container-page py-12">
+    <PageIntro
+      title="Contact us"
+      lead="Questions about a product, a platter for the weekend or a hamper for someone special? We'd love to hear from you."
+    />
+
+    <div class="mt-10 grid gap-10 lg:grid-cols-[2fr_1fr]">
+      <section aria-labelledby="form-heading">
+        <h2 id="form-heading" class="sr-only">
+          Send us a message
+        </h2>
+        <!--
+          Not connected yet: submitting only shows a notice, and nothing leaves the browser. See
+          ideation/2026-12-07-enquiries.md for where enquiries are meant to go.
+        -->
+        <form
+          class="space-y-5 rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8"
+          data-contact-form
+          novalidate
+        >
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label
+                for="contact-name"
+                class="mb-1 block font-medium text-heading"
+              >
+                Name
+              </label>
+              <input
+                id="contact-name"
+                name="name"
+                class="field"
+                autocomplete="name"
+                required
+                maxlength="100"
+              />
+            </div>
+            <div>
+              <label
+                for="contact-email"
+                class="mb-1 block font-medium text-heading"
+              >
+                Email
+              </label>
+              <input
+                id="contact-email"
+                name="email"
+                type="email"
+                class="field"
+                autocomplete="email"
+                required
+                maxlength="254"
+              />
+            </div>
+            <div>
+              <label
+                for="contact-phone"
+                class="mb-1 block font-medium text-heading"
+              >
+                Phone <span class="font-normal text-body/80">(optional)</span>
+              </label>
+              <input
+                id="contact-phone"
+                name="phone"
+                type="tel"
+                class="field"
+                autocomplete="tel"
+                maxlength="30"
+              />
+            </div>
+            <div>
+              <label
+                for="contact-type"
+                class="mb-1 block font-medium text-heading"
+              >
+                What's it about?
+              </label>
+              <select id="contact-type" name="type" class="field">
+                {ENQUIRY_TYPES.map((type) => (
+                  <option>{type}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label
+              for="contact-message"
+              class="mb-1 block font-medium text-heading"
+            >
+              Message
+            </label>
+            <textarea
+              id="contact-message"
+              name="message"
+              rows="6"
+              class="field"
+              required
+              maxlength="2000"
+            ></textarea>
+          </div>
+          <div class="flex flex-wrap items-center gap-4">
+            <button type="submit" class="button-primary" disabled data-submit>
+              Send message
+            </button>
+            <noscript>
+              <p class="text-sm">
+                This form needs JavaScript. You can email us instead.
+              </p>
+            </noscript>
+          </div>
+          <div role="status" aria-live="polite" data-form-status></div>
+        </form>
+      </section>
+
+      <aside class="space-y-6" aria-label="Other ways to reach us">
+        <div>
+          <h2 class="text-lg font-semibold">Call or email</h2>
+          <p class="mt-1">
+            <a class="link" href={SITE.phone.href}>
+              {SITE.phone.display}
+            </a>
+          </p>
+          <p>
+            <a class="link" href={`mailto:${SITE.email}`}>
+              {SITE.email}
+            </a>
+          </p>
+        </div>
+        <div>
+          <h2 class="text-lg font-semibold">Visit</h2>
+          <address class="mt-1 not-italic">
+            {SITE.address.lines.map((line) => (
+              <span class="block">{line}</span>
+            ))}
+          </address>
+          <p class="mt-1">
+            <a class="link" href="/about#find-us">
+              Map and opening hours
+            </a>
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initContactForm } from "../scripts/contact-form";
+  initContactForm();
+</script>

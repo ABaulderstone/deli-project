@@ -1,0 +1,50 @@
+---
+import type { Product } from "../lib/catalog";
+import ProductImage from "./ProductImage.astro";
+
+interface Props {
+  product: Product;
+  /** h2 under a page's h1; h3 inside a section. */
+  headingLevel?: 2 | 3;
+  /** Hide the category line where every card is in the same one. */
+  showCategory?: boolean;
+}
+
+const { product, headingLevel = 2, showCategory = true } = Astro.props;
+const Heading = `h${headingLevel}` as const;
+const options = product.variants.map((variant) => variant.label);
+---
+
+<article class="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition-shadow focus-within:ring-2 focus-within:ring-accent hover:shadow-lg">
+  <ProductImage
+    image={product.image}
+    name={product.name}
+    decorative
+    class="transition-transform duration-300 group-hover:scale-[1.02]"
+  />
+  <div class="flex flex-1 flex-col gap-1 p-4">
+    {showCategory && (
+      <p class="text-xs font-semibold tracking-wide text-olive uppercase">
+        {product.category.name}
+      </p>
+    )}
+    <Heading class="text-lg leading-snug font-semibold">
+      {/* the link's ::after covers the whole card, so the card is one click target */}
+      <a
+        href={product.href}
+        class="after:absolute after:inset-0 focus:outline-none"
+      >
+        {product.name}
+      </a>
+    </Heading>
+    {product.description && (
+      <p class="line-clamp-2 text-sm">{product.description}</p>
+    )}
+    {options.length > 1 && (
+      <p class="mt-auto pt-2 text-sm text-body/80">
+        <span class="sr-only">Options: </span>
+        {options.join(" · ")}
+      </p>
+    )}
+  </div>
+</article>

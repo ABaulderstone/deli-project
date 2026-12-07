@@ -1,0 +1,100 @@
+---
+import type { GetStaticPaths } from "astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import Breadcrumbs from "../../../components/Breadcrumbs.astro";
+import ProductCard from "../../../components/ProductCard.astro";
+import ProductImage from "../../../components/ProductImage.astro";
+import VariantPicker from "../../../components/VariantPicker.astro";
+import { getCatalog, PRODUCTS_HREF, type Product } from "../../../lib/catalog";
+
+export const getStaticPaths = (async () => {
+  const { products } = await getCatalog();
+  return products.map((product) => ({
+    params: { category: product.category.slug, product: product.slug },
+    props: { product },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  product: Product;
+}
+
+const { product } = Astro.props;
+const { categories } = await getCatalog();
+const related =
+  categories
+    .find((category) => category.slug === product.category.slug)
+    ?.products.filter((other) => other.slug !== product.slug)
+    .slice(0, 4) ?? [];
+---
+
+<BaseLayout
+  title={product.name}
+  description={
+    product.description ??
+    `${product.name}, from our ${product.category.name.toLowerCase()} range.`
+  }
+>
+  <div class="container-page py-8">
+    <Breadcrumbs
+      crumbs={[
+        { label: "Home", href: "/" },
+        { label: "Products", href: PRODUCTS_HREF },
+        { label: product.category.name, href: product.category.href },
+        { label: product.name, href: product.href },
+      ]}
+    />
+
+    <div class="mt-6 grid items-start gap-8 md:grid-cols-2 lg:gap-12">
+      <ProductImage
+        image={product.image}
+        name={product.name}
+        eager
+        class="rounded-2xl border border-line shadow-card"
+      />
+      <div>
+        <a
+          href={product.category.href}
+          class="text-sm font-semibold tracking-wide text-olive uppercase hover:underline"
+        >
+          {product.category.name}
+        </a>
+        <h1 class="mt-1 text-3xl font-semibold sm:text-4xl">{product.name}</h1>
+        {product.description && (
+          <p class="mt-4 text-lg">{product.description}</p>
+        )}
+        <div class="mt-6">
+          <VariantPicker variants={product.variants} />
+        </div>
+        <div class="mt-8 rounded-xl border border-line bg-surface p-4">
+          <p class="text-heading">
+            Available in the shop. Want to check it's in stock, or order a
+            larger quantity?
+          </p>
+          <a href="/contact" class="button-secondary mt-3">
+            Ask us about it
+          </a>
+        </div>
+      </div>
+    </div>
+
+    {related.length > 0 && (
+      <section class="mt-16" aria-labelledby="related-heading">
+        <h2 id="related-heading" class="text-2xl font-semibold">
+          More {product.category.name.toLowerCase()}
+        </h2>
+        <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {related.map((other) => (
+            <li>
+              <ProductCard
+                product={other}
+                headingLevel={3}
+                showCategory={false}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</BaseLayout>

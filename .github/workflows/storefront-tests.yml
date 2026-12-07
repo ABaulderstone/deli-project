@@ -1,0 +1,132 @@
+name: Storefront tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'storefront/**'
+      - '.github/workflows/storefront-tests.yml'
+      - '.github/scripts/test-badge.py'
+      - 'shared/**' # test data both apps read, e.g. slug-cases.json
+  # main is tested again after each merge; that run also updates the README's test badge
+  push:
+    branches: [main]
+    paths: # keep in step with pull_request.paths
+      - 'storefront/**'
+      - '.github/workflows/storefront-tests.yml'
+      - '.github/scripts/test-badge.py'
+      - 'shared/**' # test data both apps read, e.g. slug-cases.json
+
+concurrency:
+  group: storefront-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint, build, unit + e2e tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: storefront
+
+    # pages are built from the committed fixture: no API is needed, and the e2e tests expect it
+    env:
+      CATALOG_FIXTURE: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: storefront/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npx prettier --check .
+
+      # astro check (types in .astro and .ts files) + the static build from fixtures/catalog.json
+      - name: Type-check and build
+        run: npm run build
+
+      # the JUnit report is only for counting tests for the README badge
+      - name: Unit and component tests
+        run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=reports/vitest-junit.xml
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # against `astro preview` of the build above
+      - name: E2E tests
+        run: npm run test:e2e
+
+      # Vitest + Playwright JUnit reports (Playwright writes reports/playwright-junit.xml in CI)
+      - name: Count tests for the badge
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        run: python3 ../.github/scripts/test-badge.py "storefront tests" storefront-tests.json reports
+
+      - name: Upload badge data
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-badge
+          path: storefront/storefront-tests.json
+          retention-days: 1
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            storefront/playwright-report
+            storefront/test-results
+          retention-days: 7
+
+  # Publishes the test count for the README badge. Only on main, and a separate job so the
+  # write permission never reaches the test job (which runs PR code).
+  badge:
+    name: Publish test badge
+    needs: test
+    if: ${{ always() && github.event_name == 'push' && needs.test.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-badge
+      - name: Push to the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: storefront-tests.json
+        run: |
+          git clone --quiet --depth 1 --branch badges \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges \
+            || { git init --quiet -b badges badges \
+                 && git -C badges remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"; }
+          cp "$FILE" badges/
+          cd badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$FILE"
+          git diff --cached --quiet && { echo "Badge unchanged"; exit 0; }
+          git commit --quiet -m "Update $FILE for ${GITHUB_SHA::7}"
+          # the other app's workflow may push at the same moment: rebase and retry
+          for attempt in 1 2 3; do
+            git push --quiet origin badges && exit 0
+            git pull --quiet --rebase origin badges
+          done
+          exit 1
