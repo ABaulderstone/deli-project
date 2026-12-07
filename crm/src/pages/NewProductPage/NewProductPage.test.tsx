@@ -6,6 +6,7 @@ import {
   categoryResponse,
   productResponse,
   variantResponse,
+  productPage,
 } from "../../test/product-fixtures";
 import { renderRoute } from "../../test/test-utils";
 
@@ -109,7 +110,7 @@ describe("NewProductPage", () => {
 
   it("asks before leaving with unsaved changes", async () => {
     const { user, router } = await openForm({
-      "GET /products": respond.json(200, []),
+      "GET /products": respond.json(200, productPage([])),
     });
     await user.type(screen.getByLabelText("Name"), "Brie");
 
@@ -133,7 +134,9 @@ describe("NewProductPage", () => {
   });
 
   it("leaves without asking when nothing was changed", async () => {
-    const { user } = await openForm({ "GET /products": respond.json(200, []) });
+    const { user } = await openForm({
+      "GET /products": respond.json(200, productPage([])),
+    });
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 

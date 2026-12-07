@@ -1,3 +1,4 @@
+import type { PageResponse } from "../lib/api/page";
 import type { CategoryResponse } from "../features/categories/types";
 import type {
   ProductResponse,
@@ -44,5 +45,18 @@ export const productResponse = (
   createdAt: "2026-12-06T09:00:00Z",
   variants: [variantResponse()],
   image: null,
+  ...overrides,
+});
+
+/** `GET /products`'s page envelope around `content` (one page holding all of it by default). */
+export const productPage = (
+  content: ProductResponse[],
+  overrides: Partial<PageResponse<ProductResponse>> = {},
+): PageResponse<ProductResponse> => ({
+  content,
+  page: 0,
+  size: 20,
+  totalElements: content.length,
+  totalPages: content.length === 0 ? 0 : 1,
   ...overrides,
 });

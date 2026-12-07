@@ -3,7 +3,7 @@ import type {
   ProductImage,
   ProductResponse,
 } from "../src/features/products/types";
-import { json, mockApi } from "./mock-api";
+import { json, mockApi, pageOf } from "./mock-api";
 
 // Blob Storage stand-in: uploads and public images both live on this host (like Azurite)
 const STORAGE = "http://storage.test/devstoreaccount1";
@@ -99,7 +99,7 @@ test.describe("product images", () => {
       .on(
         "GET",
         "/products",
-        json([brie({ url: IMAGE_URL, altText: "A wedge of brie" })]),
+        json(pageOf([brie({ url: IMAGE_URL, altText: "A wedge of brie" })])),
       );
 
     await page.goto("/products/p-brie");

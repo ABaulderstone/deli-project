@@ -6,6 +6,7 @@ import {
   categoryResponse,
   productResponse,
   variantResponse,
+  productPage,
 } from "../../test/product-fixtures";
 import { renderRoute } from "../../test/test-utils";
 import type { ProductResponse } from "../../features/products/types";
@@ -90,7 +91,7 @@ describe("ProductPage", () => {
       });
       const { api, user } = await openPage({
         "PATCH /products/p-brie": respond.json(200, saved),
-        "GET /products": respond.json(200, [saved]),
+        "GET /products": respond.json(200, productPage([saved])),
       });
 
       const name = screen.getByLabelText("Name");
@@ -148,7 +149,7 @@ describe("ProductPage", () => {
 
     it("asks before leaving with unsaved edits", async () => {
       const { user, router } = await openPage({
-        "GET /products": respond.json(200, [brie]),
+        "GET /products": respond.json(200, productPage([brie])),
       });
 
       await user.type(screen.getByLabelText("Name"), " AOP");
@@ -191,7 +192,7 @@ describe("ProductPage", () => {
           respond.json(200, { ...brie, variants: [small, large, added] }),
         ],
         "POST /products/p-brie/variants": respond.json(201, added),
-        "GET /products": respond.json(200, [brie]),
+        "GET /products": respond.json(200, productPage([brie])),
       });
 
       await user.click(screen.getByRole("button", { name: "Add variant" }));
@@ -237,7 +238,7 @@ describe("ProductPage", () => {
           respond.json(200, { ...brie, variants: [edited, large] }),
         ],
         "PUT /products/p-brie/variants/v-small": respond.json(200, edited),
-        "GET /products": respond.json(200, [brie]),
+        "GET /products": respond.json(200, productPage([brie])),
       });
 
       await user.click(screen.getByRole("button", { name: "Edit 200 g" }));
@@ -314,7 +315,7 @@ describe("ProductPage", () => {
           respond.json(200, { ...brie, variants: [large] }),
         ],
         "DELETE /products/p-brie/variants/v-small": respond.empty(204),
-        "GET /products": respond.json(200, [brie]),
+        "GET /products": respond.json(200, productPage([brie])),
       });
 
       await user.click(screen.getByRole("button", { name: "Delete 200 g" }));
@@ -454,7 +455,7 @@ describe("ProductPage", () => {
           await processing;
           return respond.json(200, withImage("A wedge of brie"))(request);
         },
-        "GET /products": respond.json(200, []),
+        "GET /products": respond.json(200, productPage([])),
       });
 
       await user.click(screen.getByRole("button", { name: "Upload image" }));
@@ -630,7 +631,7 @@ describe("ProductPage", () => {
           respond.json(200, brie),
         ],
         "DELETE /products/p-brie/image": respond.empty(204),
-        "GET /products": respond.json(200, []),
+        "GET /products": respond.json(200, productPage([])),
       });
 
       await user.click(screen.getByRole("button", { name: "Remove image" }));
@@ -653,7 +654,7 @@ describe("ProductPage", () => {
     it("deletes after confirming and returns to the list, saying so", async () => {
       const { api, user, router } = await openPage({
         "DELETE /products/p-brie": respond.empty(204),
-        "GET /products": respond.json(200, []),
+        "GET /products": respond.json(200, productPage([])),
       });
       // unsaved edits don't trigger the discard prompt once the product is gone
       await user.type(screen.getByLabelText("Name"), " AOP");

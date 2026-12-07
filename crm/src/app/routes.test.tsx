@@ -1,3 +1,4 @@
+import { productPage } from "../test/product-fixtures";
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { emitAuthEvent } from "../lib/api/auth-events";
@@ -64,7 +65,10 @@ describe("routes", () => {
     });
 
     it("navigates between sections from the nav", async () => {
-      mockFetch({ ...signedIn(), "GET /products": respond.json(200, []) });
+      mockFetch({
+        ...signedIn(),
+        "GET /products": respond.json(200, productPage([])),
+      });
       const { user, router } = renderRoute("/");
 
       await user.click(
@@ -89,7 +93,10 @@ describe("routes", () => {
     });
 
     it("sends a signed-in visitor on /login straight to the app", async () => {
-      mockFetch({ ...signedIn(), "GET /products": respond.json(200, []) });
+      mockFetch({
+        ...signedIn(),
+        "GET /products": respond.json(200, productPage([])),
+      });
       const { router } = renderRoute("/login?next=%2Fproducts");
 
       expect(await heading("Products")).toBeInTheDocument();
@@ -128,7 +135,10 @@ describe("routes", () => {
 
   describe("session changes", () => {
     it("returns to /login when the session ends in any tab", async () => {
-      mockFetch({ ...signedIn(), "GET /products": respond.json(200, []) });
+      mockFetch({
+        ...signedIn(),
+        "GET /products": respond.json(200, productPage([])),
+      });
       const { router } = renderRoute("/products");
       expect(await heading("Products")).toBeInTheDocument();
 

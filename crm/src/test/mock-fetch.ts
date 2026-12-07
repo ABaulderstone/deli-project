@@ -4,6 +4,8 @@ import type { CurrentUserResponse } from "../features/auth/types";
 interface MockRequest {
   method: string;
   path: string;
+  /** the query string's parameters (routes match on the path alone) */
+  query: URLSearchParams;
   headers: Record<string, string>;
   body: unknown;
 }
@@ -83,11 +85,13 @@ export function mockFetch(routes: Record<string, Handler | Handler[]>) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-      const path = new URL(String(input), "http://localhost").pathname;
+      const url = new URL(String(input), "http://localhost");
+      const path = url.pathname;
       const method = init.method ?? "GET";
       const request: MockRequest = {
         method,
         path,
+        query: url.searchParams,
         headers: (init.headers ?? {}) as Record<string, string>,
         // JSON for API calls; anything else (e.g. the File PUT to Blob Storage) as it was sent
         body: typeof init.body === "string" ? JSON.parse(init.body) : init.body,

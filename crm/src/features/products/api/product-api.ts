@@ -1,4 +1,6 @@
 import { api } from "../../../lib/api/client";
+import type { PageResponse } from "../../../lib/api/page";
+import { type ProductListParams, toApiQuery } from "../utils/list-params";
 import type {
   CreateProductRequest,
   CreateVariantRequest,
@@ -10,8 +12,14 @@ import type {
   VariantResponse,
 } from "../types";
 
-/** Every product (active and inactive), sorted by sort order then name by the backend. */
-export const getProducts = () => api.get<ProductResponse[]>("/products");
+/**
+ * One page of products matching the list's filters (active and inactive unless filtered), sorted
+ * by sort order then name by the backend.
+ */
+export const getProducts = (
+  params: ProductListParams,
+): Promise<PageResponse<Product>> =>
+  api.get<PageResponse<ProductResponse>>(`/products?${toApiQuery(params)}`);
 
 export const getProduct = (id: string) =>
   api.get<ProductResponse>(`/products/${id}`);

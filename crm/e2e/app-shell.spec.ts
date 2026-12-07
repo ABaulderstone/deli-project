@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { DashboardSummaryResponse } from "../src/features/dashboard/types";
-import { json, mockApi } from "./mock-api";
+import { json, mockApi, pageOf } from "./mock-api";
 
 const none = { count: 0, products: [] };
 const emptySummary: DashboardSummaryResponse = {
@@ -41,7 +41,7 @@ test.describe("app shell", () => {
   test("navigates between sections and updates the URL and active link", async ({
     page,
   }) => {
-    (await mockApi(page)).on("GET", "/products", json([]));
+    (await mockApi(page)).on("GET", "/products", json(pageOf([])));
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Primary" });
 
@@ -58,7 +58,7 @@ test.describe("app shell", () => {
   });
 
   test("deep links and browser history work", async ({ page }) => {
-    (await mockApi(page)).on("GET", "/products", json([]));
+    (await mockApi(page)).on("GET", "/products", json(pageOf([])));
     await page.goto("/products");
     await expect(
       page.getByRole("heading", { level: 1, name: "Products" }),
@@ -93,7 +93,7 @@ test.describe("app shell", () => {
   test("on a phone-width screen the navigation is still reachable", async ({
     page,
   }) => {
-    (await mockApi(page)).on("GET", "/products", json([]));
+    (await mockApi(page)).on("GET", "/products", json(pageOf([])));
     await page.setViewportSize({ width: 375, height: 740 });
     await page.goto("/");
 
