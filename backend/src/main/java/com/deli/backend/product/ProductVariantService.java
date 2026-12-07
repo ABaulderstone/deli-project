@@ -59,6 +59,7 @@ public class ProductVariantService {
         variant.setSortOrder(product.getVariants().stream().mapToInt(ProductVariant::getSortOrder).max().orElse(-1) + 1);
         product.addVariant(variant);
 
+        product.markChanged();
         flushHandlingLabelConflict();
         return variant;
     }
@@ -81,6 +82,7 @@ public class ProductVariantService {
         variant.setWholesalePrice(data.wholesalePrice());
         variant.setActive(data.active());
 
+        product.markChanged();
         flushHandlingLabelConflict();
         return variant;
     }
@@ -106,6 +108,7 @@ public class ProductVariantService {
         }
 
         product.getVariants().remove(variant);
+        product.markChanged();
         productRepo.flush();
     }
 
@@ -127,6 +130,7 @@ public class ProductVariantService {
             variant.setSortOrder(ids.indexOf(variant.getId()));
         }
         product.getVariants().sort((a, b) -> Integer.compare(a.getSortOrder(), b.getSortOrder()));
+        product.markChanged();
         productRepo.flush();
 
         // the lock query doesn't fetch the (lazy) category or image; the response needs them after the transaction

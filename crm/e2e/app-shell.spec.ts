@@ -1,9 +1,21 @@
 import { expect, test } from "@playwright/test";
+import type { DashboardSummaryResponse } from "../src/features/dashboard/types";
 import { json, mockApi } from "./mock-api";
+
+const none = { count: 0, products: [] };
+const emptySummary: DashboardSummaryResponse = {
+  products: { active: 0, inactive: 0 },
+  categories: { active: 0, inactive: 0 },
+  withoutImage: none,
+  withoutDescription: none,
+  withoutPrices: none,
+  recentlyChanged: [],
+};
 
 test.describe("app shell", () => {
   test("renders the dashboard with primary navigation", async ({ page }) => {
     const api = await mockApi(page);
+    api.on("GET", "/dashboard/summary", json(emptySummary));
     await page.goto("/");
 
     await expect(
@@ -15,9 +27,13 @@ test.describe("app shell", () => {
       "Categories",
       "Products",
     ]);
-    // the only call the shell makes is the session check
+    await expect(
+      page.getByRole("region", { name: "Active products" }),
+    ).toBeVisible();
+    // the shell's only call is the session check; the dashboard then loads its summary
     expect(api.requests.map((r) => `${r.method} ${r.path}`)).toEqual([
       "GET /users/current",
+      "GET /dashboard/summary",
     ]);
     await expect(page.getByText("Dev Editor")).toBeVisible();
   });

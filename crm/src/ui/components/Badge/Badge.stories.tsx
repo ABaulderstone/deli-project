@@ -12,6 +12,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Success: Story = {};
+export const Warning: Story = {
+  args: { children: "3 to check", variant: "warning" },
+};
 export const Neutral: Story = {
   args: { children: "Inactive", variant: "neutral" },
 };

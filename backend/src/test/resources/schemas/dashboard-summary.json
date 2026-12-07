@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Dashboard summary (staff view)",
+  "type": "object",
+  "required": [
+    "products",
+    "categories",
+    "withoutImage",
+    "withoutDescription",
+    "withoutPrices",
+    "recentlyChanged"
+  ],
+  "properties": {
+    "products": { "$ref": "#/definitions/counts" },
+    "categories": { "$ref": "#/definitions/counts" },
+    "withoutImage": { "$ref": "#/definitions/attention" },
+    "withoutDescription": { "$ref": "#/definitions/attention" },
+    "withoutPrices": { "$ref": "#/definitions/attention" },
+    "recentlyChanged": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "active", "updatedAt"],
+        "properties": {
+          "id": { "$ref": "#/definitions/uuid" },
+          "name": { "type": "string", "minLength": 1 },
+          "active": { "type": "boolean" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "counts": {
+      "type": "object",
+      "required": ["active", "inactive"],
+      "properties": {
+        "active": { "type": "integer", "minimum": 0 },
+        "inactive": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "attention": {
+      "type": "object",
+      "required": ["count", "products"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "products": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "$ref": "#/definitions/uuid" },
+              "name": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

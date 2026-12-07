@@ -177,7 +177,7 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 ### Backend design decisions
 
 **Structure**
-- **Feature packages** (`auth`, `user`, `product`, `storefront`), each with its controller, service and repository at the root, `dtos/` for request and response records, and `entities/` for JPA entities. Cross-cutting code lives in `common`, `config` and `storage` (Blob Storage).
+- **Feature packages** (`auth`, `user`, `product`, `storefront`, `dashboard`), each with its controller, service and repository at the root, `dtos/` for request and response records, and `entities/` for JPA entities. Cross-cutting code lives in `common`, `config` and `storage` (Blob Storage).
 - **Records at the edges.** Requests are validated, normalising records (`TextNormalizer.clean` in the compact constructor, `toEntity` to map). Responses are records built with `from(entity)`. Controllers never return entities, so fields like a password hash can't leak and the API shape isn't tied to the schema.
 - **Constructor injection only**, and `@Transactional` on every writing service method.
 
@@ -453,7 +453,7 @@ public Product attach(UUID productId, AttachImageRequest data) {
 - **Accessibility is part of each component's contract**: labels tied to inputs, `aria-invalid` and `aria-describedby` on errors, `role="status"`/`"alert"` for messages, visible focus, and focus moved deliberately (into dialogs, onto a newly added row, onto the moved row after a reorder). Tests query by role and label, so regressions fail tests.
 
 **Data**
-- **Server state lives only in TanStack Query**: a 30 s stale time, no retries on 4xx, one retry on network errors or 5xx, and mutations never retried. Mutations invalidate their feature's keys. When another feature's responses embed this data, its keys are invalidated too: product responses include the category's name, so category writes also refetch products.
+- **Server state lives only in TanStack Query**: a 30 s stale time, no retries on 4xx, one retry on network errors or 5xx, and mutations never retried. Mutations invalidate their feature's keys. The dashboard summary depends on every catalogue write, so rather than have each one invalidate it, it refetches whenever the dashboard opens (showing the cached numbers meanwhile). When another feature's responses embed this data, its keys are invalidated too: product responses include the category's name, so category writes also refetch products.
 - **One API client** (`lib/api/client.ts`) is the only way to call the API; see [key code](#the-http-client).
 - **Decimals stay strings end to end** (wire, form values, display). Arithmetic such as a margin works in integer cents.
 - **Role-aware UI, server-enforced rules.** Nav items can be limited to roles (Users is only shown to admins and the maintainer), and the Users page offers each row only the actions the API would allow (`userActions`). Where the API would refuse, for example deactivating the only active admin, the dialog explains why instead of offering the button. The API stays the guard: a refused change still shows its 403 or 409 reason.
@@ -634,6 +634,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - **`POST /auth/logout`** signs out this device only.
   - **Users:** `GET /users`, `POST /users` (invite, with an optional recovery email that must be confirmed from an emailed link before password resets use it), `PATCH /users/{id}`, plus resend-invite and send-password-reset. Admins and the maintainer only, with the per-account rules above.
   - **`POST /auth/login`** returns `{ status }`: `SIGNED_IN`, or for the maintainer `MFA_REQUIRED` / `MFA_SETUP_REQUIRED` with a short-lived pending cookie for `POST /auth/mfa/verify` (or `/setup` then `/confirm` the first time).
+- **`GET /dashboard/summary`** (any staff role) returns catalogue health for the CRM's dashboard: active and inactive counts for products and categories, the active products with no image, no description or a size without a retail price (each a full `count` plus the first 10 by name), and the 5 most recently changed products.
 - **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }], images: [{ url, alt, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
 
 ---
@@ -654,6 +655,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - categories: create, edit, delete
   - products: create with variants, then edit (details, variants, reorder) and delete
   - product images: upload with a preview, replace, alt text, remove; thumbnails and placeholders in the list
+- **Dashboard:** catalogue counts, the active products that need attention (no image, no description, missing prices) linking to each, and recently changed products.
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
 - **Product images (API):** direct-to-Blob-Storage uploads with signed URLs, type checking from the file's bytes, processing (upright, metadata stripped, resized, re-encoded) and cleanup after commit.
 - **Development:** dev seeding of users and a sample catalogue.

@@ -65,7 +65,7 @@ CI is `.github/workflows/backend-tests.yml`. It runs on PRs to `main` that touch
 
 ## Code layout (`com.deli.backend`)
 
-The code is organized by feature package (`auth`, `user`, `product`, `storefront`), plus `common`, `config` and `storage` (Blob Storage for images). Each feature package contains:
+The code is organized by feature package (`auth`, `user`, `product`, `storefront`, `dashboard`), plus `common`, `config` and `storage` (Blob Storage for images). Each feature package contains:
 
 - `XController`, `XService` and `XRepository` at the package root
 - `dtos/`: request and response **records**
@@ -117,6 +117,8 @@ Conventions:
   - **Blob deletions happen after commit** (a `TransactionSynchronization`), so a rollback never leaves a row pointing at a deleted blob. On rollback, a blob published during the transaction is deleted instead. Deleting a product deletes its image blob the same way.
   - Deletes are best effort (`ImageStorage.delete*` log, never throw). A failure leaves an orphan blob, not a broken row.
   - Staff responses get the URL through `ProductResponse.from(product, imageStorage::publicUrl)`. The public catalog's left join adds the image to `CatalogRow`, with alt text falling back to the product name.
+- **`products.updated_at`** (V12) is when the product, a variant or its image last changed (the dashboard's "recently changed"). `Product`'s `@PreUpdate` sets it when the product's own fields change; variant and image writes don't dirty the product, so `ProductVariantService` and `ProductImageService` call `product.markChanged()` before flushing. **Any new write to a product's children must call it too.** `ProductFactoryOptions.updatedAt(...)` sets it in tests.
+- **Dashboard** (`dashboard/`): `GET /dashboard/summary`, readable by any staff role (no annotation). `DashboardRepository` is a plain `Repository` of JPQL projections (`ActiveCounts`, `ProductRef`, `RecentProduct`), so no entities or prices are loaded. The "needs attention" lists only consider active products; they're fetched whole and `DashboardService` counts them and keeps the first 10. `ProductVariantFactoryOptions.unpriced()` builds a variant with no prices.
 - Put `@Transactional` on service methods that write.
 - **Schema changes** go in a new Flyway migration, `src/main/resources/db/migration/V{n}__description.sql`. Never edit a migration that has already been applied. Hibernate runs with `ddl-auto: validate`, so entities must match the schema.
 

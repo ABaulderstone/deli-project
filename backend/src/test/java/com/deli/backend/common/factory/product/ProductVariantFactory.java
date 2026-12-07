@@ -38,6 +38,10 @@ public class ProductVariantFactory extends BaseFactory {
         variant.setWholesalePrice(options.getWholesalePrice() != null ? options.getWholesalePrice()
                 : price.multiply(new BigDecimal("0.60")).setScale(2, RoundingMode.HALF_UP));
         variant.setActive(options.getActive() != null ? options.getActive() : true);
+        if (options.isUnpriced()) {
+            variant.setPrice(null);
+            variant.setWholesalePrice(null);
+        }
 
         return variant;
     }

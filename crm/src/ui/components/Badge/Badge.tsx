@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 
-type BadgeVariant = "success" | "neutral";
+type BadgeVariant = "success" | "warning" | "neutral";
 
 const variantClasses: Record<BadgeVariant, string> = {
   success: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  warning: "border-amber-200 bg-amber-50 text-amber-900",
   neutral: "border-line bg-page text-body",
 };
 
