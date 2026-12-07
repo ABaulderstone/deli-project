@@ -80,12 +80,11 @@ describe("UsersPage", () => {
 
       const self = await row("Ada Admin");
       expect(self).toHaveTextContent("(you)");
+      // your own account is managed on your profile, not here
       expect(
-        within(self).getByRole("button", { name: "Edit Ada Admin" }),
-      ).toBeInTheDocument();
-      expect(
-        within(self).queryByRole("button", { name: /Deactivate/ }),
-      ).not.toBeInTheDocument();
+        within(self).getByRole("link", { name: "Your profile" }),
+      ).toHaveAttribute("href", "/profile");
+      expect(within(self).queryByRole("button")).not.toBeInTheDocument();
 
       const pat = await row("Pat Pending");
       expect(pat).toHaveTextContent("Invite pending");

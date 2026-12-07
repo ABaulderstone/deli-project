@@ -4,6 +4,7 @@ import Alert from "../../../../ui/components/Alert/Alert";
 import Button from "../../../../ui/components/Button/Button";
 import Form from "../../../../ui/components/Form/Form";
 import Input from "../../../../ui/components/Form/Input/Input";
+import { PASSWORD_RULES_HINT } from "../../utils/password-rules";
 import type { ResetPasswordFormValues } from "./schema";
 
 interface ResetPasswordFormProps {
@@ -40,10 +41,7 @@ export default function ResetPasswordForm({
         error={errors.newPassword?.message}
         {...register("newPassword")}
       />
-      <p className="-mt-2 text-xs">
-        8+ characters, with a number, a lowercase and an uppercase letter, and
-        one of @ # $ % ^ & + = !
-      </p>
+      <p className="-mt-2 text-xs">{PASSWORD_RULES_HINT}</p>
       <Input
         label="Confirm new password"
         type="password"

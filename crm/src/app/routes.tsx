@@ -4,6 +4,7 @@ import AuthRoot from "./AuthRoot";
 import RequireAuth from "../features/auth/components/RequireAuth/RequireAuth";
 import CategoriesPage from "../pages/CategoriesPage/CategoriesPage";
 import DashboardPage from "../pages/DashboardPage/DashboardPage";
+import ProfilePage from "../pages/ProfilePage/ProfilePage";
 import ErrorPage from "../pages/ErrorPage/ErrorPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage/ForgotPasswordPage";
 import LoginPage from "../pages/LoginPage/LoginPage";
@@ -54,6 +55,7 @@ export const routes: RouteObject[] = [
               { path: "products/new", element: <NewProductPage /> },
               { path: "products/:id", element: <ProductPage /> },
               { path: "users", element: <UsersPage /> },
+              { path: "profile", element: <ProfilePage /> },
               { path: "*", element: <NotFoundPage /> },
             ],
           },
