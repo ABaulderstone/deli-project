@@ -15,7 +15,7 @@ A catalogue management system for a delicatessen: a **Spring Boot API**, a **Rea
 - [Tech overview](#tech-overview)
 - [Backend](#backend): [design decisions](#backend-design-decisions), [key code](#backend-key-code)
 - [CRM](#crm): [design decisions](#crm-design-decisions), [key code](#crm-key-code)
-- [Storefront](#storefront): [design decisions](#storefront-design-decisions), [key code](#storefront-key-code)
+- [Storefront](#storefront): [design decisions](#storefront-design-decisions), [how it's built](#how-the-storefront-is-built), [key code](#storefront-key-code)
 - [The shared API contract](#the-shared-api-contract)
 - [Status and roadmap](#status-and-roadmap)
 
@@ -681,11 +681,82 @@ The public website: a home page, About us (shop photo, hours, map), Contact, and
 
 - **Static, and customers never touch the API.** The build reads `GET /public/catalog` once and writes plain HTML. The API can scale to zero, cold starts only slow the build, and the site keeps working if the API is down.
 - **The catalogue is checked at the door.** The response is validated with zod, so a contract change fails the build instead of publishing broken pages. Unknown fields are dropped rather than rejected: the API's changes are additive, and nothing the site doesn't know about (say, a price added by mistake) can reach a page. Pages use a derived model (links, variant slugs, readable sizes such as "1.5 kg") and never the raw response.
-- **HTML first, JavaScript to enhance.** There's no UI framework. Every page is complete without JavaScript. Small scripts add the category drop-down, the product list's controls, the variant picker and the form's checks.
+- **HTML first, JavaScript to enhance.** There's no UI framework. Every page is complete without JavaScript. Four small scripts add the category drop-down, the product list's controls, the variant picker and the form's checks ([what each does](#the-javascript-that-ships)).
 - **The URL is the product list's state**, as in the CRM: `?q=&category=&sort=&page=`, so links, reloads and Back all work. Searching ignores accents the way the API does ("comte" finds Comté).
 - **A variant is a `#hash`.** `/products/cheese/brie-de-meaux#half-wheel` opens with that option chosen. The API sends no variant slugs, so they're made from the labels with the same `slugify` as the backend and CRM (tested against `shared/slug-cases.json`). Each option has its own details panel, ready for a per-variant price if the client ever publishes prices.
 - **Accessible patterns:** a disclosure (not an ARIA menu) for the categories, WAI-ARIA breadcrumbs, native radios for options (arrow keys work), cards that are one click target, and a skip link.
 - **Tests run against the built site.** CI builds from a committed fixture catalogue (a real dev response, with inline SVGs for images), then Playwright drives it in desktop and phone viewports, including with JavaScript turned off.
+
+### How the storefront is built
+
+Astro here is a **static site generator**: `npm run build` runs every page once, in Node, and writes plain HTML files. Nothing runs on a server afterwards. Static Web Apps serves `dist/` as files.
+
+```mermaid
+flowchart LR
+    api["API<br/>GET /public/catalog"] -->|"once per build<br/>(retried, zod-checked)"| catalog["getCatalog()<br/>derived model"]
+    catalog --> paths["getStaticPaths()<br/>one entry per category<br/>and per product"]
+    catalog --> render["render each page<br/>(frontmatter runs in Node)"]
+    paths --> render
+    render --> dist["dist/<br/>…/index.html files<br/>+ a few small scripts"]
+    dist --> swa["Static Web Apps"]
+```
+
+**What happens during `astro build`**
+1. **Each page's frontmatter runs in Node.** That's the code between the `---` fences at the top of an `.astro` file. It can `await`, read files and call the API, and none of it reaches the browser. That includes the API URL and the zod schema.
+2. **The catalogue is fetched once.** `getCatalog()` (`src/lib/catalog/index.ts`) stores the promise, so the header, which every page renders for the category drop-down, and the pages themselves all share one request. The response is validated, then turned into the model the pages use (`buildCatalog`).
+3. **Dynamic routes ask for their list of pages.** A file with `[brackets]` in its path is a template. Astro calls its exported `getStaticPaths()` to find out which URLs to build from it (below).
+4. **Every page is rendered to HTML.** With `build.format: "directory"`, `/products/cheese` becomes `dist/products/cheese/index.html`.
+5. **`<script>` tags are bundled.** They are the only code that reaches the browser (see [the JavaScript that ships](#the-javascript-that-ships)).
+
+**Routes and the files they produce** (with the fixture catalogue: 5 categories, 16 products, 26 pages)
+
+| Source file | Kind | Builds |
+|-------------|------|--------|
+| `pages/index.astro`, `about.astro`, `contact.astro`, `404.astro` | static | one page each |
+| `pages/products/index.astro` | static | `/products`, with every product's card in it |
+| `pages/products/[category]/index.astro` | dynamic | one page per category: `/products/cheese`, `/products/pantry`, … |
+| `pages/products/[category]/[product].astro` | dynamic | one page per product: `/products/cheese/brie-de-meaux`, … |
+
+#### `getStaticPaths`: one page per product
+
+<details open>
+<summary><code>storefront/src/pages/products/[category]/[product].astro</code></summary>
+
+```astro
+---
+export const getStaticPaths = (async () => {
+  const { products } = await getCatalog();
+  return products.map((product) => ({
+    params: { category: product.category.slug, product: product.slug },
+    props: { product },
+  }));
+}) satisfies GetStaticPaths;
+
+const { product } = Astro.props;
+---
+```
+
+</details>
+
+- **`params` fills in the file name's brackets.** `{ category: "cheese", product: "brie-de-meaux" }` in `[category]/[product].astro` becomes the URL `/products/cheese/brie-de-meaux`. Every product in the catalogue gets an entry, so every product gets a page.
+- **`props` is handed to that page as `Astro.props`.** Each page receives its own product, already looked up, so the template only has to render it. The category route does the same with a `Category`.
+- **It runs once per route per build**, never when someone visits. Because `getCatalog()` is shared, both dynamic routes reuse the one API response.
+- **A URL it didn't return doesn't exist.** `/products/cheese/no-such-cheese` serves `404.astro` (built as `404.html`; `public/staticwebapp.config.json` tells Static Web Apps to use it). Inactive products are already left out of `/public/catalog` by the API, so they get no page, and their old URL returns 404 after the next build.
+- **This is why the site needs rebuilding.** A product created in the CRM has no page until a build calls `getStaticPaths` again ([the demo](#4-demo-from-the-crm-to-the-storefront) shows this). In `astro dev`, Astro caches each route's paths until a source file changes, so a new product's page needs a dev-server restart there. Lists, which render the whole catalogue, update on refresh.
+- `satisfies GetStaticPaths` type-checks the returned shape (`astro check`, part of `npm run build`), while `interface Props` types `Astro.props`.
+
+#### The JavaScript that ships
+
+There is no framework runtime. Each `<script>` in a component is TypeScript that Astro bundles into a deferred `type="module"` script, on the pages that use that component only. Tiny ones are inlined into the HTML. Sizes are from the production build.
+
+| Script (`src/scripts/`) | On | Size (min / gzip) | What it does | Without JavaScript |
+|-------------------------|----|-------------------|--------------|--------------------|
+| `site-nav.ts` | every page (in `SiteHeader`) | 0.8 KB / 0.4 KB, inlined | Opens and closes the Products drop-down (desktop) and the Menu (phones) by flipping `aria-expanded` and a `data-open` attribute that the CSS reads. Escape closes and returns focus to the button. Clicking or tabbing away closes. | "Products" is still a link to `/products`, which lists everything. The phone menu stays closed. |
+| `product-list.ts` | `/products` | 5.3 KB / 2.3 KB, own file | Reveals the search, sort and category controls, then filters, sorts and pages the existing cards in place, and keeps the URL in step (see [key code](#a-product-list-that-works-without-javascript)). The logic itself is the pure `lib/product-list.ts`, shared with the unit tests. | Every product is shown, in display order. The controls stay hidden. |
+| `variant-picker.ts` | product pages | 0.6 KB / 0.3 KB, inlined | Syncs the option radios with the URL: a `#slug` on load or `hashchange` selects that option, and choosing one shows its details panel and writes the hash with `replaceState`. | The radios still work and the first option's details show. Changing option doesn't update the details. |
+| `contact-form.ts` | `/contact` | 1.7 KB / 0.9 KB, inlined | Enables the button, checks the fields with the browser's own constraint validation, shows the errors inline (`aria-invalid`, `aria-describedby`), then says the form isn't connected yet. Sends nothing. | The button stays disabled, and a note gives the email address instead. |
+
+So a product page ships about 1.4 KB of JavaScript (0.7 KB gzipped), and the heaviest page, `/products`, about 6 KB. Everything else is HTML and one Tailwind stylesheet.
 
 ### Storefront key code
 

@@ -47,7 +47,7 @@ Config: copy `.env.example` to `.env`. Every variable is **build-time only** (no
 | `/products`                      | `products/index.astro`                | every product as a card, with search, category filter, sort and paging (below)                                   |
 | `/products/<category>`           | `products/[category]/index.astro`     | every product in one category, breadcrumbs, links to the other categories                                        |
 | `/products/<category>/<product>` | `products/[category]/[product].astro` | breadcrumbs, image, description, variant picker, more from the category                                          |
-| 404                              | `404.astro`                           |                                                                                                                  |
+| 404                              | `404.astro`                           | built as `404.html`; `public/staticwebapp.config.json` points Static Web Apps' 404 at it                         |
 
 - Product URLs are **nested under the category** (for the breadcrumbs). Product slugs are unique across the catalogue, but moving a product to another category changes its URL. Static Web Apps redirects would be needed to keep old links working.
 - Links have no trailing slash (`trailingSlash: "ignore"`, `build.format: "directory"`).
