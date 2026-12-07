@@ -24,6 +24,7 @@ import com.deli.backend.user.RecoveryEmailService;
 import com.deli.backend.user.UserService;
 import com.deli.backend.user.entities.User;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
@@ -41,11 +42,14 @@ public class AuthController {
     private final MfaPendingTokens pendingTokens;
     private final RecoveryEmailService recoveryEmailService;
 
+    private final AuthRateLimits rateLimits;
+
     public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
             RefreshTokenService refreshTokenService, UserService userService,
             PasswordResetService passwordResetService, AuthCookies cookies, MfaService mfaService,
-            MfaPendingTokens pendingTokens, RecoveryEmailService recoveryEmailService) {
+            MfaPendingTokens pendingTokens, RecoveryEmailService recoveryEmailService, AuthRateLimits rateLimits) {
         this.recoveryEmailService = recoveryEmailService;
+        this.rateLimits = rateLimits;
         this.cookies = cookies;
         this.mfaService = mfaService;
         this.pendingTokens = pendingTokens;
@@ -63,14 +67,16 @@ public class AuthController {
      */
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest body,
-            HttpServletResponse response) {
+            HttpServletRequest request, HttpServletResponse response) {
+        rateLimits.beforeLogin(request.getRemoteAddr(), body.email());
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(body.email(), body.password()));
         } catch (AuthenticationException e) {
+            rateLimits.loginFailed(body.email());
             throw new InvalidCredentialsException("Invalid email or password");
-
         }
+        rateLimits.loginSucceeded(body.email());
 
         User user = userService.findByEmail(body.email()).orElseThrow();
 
@@ -136,7 +142,9 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<Void> forgotPassword(@RequestBody @Valid ForgotPasswordRequest body) {
+    public ResponseEntity<Void> forgotPassword(@RequestBody @Valid ForgotPasswordRequest body,
+            HttpServletRequest request) {
+        rateLimits.beforeForgotPassword(request.getRemoteAddr(), body.email());
         passwordResetService.requestReset(body);
         return ResponseEntity.ok().build();
     }

@@ -47,4 +47,24 @@ describe("ForgotPasswordPage", () => {
       "true",
     );
   });
+
+  it("says when to try again after too many requests, instead of claiming a link was sent", async () => {
+    mockFetch({
+      ...signedOut(),
+      "POST /auth/forgot-password": respond.problem(429, "too-many-attempts", {
+        detail: "Too many password reset requests. Try again in 40 minutes.",
+      }),
+    });
+    const { user } = renderRoute("/forgot-password");
+
+    await user.type(await screen.findByLabelText("Email"), "editor@deli.dev");
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many password reset requests. Try again in 40 minutes.",
+    );
+    expect(
+      screen.queryByText(/If an account exists for that email/),
+    ).not.toBeInTheDocument();
+  });
 });
