@@ -25,7 +25,10 @@ describe("routes", () => {
       expect(await heading("Dashboard")).toBeInTheDocument();
       expect(await primaryNav()).toBeInTheDocument();
       expect(screen.getByText("Dev Editor")).toBeInTheDocument();
-      expect(screen.getByText("Editor")).toBeInTheDocument();
+      expect(screen.getByText(/^Editor/)).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "Your profile" }),
+      ).toHaveAttribute("href", "/profile");
     });
 
     it("lists the nav items an editor sees, in order (no Users)", async () => {

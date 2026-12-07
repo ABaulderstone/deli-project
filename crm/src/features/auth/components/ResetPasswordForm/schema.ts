@@ -1,20 +1,10 @@
 import { z } from "zod";
+import { strongPassword } from "../../utils/password-rules";
 
-/**
- * Mirrors the backend's ResetPasswordRequest rules: 8–128 characters, with a digit, a lowercase
- * letter, an uppercase letter and one of @#$%^&+=!. The server still validates; these give
- * feedback before the round trip.
- */
+/** The new password follows the shared rule (`strongPassword`, mirroring the backend's). */
 export const resetPasswordFormSchema = z
   .object({
-    newPassword: z
-      .string()
-      .min(8, "Use at least 8 characters")
-      .max(128, "Use at most 128 characters")
-      .regex(/[0-9]/, "Include a number")
-      .regex(/[a-z]/, "Include a lowercase letter")
-      .regex(/[A-Z]/, "Include an uppercase letter")
-      .regex(/[@#$%^&+=!]/, "Include one of @ # $ % ^ & + = !"),
+    newPassword: strongPassword,
     confirmPassword: z.string().min(1, "Confirm your new password"),
   })
   .refine((values) => values.newPassword === values.confirmPassword, {

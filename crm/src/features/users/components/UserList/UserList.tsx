@@ -6,8 +6,10 @@ import {
   faUserCheck,
   faUserSlash,
 } from "@fortawesome/free-solid-svg-icons";
+import { Link } from "react-router";
 import Badge from "../../../../ui/components/Badge/Badge";
 import IconButton from "../../../../ui/components/IconButton/IconButton";
+import { textLinkClasses } from "../../../../ui/styles/link";
 import { capitalizeRole } from "../../../auth/components/UserMenu/role-label";
 import type { CurrentUser } from "../../../auth/types";
 import type { User } from "../../types";
@@ -70,44 +72,53 @@ export default function UserList({
                 {user.active ? "Active" : "Deactivated"}
               </Badge>
             </div>
-            <div className="flex gap-1">
-              {actions.edit && (
-                <IconButton
-                  icon={faPen}
-                  label={`Edit ${user.name}`}
-                  onClick={() => onAction("edit", user)}
-                />
-              )}
-              {actions.resendInvite && (
-                <IconButton
-                  icon={faEnvelope}
-                  label={`Resend invite to ${user.name}`}
-                  onClick={() => onAction("resend-invite", user)}
-                />
-              )}
-              {actions.resendRecoveryConfirmation && (
-                <IconButton
-                  icon={faEnvelopeCircleCheck}
-                  label={`Resend the recovery email confirmation to ${user.name}`}
-                  onClick={() => onAction("resend-recovery-confirmation", user)}
-                />
-              )}
-              {actions.sendPasswordReset && (
-                <IconButton
-                  icon={faKey}
-                  label={`Send ${user.name} a password reset`}
-                  onClick={() => onAction("send-reset", user)}
-                />
-              )}
-              {actions.toggleActive && (
-                <IconButton
-                  icon={user.active ? faUserSlash : faUserCheck}
-                  label={`${user.active ? "Deactivate" : "Reactivate"} ${user.name}`}
-                  variant={user.active ? "danger" : undefined}
-                  onClick={() => onAction("toggle-active", user)}
-                />
-              )}
-            </div>
+            {self ? (
+              // your own account is managed on your profile, the same page for every role
+              <Link to="/profile" className={textLinkClasses}>
+                Your profile
+              </Link>
+            ) : (
+              <div className="flex gap-1">
+                {actions.edit && (
+                  <IconButton
+                    icon={faPen}
+                    label={`Edit ${user.name}`}
+                    onClick={() => onAction("edit", user)}
+                  />
+                )}
+                {actions.resendInvite && (
+                  <IconButton
+                    icon={faEnvelope}
+                    label={`Resend invite to ${user.name}`}
+                    onClick={() => onAction("resend-invite", user)}
+                  />
+                )}
+                {actions.resendRecoveryConfirmation && (
+                  <IconButton
+                    icon={faEnvelopeCircleCheck}
+                    label={`Resend the recovery email confirmation to ${user.name}`}
+                    onClick={() =>
+                      onAction("resend-recovery-confirmation", user)
+                    }
+                  />
+                )}
+                {actions.sendPasswordReset && (
+                  <IconButton
+                    icon={faKey}
+                    label={`Send ${user.name} a password reset`}
+                    onClick={() => onAction("send-reset", user)}
+                  />
+                )}
+                {actions.toggleActive && (
+                  <IconButton
+                    icon={user.active ? faUserSlash : faUserCheck}
+                    label={`${user.active ? "Deactivate" : "Reactivate"} ${user.name}`}
+                    variant={user.active ? "danger" : undefined}
+                    onClick={() => onAction("toggle-active", user)}
+                  />
+                )}
+              </div>
+            )}
           </li>
         );
       })}

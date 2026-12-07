@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { linkFor, signIn } from "./helpers";
 
 /**
  * The whole invite flow against the real API and Mailpit (dev profile, `make up`): an admin
@@ -7,41 +8,6 @@ import { expect, test, type Page } from "@playwright/test";
  * the admin deactivates them (their session ends). Accounts can't be
  * deleted, so each run leaves one deactivated "Smoke Invitee" behind (unique email).
  */
-
-const MAILPIT = "http://localhost:8025";
-
-async function signIn(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-}
-
-/** The first link matching `pattern` in the newest email to `to`, read from Mailpit's API. */
-async function linkFor(
-  page: Page,
-  to: string,
-  pattern: RegExp,
-): Promise<string> {
-  let link: string | undefined;
-  await expect
-    .poll(async () => {
-      const list = await (
-        await page.request.get(
-          `${MAILPIT}/api/v1/search?query=to:${encodeURIComponent(to)}`,
-        )
-      ).json();
-      const id = list.messages?.[0]?.ID;
-      if (!id) return undefined;
-      const message = await (
-        await page.request.get(`${MAILPIT}/api/v1/message/${id}`)
-      ).json();
-      link = String(message.Text).match(pattern)?.[0];
-      return link;
-    })
-    .toBeTruthy();
-  return link!;
-}
 
 test("an admin invites an editor, who sets a password and signs in, then is deactivated", async ({
   page,

@@ -9,8 +9,9 @@ import {
   updateUser,
 } from "../api/user-api";
 import type { UpdateUserRequest } from "../types";
+import { USERS_KEY } from "./query-keys";
 
-export const USERS_KEY = ["users"] as const;
+export { USERS_KEY };
 
 export function useUsers() {
   return useQuery({ queryKey: USERS_KEY, queryFn: getUsers });

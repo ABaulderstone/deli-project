@@ -654,7 +654,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - deny-by-default roles, with a maintainer > admin > editor hierarchy
   - two-factor sign-in (TOTP) for the maintainer, and a first-account bootstrap for production
   - user management: invites by email (a welcome link to choose a password), deactivation that ends sessions, and per-role rules, with a Users page in the CRM
-  - self-service account API (`/users/me`): name, password and recovery email changes behind the current password, notices by email, and "sign out everywhere else" (the CRM's profile page is next)
+  - a profile page for every role (`/users/me`): name, password and recovery email changes behind the current password, notices by email, and "sign out everywhere else"
   - per-environment configuration
 - **CRM foundation:** the shell, the cookie-aware API client with cross-tab session handling, and the sign-in and password-reset pages.
 - **Catalogue in the CRM:**
