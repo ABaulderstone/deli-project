@@ -1,0 +1,369 @@
+{
+  "categories": [
+    {
+      "name": "Cheese",
+      "slug": "cheese",
+      "sortOrder": 0,
+      "products": [
+        {
+          "name": "Aged Cheddar",
+          "slug": "aged-cheddar",
+          "description": null,
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "250 g",
+              "unitSize": "250.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            },
+            {
+              "label": "1 kg",
+              "unitSize": "1.00",
+              "unitSizeUom": "KG",
+              "sortOrder": 1
+            }
+          ],
+          "images": []
+        },
+        {
+          "name": "Brie de Meaux",
+          "slug": "brie-de-meaux",
+          "description": "Soft, bloomy-rind cow's milk cheese from Île-de-France.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "200 g",
+              "unitSize": "200.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            },
+            {
+              "label": "Half wheel",
+              "unitSize": "1.50",
+              "unitSizeUom": "KG",
+              "sortOrder": 1
+            }
+          ],
+          "images": [
+            {
+              "url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22800%22%20height%3D%22600%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%23c9a66b%22/%3E%3Ctext%20x%3D%22400%22%20y%3D%22315%22%20font-family%3D%22Georgia%2C%20serif%22%20font-size%3D%2248%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3EBrie%20de%20Meaux%3C/text%3E%3C/svg%3E",
+              "alt": "A wedge of Brie de Meaux showing its bloomy white rind",
+              "sortOrder": 0
+            }
+          ]
+        },
+        {
+          "name": "Comté 24 Month",
+          "slug": "comte-24-month",
+          "description": "Nutty, crystalline Alpine cheese aged for two years.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "150 g",
+              "unitSize": "150.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            },
+            {
+              "label": "500 g",
+              "unitSize": "500.00",
+              "unitSizeUom": "G",
+              "sortOrder": 1
+            }
+          ],
+          "images": [
+            {
+              "url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22800%22%20height%3D%22600%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%238a2b2b%22/%3E%3Ctext%20x%3D%22400%22%20y%3D%22315%22%20font-family%3D%22Georgia%2C%20serif%22%20font-size%3D%2248%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3EComt%C3%A9%2024%20Month%3C/text%3E%3C/svg%3E",
+              "alt": "Comté 24 Month",
+              "sortOrder": 0
+            }
+          ]
+        },
+        {
+          "name": "Gorgonzola Dolce",
+          "slug": "gorgonzola-dolce",
+          "description": "Creamy, mild blue from Lombardy.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Standard",
+              "unitSize": "200.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            }
+          ],
+          "images": []
+        }
+      ]
+    },
+    {
+      "name": "Charcuterie",
+      "slug": "charcuterie",
+      "sortOrder": 1,
+      "products": [
+        {
+          "name": "Finocchiona",
+          "slug": "finocchiona",
+          "description": "Tuscan salami with fennel seed.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Standard",
+              "unitSize": "150.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            }
+          ],
+          "images": [
+            {
+              "url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22800%22%20height%3D%22600%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%235f7a3a%22/%3E%3Ctext%20x%3D%22400%22%20y%3D%22315%22%20font-family%3D%22Georgia%2C%20serif%22%20font-size%3D%2248%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3EFinocchiona%3C/text%3E%3C/svg%3E",
+              "alt": "Finocchiona",
+              "sortOrder": 0
+            }
+          ]
+        },
+        {
+          "name": "Jamón Serrano",
+          "slug": "jamon-serrano",
+          "description": null,
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Standard",
+              "unitSize": "100.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            }
+          ],
+          "images": []
+        },
+        {
+          "name": "Prosciutto di Parma",
+          "slug": "prosciutto-di-parma",
+          "description": "Aged 18 months. Sliced to order.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "100 g",
+              "unitSize": "100.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            },
+            {
+              "label": "Whole leg",
+              "unitSize": "7.00",
+              "unitSizeUom": "KG",
+              "sortOrder": 1
+            }
+          ],
+          "images": [
+            {
+              "url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22800%22%20height%3D%22600%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%23a4643b%22/%3E%3Ctext%20x%3D%22400%22%20y%3D%22315%22%20font-family%3D%22Georgia%2C%20serif%22%20font-size%3D%2248%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3EProsciutto%20di%20Parma%3C/text%3E%3C/svg%3E",
+              "alt": "Prosciutto di Parma",
+              "sortOrder": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Olives & Antipasti",
+      "slug": "olives-antipasti",
+      "sortOrder": 2,
+      "products": [
+        {
+          "name": "Kalamata Olives",
+          "slug": "kalamata-olives",
+          "description": "Plump Greek olives in red wine vinegar brine.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "250 g",
+              "unitSize": "250.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            },
+            {
+              "label": "1 kg",
+              "unitSize": "1.00",
+              "unitSizeUom": "KG",
+              "sortOrder": 1
+            }
+          ],
+          "images": [
+            {
+              "url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22800%22%20height%3D%22600%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%236b4f7a%22/%3E%3Ctext%20x%3D%22400%22%20y%3D%22315%22%20font-family%3D%22Georgia%2C%20serif%22%20font-size%3D%2248%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3EKalamata%20Olives%3C/text%3E%3C/svg%3E",
+              "alt": "Kalamata Olives",
+              "sortOrder": 0
+            }
+          ]
+        },
+        {
+          "name": "Marinated Artichokes",
+          "slug": "marinated-artichokes",
+          "description": null,
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Jar",
+              "unitSize": "280.00",
+              "unitSizeUom": "ML",
+              "sortOrder": 0
+            }
+          ],
+          "images": []
+        },
+        {
+          "name": "Sun-dried Tomatoes",
+          "slug": "sun-dried-tomatoes",
+          "description": "In extra virgin olive oil.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Standard",
+              "unitSize": "200.00",
+              "unitSizeUom": "G",
+              "sortOrder": 0
+            }
+          ],
+          "images": []
+        }
+      ]
+    },
+    {
+      "name": "Bread & Bakery",
+      "slug": "bread-bakery",
+      "sortOrder": 3,
+      "products": [
+        {
+          "name": "Baguette",
+          "slug": "baguette",
+          "description": null,
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Standard",
+              "unitSize": "1.00",
+              "unitSizeUom": "EACH",
+              "sortOrder": 0
+            }
+          ],
+          "images": []
+        },
+        {
+          "name": "Rosemary Focaccia",
+          "slug": "rosemary-focaccia",
+          "description": null,
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Slice",
+              "unitSize": "1.00",
+              "unitSizeUom": "SLICE",
+              "sortOrder": 0
+            },
+            {
+              "label": "Tray",
+              "unitSize": "1.00",
+              "unitSizeUom": "EACH",
+              "sortOrder": 1
+            }
+          ],
+          "images": []
+        },
+        {
+          "name": "Sourdough Loaf",
+          "slug": "sourdough-loaf",
+          "description": "Baked every morning.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Standard",
+              "unitSize": "1.00",
+              "unitSizeUom": "EACH",
+              "sortOrder": 0
+            }
+          ],
+          "images": [
+            {
+              "url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22800%22%20height%3D%22600%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%233f6f73%22/%3E%3Ctext%20x%3D%22400%22%20y%3D%22315%22%20font-family%3D%22Georgia%2C%20serif%22%20font-size%3D%2248%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3ESourdough%20Loaf%3C/text%3E%3C/svg%3E",
+              "alt": "Sourdough Loaf",
+              "sortOrder": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pantry",
+      "slug": "pantry",
+      "sortOrder": 4,
+      "products": [
+        {
+          "name": "Aged Balsamic Vinegar",
+          "slug": "aged-balsamic-vinegar",
+          "description": "Barrel-aged for 12 years in Modena.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "250 ml",
+              "unitSize": "250.00",
+              "unitSizeUom": "ML",
+              "sortOrder": 0
+            }
+          ],
+          "images": []
+        },
+        {
+          "name": "Bronze-cut Spaghetti",
+          "slug": "bronze-cut-spaghetti",
+          "description": null,
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "Standard",
+              "unitSize": null,
+              "unitSizeUom": null,
+              "sortOrder": 0
+            },
+            {
+              "label": "Pack of 4",
+              "unitSize": "4.00",
+              "unitSizeUom": "PACK",
+              "sortOrder": 1
+            }
+          ],
+          "images": []
+        },
+        {
+          "name": "Extra Virgin Olive Oil",
+          "slug": "extra-virgin-olive-oil",
+          "description": "Cold-pressed, single estate.",
+          "sortOrder": 0,
+          "variants": [
+            {
+              "label": "500 ml",
+              "unitSize": "500.00",
+              "unitSizeUom": "ML",
+              "sortOrder": 0
+            },
+            {
+              "label": "1 L",
+              "unitSize": "1.00",
+              "unitSizeUom": "L",
+              "sortOrder": 1
+            }
+          ],
+          "images": [
+            {
+              "url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22800%22%20height%3D%22600%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%23c9a66b%22/%3E%3Ctext%20x%3D%22400%22%20y%3D%22315%22%20font-family%3D%22Georgia%2C%20serif%22%20font-size%3D%2248%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3EExtra%20Virgin%20Olive%20Oil%3C/text%3E%3C/svg%3E",
+              "alt": "Extra Virgin Olive Oil",
+              "sortOrder": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

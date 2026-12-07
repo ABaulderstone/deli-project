@@ -1,0 +1,134 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ProductCard from "../components/ProductCard.astro";
+import ProductImage from "../components/ProductImage.astro";
+import { SITE } from "../config/site";
+import { getCatalog, PRODUCTS_HREF } from "../lib/catalog";
+
+const { categories, products } = await getCatalog();
+// placeholder curation: the first product with a photo from each category, up to four.
+// Swap for a "featured" flag if the client wants to pick them (needs an API field).
+const featured = categories
+  .map(
+    (category) =>
+      category.products.find((product) => product.image) ??
+      category.products[0],
+  )
+  .slice(0, 4);
+---
+
+<BaseLayout>
+  <section class="border-b border-line bg-muted">
+    <div class="container-page grid items-center gap-10 py-16 md:grid-cols-2 md:py-24">
+      <div>
+        <p class="text-sm font-semibold tracking-widest text-olive uppercase">
+          Delicatessen
+        </p>
+        <h1 class="mt-3 text-4xl leading-tight font-semibold sm:text-5xl">
+          {SITE.tagline}
+        </h1>
+        <p class="mt-4 max-w-prose text-lg">{SITE.description}</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href={PRODUCTS_HREF} class="button-primary">
+            Browse our products
+          </a>
+          <a href="/about#find-us" class="button-secondary">
+            Visit the shop
+          </a>
+        </div>
+      </div>
+      <img
+        src="/images/shop-front.svg"
+        alt=""
+        width="1200"
+        height="800"
+        class="w-full rounded-2xl border border-line shadow-card"
+      />
+    </div>
+  </section>
+
+  <section class="container-page py-14" aria-labelledby="categories-heading">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <h2 id="categories-heading" class="text-2xl font-semibold sm:text-3xl">
+        Shop by category
+      </h2>
+      <a href={PRODUCTS_HREF} class="link">
+        All {products.length} products
+      </a>
+    </div>
+    <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {categories.map((category) => {
+        const cover =
+          category.products.find((product) => product.image) ??
+          category.products[0];
+        return (
+          <li class="group relative overflow-hidden rounded-2xl border border-line bg-surface shadow-card focus-within:ring-2 focus-within:ring-accent">
+            <ProductImage image={cover.image} name={category.name} decorative />
+            <div class="flex items-baseline justify-between gap-2 p-4">
+              <h3 class="text-lg font-semibold">
+                <a
+                  href={category.href}
+                  class="after:absolute after:inset-0 focus:outline-none"
+                >
+                  {category.name}
+                </a>
+              </h3>
+              <span class="text-sm">
+                {category.products.length}{" "}
+                {category.products.length === 1 ? "product" : "products"}
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  {featured.length > 0 && (
+    <section class="container-page pb-14" aria-labelledby="featured-heading">
+      <h2 id="featured-heading" class="text-2xl font-semibold sm:text-3xl">
+        From the counter
+      </h2>
+      <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {featured.map((product) => (
+          <li>
+            <ProductCard product={product} headingLevel={3} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="container-page" aria-labelledby="visit-heading">
+    <div class="grid gap-8 rounded-2xl bg-heading p-8 text-page sm:p-12 md:grid-cols-2">
+      <div>
+        <h2
+          id="visit-heading"
+          class="text-2xl font-semibold text-page sm:text-3xl"
+        >
+          Come and say hello
+        </h2>
+        <p class="mt-3 text-page/80">
+          Taste before you buy, ask for a cheese to go with tonight's wine, or
+          let us put together a platter.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="/about#find-us" class="button-primary">
+            Find us
+          </a>
+          <a href="/contact" class="button-secondary">
+            Get in touch
+          </a>
+        </div>
+      </div>
+      <dl class="grid grid-cols-[auto_1fr] content-center gap-x-6 gap-y-2">
+        {SITE.hours.map(({ days, time }) => (
+          <>
+            <dt class="text-page/70">{days}</dt>
+            <dd class="font-medium">{time}</dd>
+          </>
+        ))}
+      </dl>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,56 @@
+---
+/**
+ * The breadcrumb trail (WAI-ARIA breadcrumb pattern): a labelled nav, an ordered list, and the
+ * last crumb is the current page (aria-current, not a link). Also emits schema.org BreadcrumbList
+ * JSON-LD when the site has a domain (SITE_DOMAIN), since its item URLs must be absolute.
+ */
+export interface Crumb {
+  label: string;
+  href: string;
+}
+
+interface Props {
+  crumbs: Crumb[];
+}
+
+const { crumbs } = Astro.props;
+const jsonLd = Astro.site && {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: crumbs.map((crumb, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: crumb.label,
+    item: new URL(crumb.href, Astro.site).toString(),
+  })),
+};
+---
+
+<nav aria-label="Breadcrumb" class="text-sm">
+  <ol class="flex flex-wrap items-center gap-x-2 gap-y-1">
+    {crumbs.map((crumb, i) => {
+      const current = i === crumbs.length - 1;
+      return (
+        <li class="flex items-center gap-2">
+          {i > 0 && (
+            <span aria-hidden="true" class="text-body/50">
+              /
+            </span>
+          )}
+          {current ? (
+            <a href={crumb.href} aria-current="page" class="text-heading">
+              {crumb.label}
+            </a>
+          ) : (
+            <a href={crumb.href} class="link">
+              {crumb.label}
+            </a>
+          )}
+        </li>
+      );
+    })}
+  </ol>
+</nav>
+{jsonLd && (
+  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+)}

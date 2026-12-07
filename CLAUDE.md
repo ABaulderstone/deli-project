@@ -6,9 +6,10 @@ Deli project monorepo:
 |--------|------|---------|
 | `backend/` | The API: Spring Boot 4.1 on Java 21, SQL Server, Flyway, JWT auth stored in cookies, RFC 9457 problem-detail errors | **`backend/CLAUDE.md`** |
 | `crm/` | The staff CRM: React 19 + TypeScript (Vite), React Router, TanStack Query, react-hook-form + zod, Tailwind | **`crm/CLAUDE.md`** |
-| `shared/` | Test data both apps check themselves against, e.g. `slug-cases.json` (the backend's `SlugUtils` and the CRM's slug preview must agree) | n/a |
+| `storefront/` | The public website: static Astro 7 + TypeScript, Tailwind, built from `GET /public/catalog` | **`storefront/CLAUDE.md`** |
+| `shared/` | Test data the apps check themselves against, e.g. `slug-cases.json` (the backend's `SlugUtils`, the CRM's slug preview and the storefront's variant slugs must agree) | n/a |
 
-This file holds what applies across both: the deployment layout, the API contract they share, ideation notes and the git workflow. Read the folder's own `CLAUDE.md` before working in it.
+This file holds what applies across them: the deployment layout, the API contract they share, ideation notes and the git workflow. Read the folder's own `CLAUDE.md` before working in it.
 
 ## Deployment
 
@@ -20,7 +21,7 @@ Planned production layout, **Azure-native**. All three are publicly reachable, a
 |------|------|---------|----------------------|
 | `api.deli.com` | `backend/` | Azure Container Apps (scales to zero), Azure SQL Database serverless (auto-pause) | n/a |
 | `crm.deli.com` | `crm/` (React + react-hook-form staff app) | Azure Static Web Apps | From the browser, with cookie auth (JWT cookies + CSRF) and CORS credentials |
-| `deli.com` | Astro static storefront, built on hosted CI (not in this repo yet) | Azure Static Web Apps | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
+| `deli.com` | `storefront/` (Astro static site), built on hosted CI (deployment not set up yet) | Azure Static Web Apps | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
 
 Also: Azure Blob Storage for product images (the CRM uploads straight to it; the API never handles the file), and Azure Communication Services for email.
 
@@ -32,9 +33,9 @@ Implications:
 - The CSRF cookie is set by `api.deli.com`. JavaScript on `crm.deli.com` can only read it if the cookie is scoped to `.deli.com`, or if the token is exposed another way. Auth cookies (`access_token`, `refresh_token`) must stay **host-only** on `api.deli.com`, never `.deli.com`.
 - In local dev the CRM runs on `http://localhost:5173` and the API on `http://localhost:8080`. The backend's dev CORS origin and password-reset link both expect port 5173, so the CRM's dev server is pinned to it.
 
-## API contract (shared by `backend/` and `crm/`)
+## API contract (shared by `backend/`, `crm/` and `storefront/`)
 
-Both sides must agree on these. The backend's implementation rules are in `backend/CLAUDE.md`, and the CRM's handling is in `crm/CLAUDE.md`.
+Every side must agree on these. The backend's implementation rules are in `backend/CLAUDE.md`, the CRM's handling is in `crm/CLAUDE.md`, and the storefront's (it only reads `GET /public/catalog`, at build time) is in `storefront/CLAUDE.md`.
 
 - **Errors** are RFC 9457 problem details (`application/problem+json`): `{ type, title, status, detail, instance }`. `type` ends in `/problems/<slug>` (e.g. `validation-error`, `conflict`, `not-found`, `access-denied`, `csrf-token-invalid`, `authentication-required`, `invalid-token`, `token-reuse-detected`). Validation errors add `errors`: field path → messages, with nested paths like `variants[1].price`.
 - **Decimals** (money such as `price`/`wholesalePrice`, and measurements such as `unitSize`) are **2-decimal strings** in every response, e.g. `"12.50"`. Never JSON numbers. Requests may send numbers or strings.
@@ -105,11 +106,12 @@ Each app has its own workflow, triggered only by PRs to `main` that touch its fo
 |----------|--------------------|------|
 | `.github/workflows/backend-tests.yml` | `backend/**`, `shared/**` | Maven unit + integration tests against SQL Server and Mailpit containers |
 | `.github/workflows/crm-tests.yml` | `crm/**`, `shared/**` | lint, Prettier check, type-check + build, Vitest, Playwright (mocked API), Storybook build |
+| `.github/workflows/storefront-tests.yml` | `storefront/**`, `shared/**` | lint, Prettier check, `astro check` + build from the fixture catalogue, Vitest, Playwright (against the built site) |
 
-Both also run on changes to `shared/**`. A PR that only changes other root files (e.g. this `CLAUDE.md`) runs neither.
+All three also run on changes to `shared/**`. A PR that only changes other root files (e.g. this `CLAUDE.md`) runs none.
 
-Both workflows also run on **pushes to `main`** (so `main` is tested after every merge). On those runs a separate `badge` job (the only job with `contents: write`) counts the passing tests from the JUnit reports with `.github/scripts/test-badge.py` and commits a shields.io JSON file to the **`badges` branch**, which the README's count badges read. Never delete the `badges` branch when cleaning up. The CRM writes JUnit only in CI (Vitest via CLI flags in the workflow, Playwright via its CI reporter list).
+All three workflows also run on **pushes to `main`** (so `main` is tested after every merge). On those runs a separate `badge` job (the only job with `contents: write`) counts the passing tests from the JUnit reports with `.github/scripts/test-badge.py` and commits a shields.io JSON file to the **`badges` branch**, which the README's count badges read. Never delete the `badges` branch when cleaning up. The CRM and the storefront write JUnit only in CI (Vitest via CLI flags in the workflow, Playwright via its CI reporter list).
 
 ## README
 
-The root `README.md` is the project's public overview (it's used as a portfolio piece) and the maintainer's reference: getting running, the tech overview, design decisions and walkthroughs of key code (refresh rotation, deny-by-default security, the variant row lock, the public catalog projection, the two-step image upload, the CRM's HTTP client, form error mapping, the unsaved-changes prompt, optimistic reorder). It's written impersonally (no "I"). When a change alters something it describes or quotes, update it in the same PR.
+The root `README.md` is the project's public overview (it's used as a portfolio piece) and the maintainer's reference: getting running, the tech overview, design decisions and walkthroughs of key code (refresh rotation, deny-by-default security, the variant row lock, the public catalog projection, the two-step image upload, the CRM's HTTP client, form error mapping, the unsaved-changes prompt, optimistic reorder, the storefront's build-time catalogue and its enhanced product list). It's written impersonally (no "I"). When a change alters something it describes or quotes, update it in the same PR.

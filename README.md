@@ -1,11 +1,13 @@
 # Deli
 
-A catalogue management system for a delicatessen: a **Spring Boot API**, a **React staff CRM** for managing categories, products and their variants, and a public, read-only catalogue endpoint that a static **Astro storefront** builds from.
+A catalogue management system for a delicatessen: a **Spring Boot API**, a **React staff CRM** for managing categories, products and their variants, and a static **Astro storefront** built from the API's public, read-only catalogue endpoint.
 
 [![Backend tests](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml)
 [![backend test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/backend-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/backend-tests.yml)
 [![CRM tests](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml)
 [![CRM test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/crm-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/crm-tests.yml)
+[![Storefront tests](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
+[![Storefront test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/storefront-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
 
 ## Contents
 
@@ -13,6 +15,7 @@ A catalogue management system for a delicatessen: a **Spring Boot API**, a **Rea
 - [Tech overview](#tech-overview)
 - [Backend](#backend): [design decisions](#backend-design-decisions), [key code](#backend-key-code)
 - [CRM](#crm): [design decisions](#crm-design-decisions), [key code](#crm-key-code)
+- [Storefront](#storefront): [design decisions](#storefront-design-decisions), [how it's built](#how-the-storefront-is-built), [key code](#storefront-key-code)
 - [The shared API contract](#the-shared-api-contract)
 - [Status and roadmap](#status-and-roadmap)
 
@@ -26,7 +29,7 @@ A catalogue management system for a delicatessen: a **Spring Boot API**, a **Rea
 |------|---------|-----|
 | Docker (with Compose) | recent | SQL Server, Azurite (Blob Storage emulator) and Mailpit containers |
 | Java | 21 | the API (the Maven wrapper is included) |
-| Node | 24 | the CRM |
+| Node | 24 | the CRM and the storefront |
 
 ### 1. Start the API
 
@@ -57,7 +60,47 @@ npm run dev                  # http://localhost:5173 (pinned: the API's dev CORS
 
 Sign in with either seeded account.
 
-### 3. Trying image uploads
+### 3. Build the storefront
+
+```bash
+cd storefront
+npm install
+cp .env.example .env      # CATALOG_API_URL=http://localhost:8080
+npm run dev               # http://localhost:4321, catalogue read from the running API
+```
+
+No API running? `npm run dev:fixture` uses the committed sample catalogue (`fixtures/catalog.json`) instead.
+
+In `npm run dev`, refreshing a page re-reads the catalogue, so the product list and category pages pick up CRM changes. Product pages that were **added or removed** only appear or disappear after restarting the dev server (Astro caches each route's list of pages until a source file changes). A real build always reads everything fresh, which is what the demo below uses.
+
+### 4. Demo: from the CRM to the storefront
+
+The storefront is static: it shows the catalogue as it was when the site was last built. Nothing rebuilds it automatically yet (a deploy hook or a CRM "Publish" button is on the [roadmap](#status-and-roadmap)), so in this demo the rebuild is a command you run.
+
+**Set up** (four terminals, after steps 1–3):
+
+| Terminal | Directory | Command | Serves |
+|----------|-----------|---------|--------|
+| 1 | `backend/` | `make up && make run` | the API on :8080 |
+| 2 | `crm/` | `npm run dev` | the CRM on :5173 |
+| 3 | `storefront/` | `npm run build` | builds the site from the API into `dist/` |
+| 4 | `storefront/` | `npm run preview` | the built site on :4321. Leave it running: it serves each new build as soon as it's written |
+
+**Run through it**
+1. Open http://localhost:4321/products/cheese. It lists the seeded cheeses.
+2. In the CRM (http://localhost:5173), sign in as `editor@deli.dev` (`Dev-password-123!`), open **Products → Add product**, and create one in **Cheese**, e.g. "Manchego" with two variants, "250 g" (250 G) and "Whole wheel" (3 KG). Optionally upload an image on the next page.
+3. Refresh the storefront. **Nothing has changed**: the site is still the old build.
+4. Rebuild in terminal 3: `npm run build` (a few seconds). Its log lists the new page, e.g. `/products/cheese/manchego/index.html`.
+5. Refresh. Manchego is now in the Cheese list, in `/products` (try searching "manch"), and the Cheese tile on the home page counts it. Open it: breadcrumbs, the image (or a placeholder), and both variants. Choose "Whole wheel" and the URL ends in `#whole-wheel`.
+6. To show the other direction, deactivate the product (or its category) in the CRM and rebuild: its page is gone (404) and it's out of every list. Inactive products, variants and empty categories never reach the public catalogue.
+
+**Good to know**
+- A product only appears if it, its category and at least one of its variants are active. New products and variants start active.
+- Prices entered in the CRM never appear: `/public/catalog` doesn't include them.
+- The build reads `GET /public/catalog` directly, so `curl -s localhost:8080/public/catalog` shows exactly what the next build will publish.
+- If the API isn't running, the build retries for about four minutes before failing (it's built to wait for a production cold start). Stop it with Ctrl+C.
+
+### 5. Trying image uploads
 
 Images need nothing extra: `make up` already started **Azurite**, the local stand-in for Azure Blob Storage, and the API prepares it on startup (its two containers, plus a CORS rule that lets the CRM on `:5173` upload to it).
 
@@ -105,7 +148,7 @@ exiftool processed.jpg                            # if installed: no GPS, camera
 - **The API won't start** and says "Could not set up Blob Storage … Is Azurite running?": run `make up`.
 - **A 400 explaining the problem** (wrong type, too big, over 25 megapixels): the API's checks, shown in the upload dialog. iPhone HEIC photos aren't accepted. Set the camera to *Most Compatible*, or export as JPEG.
 
-### 4. Useful commands
+### 6. Useful commands
 
 | Where | Command | Does |
 |-------|---------|------|
@@ -121,6 +164,8 @@ exiftool processed.jpg                            # if installed: no GPS, camera
 | `crm/` | `npm run test:smoke` | Playwright against the **real** API (local only; needs `make up` + `make run`) |
 | `crm/` | `npm run storybook` | the component library on :6006 |
 | `crm/` | `npm run lint && npx prettier --check . && npm run build` | what CI checks besides the tests |
+| `storefront/` | `npm run build:fixture && npm run test:e2e` | build from the sample catalogue, then Playwright against it (`npx vitest run` for unit tests) |
+| `storefront/` | `npm run build` | the real build: reads `GET /public/catalog` from `CATALOG_API_URL`, retrying through a cold start |
 
 ---
 
@@ -135,37 +180,38 @@ flowchart LR
     api -->|"check, publish, delete images"| blob
     api -->|password reset| mail[SMTP / Mailpit]
     build["Astro build<br/>(hosted CI)"] -->|"anonymous GET /public/catalog<br/>at build time only"| api
-    build -->|images| blob
     build --> site["Static storefront<br/>domain"]
     customer([Customer browser]) --> site
+    customer -->|product images| blob
 ```
 
 The CRM and API are **same-site but cross-origin** (`crm.<domain>` and `api.<domain>`), so `SameSite=Strict` auth cookies still flow while CORS must allow the CRM with credentials. Customers' browsers never call the API: the storefront is static and only its build reads the public endpoint.
 
 Production is planned on Azure: the API on Container Apps (scaling to zero) with Azure SQL Database serverless (auto-pause), the CRM and storefront on Static Web Apps, images in Blob Storage and email through Azure Communication Services. Because only staff and the storefront build call the API, the occasional cold start (container start plus database resume) never reaches a customer.
 
-| Area | Backend (`backend/`) | CRM (`crm/`) |
-|------|----------------------|--------------|
-| Language / runtime | Java 21 | TypeScript 6, React 19 |
-| Framework | Spring Boot 4.1 (Web, Security, Data JPA, Validation, Mail) | Vite 8, React Router 8 (library mode) |
-| Data | SQL Server 2022, Hibernate (`ddl-auto: validate`), Flyway migrations | TanStack Query 5 for all server state |
-| Forms / validation | Jakarta Bean Validation on request records | react-hook-form 7 + zod 4 |
-| Auth | JWT access token + rotating refresh token, both `HttpOnly` cookies; CSRF double-submit cookie | Cookie-based client with CSRF handling and cross-tab session renewal |
-| Errors | RFC 9457 problem details everywhere | `ApiError` parsed from problem details, mapped onto form fields |
-| Styling | n/a | Tailwind CSS 4, Font Awesome, an in-house UI kit |
-| Testing | JUnit 5, Mockito, AssertJ, RestAssured with JSON Schema validation | Vitest 5 + Testing Library, Playwright 1.65, Storybook 10 |
-| CI | GitHub Actions: SQL Server and Mailpit containers, `mvn verify` | GitHub Actions: lint, Prettier, type-check + build, Vitest, Playwright, Storybook build |
+| Area | Backend (`backend/`) | CRM (`crm/`) | Storefront (`storefront/`) |
+|------|----------------------|--------------|----------------------------|
+| Language / runtime | Java 21 | TypeScript 6, React 19 | TypeScript 6, no UI framework |
+| Framework | Spring Boot 4.1 (Web, Security, Data JPA, Validation, Mail) | Vite 8, React Router 8 (library mode) | Astro 7, fully static output |
+| Data | SQL Server 2022, Hibernate (`ddl-auto: validate`), Flyway migrations | TanStack Query 5 for all server state | `GET /public/catalog` once per build, validated with zod 4 |
+| Forms / validation | Jakarta Bean Validation on request records | react-hook-form 7 + zod 4 | the browser's constraint validation (the contact form is a placeholder) |
+| Auth | JWT access token + rotating refresh token, both `HttpOnly` cookies; CSRF double-submit cookie | Cookie-based client with CSRF handling and cross-tab session renewal | none: anonymous, build time only |
+| Errors | RFC 9457 problem details everywhere | `ApiError` parsed from problem details, mapped onto form fields | a failed or malformed catalogue fails the build |
+| Styling | n/a | Tailwind CSS 4, Font Awesome, an in-house UI kit | Tailwind CSS 4 |
+| Testing | JUnit 5, Mockito, AssertJ, RestAssured with JSON Schema validation | Vitest 5 + Testing Library, Playwright 1.65, Storybook 10 | Vitest 5, Playwright 1.65 against the built site |
+| CI | GitHub Actions: SQL Server and Mailpit containers, `mvn verify` | GitHub Actions: lint, Prettier, type-check + build, Vitest, Playwright, Storybook build | GitHub Actions: lint, Prettier, `astro check` + build from a fixture, Vitest, Playwright |
 
 ### Repository layout
 
 ```
 backend/   the API (Spring Boot)                       → backend/CLAUDE.md for conventions
 crm/       the staff CRM (React)                       → crm/CLAUDE.md for conventions
-shared/    test data both apps check themselves against (e.g. slug-cases.json)
+storefront/ the public website (Astro, static)         → storefront/CLAUDE.md for conventions
+shared/    test data the apps check themselves against (e.g. slug-cases.json)
 .github/   CI workflows and the test-badge script
 ```
 
-Each app has its own CI workflow, triggered only by changes to that app (or to `shared/`). Both also run on every push to `main`, and that run publishes the test counts shown in the badges above.
+Each app has its own CI workflow, triggered only by changes to that app (or to `shared/`). All three also run on every push to `main`, and that run publishes the test counts shown in the badges above.
 
 ---
 
@@ -436,7 +482,7 @@ public Product attach(UUID productId, AttachImageRequest data) {
 ```
 
 - **The type comes from the bytes.** The browser's Content-Type is only a hint for the first request. On confirm, `ImageType.detect` reads the JPEG, PNG or WebP signature, so an SVG (scriptable) or an HTML file renamed `.png` never reaches the public container.
-- **Originals are never published.** Phone photos carry EXIF metadata, often including GPS coordinates, and the public container is world-readable. `ImageProcessor` rotates the pixels upright from the EXIF orientation tag (simply deleting the tag would turn portrait photos sideways), scales the longest edge down to 2400 px and re-encodes as JPEG, or PNG when there's real transparency, which drops all metadata. A typical phone photo goes from several MB to a few hundred KB. The storefront build still makes its own WebP/AVIF sizes from it.
+- **Originals are never published.** Phone photos carry EXIF metadata, often including GPS coordinates, and the public container is world-readable. `ImageProcessor` rotates the pixels upright from the EXIF orientation tag (simply deleting the tag would turn portrait photos sideways), scales the longest edge down to 2400 px and re-encodes as JPEG, or PNG when there's real transparency, which drops all metadata. A typical phone photo goes from several MB to a few hundred KB. The storefront uses it as it is for now; smaller renditions for cards are on the roadmap.
 - **Decompression bombs are refused before decoding.** A few KB of PNG can claim to be 100 megapixels (400 MB of pixels). The size is read from the header and checked against a 25-megapixel limit first, and only one image decodes at a time, so a small container's heap survives.
 - **Published names are random** (`<uuid>.<ext>`) and never reused, so the public container can allow anonymous reads, and images are served with `Cache-Control: immutable`.
 - **Storage changes wait for the database.** Blobs are deleted only after the transaction commits. If it rolls back, the newly published blob is deleted instead, so a row never points at a missing file. Abandoned uploads are left to a lifecycle rule on the upload container.
@@ -624,9 +670,166 @@ While a reorder is saving, the move buttons use `aria-disabled` rather than `dis
 
 ---
 
+## Storefront
+
+[![Storefront tests](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
+[![Storefront test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/storefront-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
+
+The public website: a home page, About us (shop photo, hours, map), Contact, and the catalogue at `/products`, `/products/<category>` and `/products/<category>/<product>`. The shop's details, photo, copy and the contact form are placeholders until the client supplies them.
+
+### Storefront design decisions
+
+- **Static, and customers never touch the API.** The build reads `GET /public/catalog` once and writes plain HTML. The API can scale to zero, cold starts only slow the build, and the site keeps working if the API is down.
+- **The catalogue is checked at the door.** The response is validated with zod, so a contract change fails the build instead of publishing broken pages. Unknown fields are dropped rather than rejected: the API's changes are additive, and nothing the site doesn't know about (say, a price added by mistake) can reach a page. Pages use a derived model (links, variant slugs, readable sizes such as "1.5 kg") and never the raw response.
+- **HTML first, JavaScript to enhance.** There's no UI framework. Every page is complete without JavaScript. Four small scripts add the category drop-down, the product list's controls, the variant picker and the form's checks ([what each does](#the-javascript-that-ships)).
+- **The URL is the product list's state**, as in the CRM: `?q=&category=&sort=&page=`, so links, reloads and Back all work. Searching ignores accents the way the API does ("comte" finds Comté).
+- **A variant is a `#hash`.** `/products/cheese/brie-de-meaux#half-wheel` opens with that option chosen. The API sends no variant slugs, so they're made from the labels with the same `slugify` as the backend and CRM (tested against `shared/slug-cases.json`). Each option has its own details panel, ready for a per-variant price if the client ever publishes prices.
+- **Accessible patterns:** a disclosure (not an ARIA menu) for the categories, WAI-ARIA breadcrumbs, native radios for options (arrow keys work), cards that are one click target, and a skip link.
+- **Tests run against the built site.** CI builds from a committed fixture catalogue (a real dev response, with inline SVGs for images), then Playwright drives it in desktop and phone viewports, including with JavaScript turned off.
+
+### How the storefront is built
+
+Astro here is a **static site generator**: `npm run build` runs every page once, in Node, and writes plain HTML files. Nothing runs on a server afterwards. Static Web Apps serves `dist/` as files.
+
+```mermaid
+flowchart LR
+    api["API<br/>GET /public/catalog"] -->|"once per build<br/>(retried, zod-checked)"| catalog["getCatalog()<br/>derived model"]
+    catalog --> paths["getStaticPaths()<br/>one entry per category<br/>and per product"]
+    catalog --> render["render each page<br/>(frontmatter runs in Node)"]
+    paths --> render
+    render --> dist["dist/<br/>…/index.html files<br/>+ a few small scripts"]
+    dist --> swa["Static Web Apps"]
+```
+
+**What happens during `astro build`**
+1. **Each page's frontmatter runs in Node.** That's the code between the `---` fences at the top of an `.astro` file. It can `await`, read files and call the API, and none of it reaches the browser. That includes the API URL and the zod schema.
+2. **The catalogue is fetched once.** `getCatalog()` (`src/lib/catalog/index.ts`) stores the promise, so the header, which every page renders for the category drop-down, and the pages themselves all share one request. The response is validated, then turned into the model the pages use (`buildCatalog`).
+3. **Dynamic routes ask for their list of pages.** A file with `[brackets]` in its path is a template. Astro calls its exported `getStaticPaths()` to find out which URLs to build from it (below).
+4. **Every page is rendered to HTML.** With `build.format: "directory"`, `/products/cheese` becomes `dist/products/cheese/index.html`.
+5. **`<script>` tags are bundled.** They are the only code that reaches the browser (see [the JavaScript that ships](#the-javascript-that-ships)).
+
+**Routes and the files they produce** (with the fixture catalogue: 5 categories, 16 products, 26 pages)
+
+| Source file | Kind | Builds |
+|-------------|------|--------|
+| `pages/index.astro`, `about.astro`, `contact.astro`, `404.astro` | static | one page each |
+| `pages/products/index.astro` | static | `/products`, with every product's card in it |
+| `pages/products/[category]/index.astro` | dynamic | one page per category: `/products/cheese`, `/products/pantry`, … |
+| `pages/products/[category]/[product].astro` | dynamic | one page per product: `/products/cheese/brie-de-meaux`, … |
+
+#### `getStaticPaths`: one page per product
+
+<details open>
+<summary><code>storefront/src/pages/products/[category]/[product].astro</code></summary>
+
+```astro
+---
+export const getStaticPaths = (async () => {
+  const { products } = await getCatalog();
+  return products.map((product) => ({
+    params: { category: product.category.slug, product: product.slug },
+    props: { product },
+  }));
+}) satisfies GetStaticPaths;
+
+const { product } = Astro.props;
+---
+```
+
+</details>
+
+- **`params` fills in the file name's brackets.** `{ category: "cheese", product: "brie-de-meaux" }` in `[category]/[product].astro` becomes the URL `/products/cheese/brie-de-meaux`. Every product in the catalogue gets an entry, so every product gets a page.
+- **`props` is handed to that page as `Astro.props`.** Each page receives its own product, already looked up, so the template only has to render it. The category route does the same with a `Category`.
+- **It runs once per route per build**, never when someone visits. Because `getCatalog()` is shared, both dynamic routes reuse the one API response.
+- **A URL it didn't return doesn't exist.** `/products/cheese/no-such-cheese` serves `404.astro` (built as `404.html`; `public/staticwebapp.config.json` tells Static Web Apps to use it). Inactive products are already left out of `/public/catalog` by the API, so they get no page, and their old URL returns 404 after the next build.
+- **This is why the site needs rebuilding.** A product created in the CRM has no page until a build calls `getStaticPaths` again ([the demo](#4-demo-from-the-crm-to-the-storefront) shows this). In `astro dev`, Astro caches each route's paths until a source file changes, so a new product's page needs a dev-server restart there. Lists, which render the whole catalogue, update on refresh.
+- `satisfies GetStaticPaths` type-checks the returned shape (`astro check`, part of `npm run build`), while `interface Props` types `Astro.props`.
+
+#### The JavaScript that ships
+
+There is no framework runtime. Each `<script>` in a component is TypeScript that Astro bundles into a deferred `type="module"` script, on the pages that use that component only. Tiny ones are inlined into the HTML. Sizes are from the production build.
+
+| Script (`src/scripts/`) | On | Size (min / gzip) | What it does | Without JavaScript |
+|-------------------------|----|-------------------|--------------|--------------------|
+| `site-nav.ts` | every page (in `SiteHeader`) | 0.8 KB / 0.4 KB, inlined | Opens and closes the Products drop-down (desktop) and the Menu (phones) by flipping `aria-expanded` and a `data-open` attribute that the CSS reads. Escape closes and returns focus to the button. Clicking or tabbing away closes. | "Products" is still a link to `/products`, which lists everything. The phone menu stays closed. |
+| `product-list.ts` | `/products` | 5.3 KB / 2.3 KB, own file | Reveals the search, sort and category controls, then filters, sorts and pages the existing cards in place, and keeps the URL in step (see [key code](#a-product-list-that-works-without-javascript)). The logic itself is the pure `lib/product-list.ts`, shared with the unit tests. | Every product is shown, in display order. The controls stay hidden. |
+| `variant-picker.ts` | product pages | 0.6 KB / 0.3 KB, inlined | Syncs the option radios with the URL: a `#slug` on load or `hashchange` selects that option, and choosing one shows its details panel and writes the hash with `replaceState`. | The radios still work and the first option's details show. Changing option doesn't update the details. |
+| `contact-form.ts` | `/contact` | 1.7 KB / 0.9 KB, inlined | Enables the button, checks the fields with the browser's own constraint validation, shows the errors inline (`aria-invalid`, `aria-describedby`), then says the form isn't connected yet. Sends nothing. | The button stays disabled, and a note gives the email address instead. |
+
+So a product page ships about 1.4 KB of JavaScript (0.7 KB gzipped), and the heaviest page, `/products`, about 6 KB. Everything else is HTML and one Tailwind stylesheet.
+
+### Storefront key code
+
+#### Loading the catalogue through a cold start
+
+After a quiet spell the API's container starts from zero and its database resumes, which can take over a minute. The build waits for it, but fails at once on anything waiting won't fix.
+
+<details>
+<summary><code>fetchCatalog</code> (<code>storefront/src/lib/catalog/load.ts</code>)</summary>
+
+```ts
+for (let attempt = 1; attempt <= retry.attempts; attempt++) {
+  try {
+    const response = await doFetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(retry.timeoutMs),
+    });
+    if (response.ok) return parseCatalog(await response.json(), url);
+    const problem = `${url} answered ${response.status}`;
+    if (!isRetryableStatus(response.status)) throw new FatalCatalogError(problem);
+    lastError = new Error(problem);
+  } catch (error) {
+    if (error instanceof FatalCatalogError) throw error;
+    lastError = error;
+  }
+  if (attempt < retry.attempts) {
+    log(`Catalogue attempt ${attempt}/${retry.attempts} failed (...). Retrying in ...`);
+    await sleep(delay);
+    delay = Math.min(delay * 2, retry.maxDelayMs);
+  }
+}
+```
+
+</details>
+
+- Six attempts with a 45 s timeout each, 5 → 10 → 20 → 30 → 30 s apart: about four minutes, comfortably past a cold start.
+- A timeout, a network error, a 5xx (the ingress while the container starts), 408 or 429 is retried. Any other 4xx, or a response that fails the zod schema (`parseCatalog`), throws `FatalCatalogError` and fails the build straight away.
+- `getCatalog()` memoises the promise, so all the pages of one build share a single request. `fetch`, `sleep` and `log` are injectable, so the unit tests cover the retry schedule without waiting.
+
+#### A product list that works without JavaScript
+
+`/products` renders every card in display order. Without JavaScript that's the whole catalogue, in order. With it, the script reveals the controls and then **moves and hides the existing cards** rather than rendering new ones, so there's one source of markup and no flash of different content.
+
+<details>
+<summary><code>render</code> (<code>storefront/src/scripts/product-list.ts</code>)</summary>
+
+```ts
+function render(params: ListParams) {
+  const result = applyListParams(cards, params);
+  for (const card of cards) card.element.hidden = true;
+  for (const card of result.items) {
+    grid!.append(card.element); // appending in order is the sort
+    card.element.hidden = false;
+  }
+  summary.textContent = describeResult(result);
+  // ...
+  renderPagination({ ...params, page: result.page }, result.totalPages);
+  // a page past the end shows the last page; make the URL say so
+  if (result.page !== params.page) setUrl({ ...params, page: result.page }, "replace");
+}
+```
+
+</details>
+
+- `applyListParams`, `parseListParams` and `toSearchParams` (`lib/product-list.ts`) are pure functions shared by the script and the unit tests. Each card carries what they need as data attributes, including a slugified search text, so "brie meaux" finds Brie de Meaux.
+- Typing a search **replaces** the history entry (after a 250 ms pause); category, sort and page changes **push** one, so Back undoes them, and `popstate` re-reads the URL.
+- Pagination links are real `?page=N` URLs, so opening one in a new tab works. A plain click is handled in place, then scrolls to the results and focuses the first card.
+
+---
+
 ## The shared API contract
 
-Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
+Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 
 - **Errors** are RFC 9457 problem details. `type` ends in `/problems/<slug>`, for example `validation-error`, `conflict`, `not-found`, `access-denied`, `csrf-token-invalid`, `authentication-required`, `invalid-token` or `token-reuse-detected`. Validation errors add `errors`, a map of field path to messages.
 - **Decimals** are 2-decimal strings in every response.
@@ -665,11 +868,13 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - product images: upload with a preview, replace, alt text, remove; thumbnails and placeholders in the list
 - **Dashboard:** catalogue counts, the active products that need attention (no image, no description, missing prices) linking to each, and recently changed products.
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
+- **Storefront:** home, About us and Contact pages (placeholder details and a dummy contact form), a category drop-down in the header, the full product list with search, category filters, sorting and paging (all in the URL), a page per category, and product pages with breadcrumbs and a variant picker linked to the URL's `#hash`.
 - **Product images (API):** direct-to-Blob-Storage uploads with signed URLs, type checking from the file's bytes, processing (upright, metadata stripped, resized, re-encoded) and cleanup after commit.
 - **Development:** dev seeding of users and a sample catalogue.
 
 **Next**
-- **Lighter list thumbnails:** the list loads each full 2400 px image (a few hundred KB each). A small rendition made at upload would cut that.
+- **Lighter list thumbnails:** the CRM's list and the storefront's cards load each full 2400 px image (a few hundred KB each). A small rendition made at upload (or by the storefront build) would cut that.
+- **Storefront deployment:** Static Web Apps, built on hosted CI with `CATALOG_API_URL` and `SITE_DOMAIN`. Then the real enquiry form, analytics and the client's own copy and photos.
 - **A storefront rebuild trigger:** a delayed deploy hook or a CRM "Publish" button, depending on hosting.
 - **Before go-live:** refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.

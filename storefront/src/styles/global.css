@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: #faf6ef;
+  --color-surface: #ffffff;
+  --color-muted: #f1eadf;
+  --color-body: #5a4f45;
+  --color-heading: #2a2018;
+  --color-line: #e4dacb;
+  --color-accent: #8a2b2b;
+  --color-accent-strong: #6e1f1f;
+  --color-olive: #5f6f3a;
+
+  --font-serif:
+    "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --shadow-card:
+    rgba(42, 32, 24, 0.08) 0 8px 20px -6px,
+    rgba(42, 32, 24, 0.06) 0 2px 6px -2px;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-page text-body antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-heading font-serif;
+  }
+  :focus-visible {
+    @apply outline-accent outline-2 outline-offset-2;
+  }
+}
+
+@utility container-page {
+  @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+}
+
+@utility link {
+  @apply text-accent decoration-accent/40 hover:decoration-accent underline underline-offset-2;
+}
+
+@utility button-primary {
+  @apply bg-accent hover:bg-accent-strong inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@utility button-secondary {
+  @apply border-heading/20 bg-surface text-heading hover:border-heading/40 inline-flex items-center justify-center gap-2 rounded-full border px-5 py-2.5 font-medium transition-colors;
+}
+
+@utility field {
+  @apply border-line bg-surface text-heading placeholder:text-body/60 focus-visible:border-accent w-full rounded-lg border px-3 py-2;
+}

@@ -1,0 +1,68 @@
+---
+import { sizeAddsToLabel, type Variant } from "../lib/catalog";
+
+/**
+ * A product's options (sizes). With more than one, native radios: arrow keys move between them,
+ * and the URL's #hash is the variant's slug (scripts/variant-picker.ts), so /products/cheese/
+ * brie-de-meaux#half-wheel links straight to one option.
+ *
+ * Each variant has its own details panel, which is where a per-variant price will go if the
+ * client starts publishing prices (the API doesn't send any to the public site today).
+ */
+interface Props {
+  variants: Variant[];
+}
+
+const { variants } = Astro.props;
+const [only] = variants;
+---
+
+{variants.length > 1 ? (
+  <div data-variant-picker>
+    <fieldset>
+      <legend class="mb-2 font-medium text-heading">Options</legend>
+      <div class="flex flex-wrap gap-2">
+        {variants.map((variant, i) => (
+          <label class="cursor-pointer rounded-full border border-line bg-surface px-4 py-2 text-heading transition-colors select-none hover:border-heading/40 has-checked:border-accent has-checked:bg-accent has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+            <input
+              type="radio"
+              name="variant"
+              value={variant.slug}
+              checked={i === 0}
+              class="sr-only"
+            />
+            {variant.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    {/* ids are prefixed so no element's id equals a #variant-slug (the browser would scroll to it) */}
+    <div class="mt-4">
+      {variants.map((variant, i) => (
+        <div
+          id={`variant-details-${variant.slug}`}
+          data-variant-panel={variant.slug}
+          hidden={i !== 0}
+          class="rounded-xl bg-muted px-4 py-3"
+        >
+          <p class="text-heading">
+            <span class="font-semibold">{variant.label}</span>
+            {sizeAddsToLabel(variant) && <span> · {variant.size}</span>}
+          </p>
+        </div>
+      ))}
+    </div>
+  </div>
+) : (
+  only.size && (
+    <p class="rounded-xl bg-muted px-4 py-3 text-heading">
+      <span class="font-semibold">Size:</span>{" "}
+      {sizeAddsToLabel(only) ? `${only.label} · ${only.size}` : only.size}
+    </p>
+  )
+)}
+
+<script>
+  import { initVariantPicker } from "../scripts/variant-picker";
+  initVariantPicker();
+</script>

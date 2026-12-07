@@ -1,0 +1,135 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PageIntro from "../../components/PageIntro.astro";
+import ProductCard from "../../components/ProductCard.astro";
+import { getCatalog } from "../../lib/catalog";
+import { SORT_OPTIONS, toSearchText } from "../../lib/product-list";
+
+const { categories, products } = await getCatalog();
+---
+
+<BaseLayout
+  title="Our products"
+  description="Everything on our shelves, from farmhouse cheeses to pantry staples."
+>
+  <div class="container-page py-12">
+    <PageIntro
+      title="Our products"
+      lead="Everything we stock. Search, pick a category, or come in and ask: we're always happy to help you choose."
+    />
+
+    {/*
+      Every product is rendered here in display order, so the page is complete without
+      JavaScript. The script (scripts/product-list.ts) shows these controls, then filters, sorts
+      and pages the cards in place from the URL (?q=&category=&sort=&page=).
+    */}
+    <form
+      class="mt-8 space-y-4 rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5"
+      aria-label="Filter products"
+      data-product-filters
+      hidden
+    >
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+        <div class="flex-1">
+          <label
+            for="product-search"
+            class="mb-1 block text-sm font-medium text-heading"
+          >
+            Search
+          </label>
+          <input
+            id="product-search"
+            name="q"
+            type="search"
+            class="field"
+            placeholder="e.g. brie, olive oil"
+            autocomplete="off"
+          />
+        </div>
+        <div class="sm:w-52">
+          <label
+            for="product-sort"
+            class="mb-1 block text-sm font-medium text-heading"
+          >
+            Sort by
+          </label>
+          <select id="product-sort" name="sort" class="field">
+            {SORT_OPTIONS.map((option) => (
+              <option value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <fieldset>
+        <legend class="mb-2 text-sm font-medium text-heading">
+          Categories
+        </legend>
+        <div class="flex flex-wrap gap-2">
+          {categories.map((category) => (
+            <label class="cursor-pointer rounded-full border border-line px-3 py-1.5 text-sm text-heading transition-colors select-none has-checked:border-accent has-checked:bg-accent has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+              <input
+                type="checkbox"
+                name="category"
+                value={category.slug}
+                class="sr-only"
+              />
+              {category.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </form>
+
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
+      <p role="status" class="font-medium text-heading" data-result-summary>
+        {products.length} products
+      </p>
+      <button type="button" class="link text-sm" data-clear-filters hidden>
+        Clear filters
+      </button>
+    </div>
+
+    <ul
+      class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      data-product-grid
+    >
+      {products.map((product) => (
+        <li
+          data-product
+          data-name={product.name}
+          data-category={product.category.slug}
+          data-search={toSearchText(
+            product.name,
+            product.category.name,
+            product.description,
+          )}
+          data-position={product.position}
+        >
+          <ProductCard product={product} />
+        </li>
+      ))}
+    </ul>
+
+    <div
+      class="mt-8 rounded-2xl border border-dashed border-line p-8 text-center"
+      data-empty
+      hidden
+    >
+      <p class="font-serif text-xl text-heading">Nothing matches that search</p>
+      <p class="mt-2">
+        Try another word, or{" "}
+        <button type="button" class="link" data-clear-filters>
+          clear the filters
+        </button>
+        .
+      </p>
+    </div>
+
+    <nav aria-label="Pagination" class="mt-10" data-pagination hidden></nav>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initProductList } from "../../scripts/product-list";
+  initProductList();
+</script>

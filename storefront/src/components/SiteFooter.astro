@@ -1,0 +1,54 @@
+---
+import { SITE } from "../config/site";
+
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-16 border-t border-line bg-muted">
+  <div class="container-page grid gap-8 py-10 sm:grid-cols-3">
+    <div>
+      <p class="font-serif text-lg font-semibold text-heading">{SITE.name}</p>
+      <p class="mt-2 text-sm">{SITE.tagline}</p>
+    </div>
+    <div>
+      <h2 class="text-base font-semibold">Visit</h2>
+      <address class="mt-2 text-sm not-italic">
+        {SITE.address.lines.map((line) => (
+          <span class="block">{line}</span>
+        ))}
+      </address>
+      <p class="mt-2 text-sm">
+        <a class="link" href="/about#find-us">
+          Map and directions
+        </a>
+      </p>
+    </div>
+    <div>
+      <h2 class="text-base font-semibold">Opening hours</h2>
+      <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {SITE.hours.map(({ days, time }) => (
+          <>
+            <dt>{days}</dt>
+            <dd>{time}</dd>
+          </>
+        ))}
+      </dl>
+    </div>
+  </div>
+  <div class="border-t border-line">
+    <div class="container-page flex flex-wrap justify-between gap-2 py-4 text-sm">
+      <p>
+        &copy; {year} {SITE.name}
+      </p>
+      <p>
+        <a class="link" href={SITE.phone.href}>
+          {SITE.phone.display}
+        </a>
+        <span aria-hidden="true"> · </span>
+        <a class="link" href={`mailto:${SITE.email}`}>
+          {SITE.email}
+        </a>
+      </p>
+    </div>
+  </div>
+</footer>
