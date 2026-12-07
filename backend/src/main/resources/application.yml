@@ -32,6 +32,13 @@ app:
   # cors.allowed-origins has no default: every profile must list its frontend origin(s) explicitly
   mail:
     from: no-reply@localhost # dev/test (Mailpit accepts anything); prod derives it from SITE_DOMAIN
+  rate-limit:
+    # anonymous auth endpoints; counters live in the database (V14) so they hold across replicas and
+    # cold starts. Fixed windows. See auth/AuthRateLimits.
+    login-per-ip: { max: 50, window: 15m } # every sign-in attempt from one address
+    login-failures-per-account: { max: 10, window: 15m } # wrong passwords for one email
+    forgot-password-per-ip: { max: 20, window: 1h }
+    forgot-password-per-account: { max: 3, window: 1h }
   problems:
     # base for RFC 9457 problem "type" URIs (base + slug, e.g. .../problems/invalid-token)
     base-uri: ${PROBLEMS_BASE_URI:https://deli.example/problems/}

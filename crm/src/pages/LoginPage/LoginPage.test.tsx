@@ -112,6 +112,23 @@ describe("LoginPage", () => {
     expect(router.state.location.pathname).toBe("/login");
   });
 
+  it("says when to try again after too many attempts", async () => {
+    mockFetch({
+      ...signedOut(),
+      "POST /auth/login": respond.problem(429, "too-many-attempts", {
+        detail: "Too many sign-in attempts. Try again in 12 minutes.",
+      }),
+    });
+    const { user, router } = renderRoute("/login");
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many sign-in attempts. Try again in 12 minutes.",
+    );
+    expect(router.state.location.pathname).toBe("/login");
+  });
+
   it("links to the forgot-password page", async () => {
     mockFetch(signedOut());
     const { user, router } = renderRoute("/login");

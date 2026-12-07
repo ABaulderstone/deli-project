@@ -23,6 +23,11 @@ app:
     # no csrf-domain: cookies ignore ports, so the CRM on :5173 can already read the API's (:8080) cookie
   cors:
     allowed-origins: http://localhost:5173
+  rate-limit:
+    # everything comes from localhost, and the CRM's smoke tests sign in (and reset) many times a run
+    login-per-ip: { max: 1000, window: 15m }
+    forgot-password-per-ip: { max: 1000, window: 1h }
+    forgot-password-per-account: { max: 100, window: 1h }
   jwt:
     secret: ${JWT_SECRET}
   mfa:

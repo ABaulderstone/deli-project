@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 
 import java.util.Map;
 
@@ -184,6 +186,75 @@ class PostLoginIT extends IntegrationTestSuite {
                     .body("title", equalTo("Invalid credentials"))
                     .body("detail", equalTo("Invalid email or password"))
                     .body("instance", equalTo(ENDPOINT));
+        }
+    }
+
+    /** Limits from application.yml (the test profile keeps the defaults): 10 failures per email, 50 attempts per address. */
+    @Nested
+    class RateLimited {
+
+        private Response login(String email, String password) {
+            return spec().withCsrf().build()
+                    .body(Map.of("email", email, "password", password))
+                    .when().post(ENDPOINT);
+        }
+
+        @Test
+        void tenWrongPasswords_lockTheEmail_evenForTheRightPassword() {
+            User user = createUser();
+            for (int i = 0; i < 10; i++) {
+                login(user.getEmail(), "Wrong-pass1!").then().statusCode(401);
+            }
+
+            login(user.getEmail(), PASSWORD)
+                    .then()
+                    .statusCode(429)
+                    .contentType("application/problem+json")
+                    .header("Retry-After", notNullValue())
+                    .header("Set-Cookie", nullValue())
+                    .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                    .body("type", endsWith("/problems/too-many-attempts"))
+                    .body("detail", startsWith("Too many sign-in attempts. Try again in"));
+
+            // another account from the same address is unaffected
+            login(createUser().getEmail(), PASSWORD).then().statusCode(200);
+        }
+
+        @Test
+        void theLockIgnoresTheEmailsCase() {
+            User user = createUser();
+            for (int i = 0; i < 10; i++) {
+                login(user.getEmail().toUpperCase(), "Wrong-pass1!").then().statusCode(401);
+            }
+
+            login(user.getEmail(), PASSWORD).then().statusCode(429);
+        }
+
+        @Test
+        void aSuccessfulSignIn_clearsTheFailures() {
+            User user = createUser();
+            for (int i = 0; i < 9; i++) {
+                login(user.getEmail(), "Wrong-pass1!").then().statusCode(401);
+            }
+            login(user.getEmail(), PASSWORD).then().statusCode(200);
+
+            // a fresh allowance of 10 failures
+            for (int i = 0; i < 10; i++) {
+                login(user.getEmail(), "Wrong-pass1!").then().statusCode(401);
+            }
+            login(user.getEmail(), PASSWORD).then().statusCode(429);
+        }
+
+        @Test
+        void fiftyAttemptsFromOneAddress_blockTheNextWhateverTheEmail() {
+            for (int i = 0; i < 50; i++) {
+                login("nobody-" + i + "@deli.test", "Wrong-pass1!").then().statusCode(401);
+            }
+
+            login(createUser().getEmail(), PASSWORD)
+                    .then()
+                    .statusCode(429)
+                    .body("type", endsWith("/problems/too-many-attempts"));
         }
     }
 }

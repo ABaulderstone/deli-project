@@ -26,6 +26,7 @@ import com.deli.backend.common.exceptions.ApiException;
 import com.deli.backend.common.exceptions.ValidationException;
 import com.deli.backend.common.problems.ProblemDetailFactory;
 import com.deli.backend.common.problems.ProblemType;
+import com.deli.backend.common.ratelimit.RateLimitedException;
 
 /**
  * Renders every error as an RFC 9457 Problem Details body ({@code application/problem+json}).
@@ -51,6 +52,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ValidationException.class)
     public ProblemDetail handleValidation(ValidationException ex) {
         return problems.validation(ex.getErrors());
+    }
+
+    /** A rate limit: the usual 429 problem, plus {@code Retry-After} in seconds. */
+    @ExceptionHandler(RateLimitedException.class)
+    public ResponseEntity<ProblemDetail> handleRateLimited(RateLimitedException ex) {
+        return ResponseEntity.status(ex.getProblemType().status())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, ex.getRetryAfter().toSeconds())))
+                .body(problems.create(ex.getProblemType(), ex.getMessage()));
     }
 
     @ExceptionHandler(ApiException.class)
