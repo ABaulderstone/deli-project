@@ -93,4 +93,53 @@ public class EmailService {
 
         mailSender.send(message);
     }
+
+    /**
+     * Tells the sign-in address its password was changed from the profile. Every other session has
+     * already ended; this is the owner's chance to notice a change they didn't make.
+     */
+    public void sendPasswordChangedNotice(String toEmail, String name) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(toEmail);
+        message.setFrom(fromAddress);
+        message.setSubject("Your Deli CRM password was changed");
+        message.setText("""
+                Hi %s,
+
+                The password for your Deli CRM account was just changed, and you were signed out on
+                every other device.
+
+                If this wasn't you, use "Forgot password?" on the sign-in page straight away, and tell
+                your admin.
+                """.formatted(name));
+
+        mailSender.send(message);
+    }
+
+    /**
+     * Tells the sign-in address its recovery email was set, changed or removed ({@code newAddress}
+     * null). A recovery email is a way back into the account, so a change the owner didn't make
+     * matters.
+     */
+    public void sendRecoveryEmailChangedNotice(String toEmail, String name, String newAddress) {
+        String change = newAddress == null
+                ? "The recovery email was removed from your Deli CRM account."
+                : "The recovery email for your Deli CRM account was set to " + newAddress
+                        + ". It won't be used until it's confirmed from the link sent there.";
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(toEmail);
+        message.setFrom(fromAddress);
+        message.setSubject("Your Deli CRM recovery email was changed");
+        message.setText("""
+                Hi %s,
+
+                %s
+
+                If this wasn't you, change your password from your profile (or use "Forgot password?"
+                on the sign-in page), and tell your admin.
+                """.formatted(name, change));
+
+        mailSender.send(message);
+    }
 }

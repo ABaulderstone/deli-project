@@ -84,7 +84,10 @@ public class RefreshTokenService {
 
         if (reason == RevocationReason.LOGOUT
                 || reason == RevocationReason.PASSWORD_RESET
-                || reason == RevocationReason.REUSE) {
+                || reason == RevocationReason.REUSE
+                || reason == RevocationReason.DEACTIVATED
+                || reason == RevocationReason.PASSWORD_CHANGED
+                || reason == RevocationReason.SIGNED_OUT_ELSEWHERE) {
             // the session already ended deliberately (or was already shut down for reuse): nothing
             // left to protect by revoking again
             throw new InvalidTokenException("Refresh token has been revoked");
@@ -104,6 +107,19 @@ public class RefreshTokenService {
     public void revoke(String rawToken) {
         repository.findByTokenHash(TokenUtils.hash(rawToken))
                 .ifPresent(token -> repository.revokeIfActive(token.getId(), Instant.now(), RevocationReason.LOGOUT));
+    }
+
+    /**
+     * Ends every active session for the user except the one holding {@code keepRawToken} (this
+     * device), recording why. With no token to keep (no refresh cookie), it ends them all. The query
+     * is scoped to the user, so another user's token can't be kept this way.
+     */
+    public void revokeAllForUserExcept(UUID userId, String keepRawToken, RevocationReason reason) {
+        if (keepRawToken == null || keepRawToken.isBlank()) {
+            revokeAllForUser(userId, reason);
+            return;
+        }
+        repository.revokeAllForUserExcept(userId, TokenUtils.hash(keepRawToken), Instant.now(), reason);
     }
 
     /** Ends every active session for the user, recording why. */

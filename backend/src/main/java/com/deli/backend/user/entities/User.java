@@ -50,6 +50,13 @@ public class User {
     @Column(name = "recovery_email_verified_at")
     private Instant recoveryEmailVerifiedAt;
 
+    /** Wrong current passwords in a row on the profile (V13); the fifth sets {@link #passwordLockedUntil}. */
+    @Column(name = "password_failed_attempts", nullable = false)
+    private int passwordFailedAttempts = 0;
+
+    @Column(name = "password_locked_until")
+    private Instant passwordLockedUntil;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -151,4 +158,20 @@ public class User {
     public boolean isInvitePending() {
         return passwordSetAt == null;
     }
+    public int getPasswordFailedAttempts() {
+        return passwordFailedAttempts;
+    }
+
+    public void setPasswordFailedAttempts(int passwordFailedAttempts) {
+        this.passwordFailedAttempts = passwordFailedAttempts;
+    }
+
+    public Instant getPasswordLockedUntil() {
+        return passwordLockedUntil;
+    }
+
+    public void setPasswordLockedUntil(Instant passwordLockedUntil) {
+        this.passwordLockedUntil = passwordLockedUntil;
+    }
+
 }
