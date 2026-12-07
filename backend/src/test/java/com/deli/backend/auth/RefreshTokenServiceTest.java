@@ -168,7 +168,8 @@ class RefreshTokenServiceTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = RevocationReason.class, names = { "LOGOUT", "PASSWORD_RESET", "REUSE" })
+        @EnumSource(value = RevocationReason.class, names = { "LOGOUT", "PASSWORD_RESET", "REUSE", "DEACTIVATED", "PASSWORD_CHANGED",
+                "SIGNED_OUT_ELSEWHERE" })
         void validateAndRotate_sessionAlreadyEnded_throwsInvalidTokenWithoutRevokingAgain(RevocationReason reason) {
             // well outside the grace window: these are never treated as theft
             revokedToken(Duration.ofHours(1), reason);
@@ -210,5 +211,20 @@ class RefreshTokenServiceTest {
         refreshTokenService.revokeAllForUser(userId, RevocationReason.PASSWORD_RESET);
 
         verify(repository).revokeAllForUser(eq(userId), any(Instant.class), eq(RevocationReason.PASSWORD_RESET));
+    }
+
+    @Test
+    void revokeAllForUserExcept_keepsTheGivenTokenByHash() {
+        refreshTokenService.revokeAllForUserExcept(userId, "this-device", RevocationReason.SIGNED_OUT_ELSEWHERE);
+
+        verify(repository).revokeAllForUserExcept(eq(userId), eq(TokenUtils.hash("this-device")), any(Instant.class),
+                eq(RevocationReason.SIGNED_OUT_ELSEWHERE));
+    }
+
+    @Test
+    void revokeAllForUserExcept_noTokenToKeep_revokesEverySession() {
+        refreshTokenService.revokeAllForUserExcept(userId, null, RevocationReason.PASSWORD_CHANGED);
+
+        verify(repository).revokeAllForUser(eq(userId), any(Instant.class), eq(RevocationReason.PASSWORD_CHANGED));
     }
 }

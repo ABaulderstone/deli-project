@@ -34,8 +34,9 @@ public class UserFactory extends BaseFactory {
         Role role = options.getRole() != null ? options.getRole() : Role.EDITOR;
         String rawPassword = options.getRawPassword() != null ? options.getRawPassword() : "Password1!";
         String hashedPassword = passwordEncoder.encode(rawPassword);
-        String recoveryEmail = options.getRecoveryEmail() != null ? options.getRecoveryEmail()
-                : faker().internet().emailAddress();
+        String recoveryEmail = options.isNoRecoveryEmail() ? null
+                : options.getRecoveryEmail() != null ? options.getRecoveryEmail()
+                        : faker().internet().emailAddress();
         Boolean isActive = options.getActive() != null ? options.getActive() : true;
 
         created.setEmail(email);

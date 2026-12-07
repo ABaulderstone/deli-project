@@ -73,6 +73,12 @@ Both sides must agree on these. The backend's implementation rules are in `backe
       - Nobody changes their own role or deactivates themselves (409), and the **last active admin** can't be demoted or deactivated (409).
       - Users are deactivated, never deleted. Deactivating ends their sessions.
       - A permission rule that isn't met is `403 access-denied`, with the reason in `detail`. Emails are unique ignoring case (409).
+  - **Your own account (`/users/me`)**, any role, acting on the caller only (read yourself with `GET /users/current`). A deactivated account gets `403 access-denied`.
+    - `PATCH /users/me` with `{ name }` returns `UserResponse`. Nothing else about yourself is self-service (other fields are ignored).
+    - `POST /users/me/password` with `{ currentPassword, newPassword }` (204): the new password follows the usual rules and must differ from the current one (`400` on `newPassword`). Every **other** session ends (this device's refresh cookie is kept), and the sign-in email gets a notice.
+    - `PUT /users/me/recovery-email` with `{ recoveryEmail, currentPassword }` returns `UserResponse`. Blank removes it. A new address is unconfirmed and gets a confirmation link (as above); any change emails a notice to the sign-in address. Re-sending the current address changes nothing.
+    - **Current password checks:** a wrong one is `400` on `currentPassword`; **five in a row** is `429 too-many-attempts` for 15 minutes (even for the right password).
+    - `POST /users/me/recovery-email/confirmation` resends the link (204; `409` if there's none or it's confirmed). `POST /users/me/sessions/revoke-others` signs out everywhere else (204).
   - **Logout (`POST /auth/logout`)** signs out **this device only** (it revokes the refresh token in the cookie, and other sessions stay signed in), works with an expired access token, and always returns 200 and clears the cookies.
   - The CRM's side (single-flight refresh, a cross-tab lock, the CSRF retry, session events across tabs) lives in `crm/src/lib/api/client.ts`. See "API calls" in `crm/CLAUDE.md`.
 

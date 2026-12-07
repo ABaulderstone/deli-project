@@ -26,6 +26,13 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     int revokeIfActive(@Param("id") UUID id, @Param("revokedAt") Instant revokedAt,
             @Param("reason") RevocationReason reason);
 
+    /** Like {@link #revokeAllForUser}, but keeps the token with {@code keepHash} (the caller's own session). */
+    @Modifying
+    @Query("UPDATE RefreshToken t SET t.revokedAt = :revokedAt, t.revokedReason = :reason "
+            + "WHERE t.userId = :userId AND t.revokedAt IS NULL AND t.tokenHash <> :keepHash")
+    void revokeAllForUserExcept(@Param("userId") UUID userId, @Param("keepHash") String keepHash,
+            @Param("revokedAt") Instant revokedAt, @Param("reason") RevocationReason reason);
+
     @Modifying
     @Query("UPDATE RefreshToken t SET t.revokedAt = :revokedAt, t.revokedReason = :reason "
             + "WHERE t.userId = :userId AND t.revokedAt IS NULL")

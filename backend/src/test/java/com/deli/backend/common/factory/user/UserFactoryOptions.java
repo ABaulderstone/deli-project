@@ -8,6 +8,7 @@ public final class UserFactoryOptions {
     private final String name;
     private final Role role;
     private final String recoveryEmail;
+    private final boolean noRecoveryEmail;
     private final Boolean recoveryEmailVerified;
     private final Boolean active;
     private final Boolean invitePending;
@@ -19,6 +20,7 @@ public final class UserFactoryOptions {
         this.name = builder.name;
         this.role = builder.role;
         this.recoveryEmail = builder.recoveryEmail;
+        this.noRecoveryEmail = builder.noRecoveryEmail;
         this.recoveryEmailVerified = builder.recoveryEmailVerified;
         this.active = builder.active;
     }
@@ -55,6 +57,10 @@ public final class UserFactoryOptions {
         return invitePending;
     }
 
+    public boolean isNoRecoveryEmail() {
+        return noRecoveryEmail;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -65,6 +71,7 @@ public final class UserFactoryOptions {
         private String name;
         private Role role;
         private String recoveryEmail;
+        private boolean noRecoveryEmail;
         private Boolean recoveryEmailVerified;
         private Boolean active;
         private Boolean invitePending;
@@ -91,6 +98,12 @@ public final class UserFactoryOptions {
 
         public Builder recoveryEmail(String recoveryEmail) {
             this.recoveryEmail = recoveryEmail;
+            return this;
+        }
+
+        /** No recovery email at all (by default the user gets a random one). */
+        public Builder noRecoveryEmail() {
+            this.noRecoveryEmail = true;
             return this;
         }
 

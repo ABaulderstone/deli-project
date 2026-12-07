@@ -193,6 +193,7 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 
   Accounts are invited, not given passwords: the new person chooses their own through an emailed link. Deactivating someone revokes their sessions immediately.
 - **Two layers of authorisation, three roles.** `MAINTAINER > ADMIN > EDITOR` is a Spring role hierarchy, so each role has the permissions of the ones below it. At the URL level the filter chain ends with `anyRequest().hasRole("EDITOR")`: deny by default, where being authenticated isn't enough. At the method level, catalogue writes carry `@CanManageCatalog` and user management is admin-only.
+- **Self-service that a stolen session can't use to take over.** Anyone signed in can rename themselves, but changing the password or the recovery email (a way back into the account) needs the current password, with five wrong tries locking the check for 15 minutes. Both changes email a notice to the sign-in address, and a password change ends every other session while keeping this device signed in (the refresh token in the request's cookie is the one spared).
 - **Two-factor sign-in for the maintainer** (the support account that can do the most):
   - TOTP codes from an authenticator app, implemented in about 40 lines and checked against RFC 6238's test vectors.
   - The password alone only earns a 5-minute pending cookie, whose JWT is signed with a key derived from (not equal to) the access-token key, so it can never act as a session.
@@ -636,6 +637,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - **`POST /auth/refresh`:** a token rotated in the last 30 s gets `401 invalid-token` and nothing else is revoked. Replaying an older rotated token gets `401 token-reuse-detected` and ends every session for that user.
   - **`POST /auth/logout`** signs out this device only.
   - **Users:** `GET /users`, `POST /users` (invite, with an optional recovery email that must be confirmed from an emailed link before password resets use it), `PATCH /users/{id}`, plus resend-invite and send-password-reset. Admins and the maintainer only, with the per-account rules above.
+  - **Your own account** (`/users/me`, any role): rename yourself, change your password, set or remove your recovery email (both need the current password, with a five-tries lockout, and email a notice), and sign out everywhere else. A password change also ends every other session.
   - **`POST /auth/login`** returns `{ status }`: `SIGNED_IN`, or for the maintainer `MFA_REQUIRED` / `MFA_SETUP_REQUIRED` with a short-lived pending cookie for `POST /auth/mfa/verify` (or `/setup` then `/confirm` the first time).
 - **`GET /dashboard/summary`** (any staff role) returns catalogue health for the CRM's dashboard: active and inactive counts for products and categories, the active products with no image, no description or a size without a retail price (each a full `count` plus the first 10 by name), and the 5 most recently changed products.
 - **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }], images: [{ url, alt, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
@@ -652,6 +654,7 @@ Rules both apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - deny-by-default roles, with a maintainer > admin > editor hierarchy
   - two-factor sign-in (TOTP) for the maintainer, and a first-account bootstrap for production
   - user management: invites by email (a welcome link to choose a password), deactivation that ends sessions, and per-role rules, with a Users page in the CRM
+  - self-service account API (`/users/me`): name, password and recovery email changes behind the current password, notices by email, and "sign out everywhere else" (the CRM's profile page is next)
   - per-environment configuration
 - **CRM foundation:** the shell, the cookie-aware API client with cross-tab session handling, and the sign-in and password-reset pages.
 - **Catalogue in the CRM:**
