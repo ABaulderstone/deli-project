@@ -8,6 +8,8 @@ Run all commands from `backend/`. The Makefile loads `.env`, so copy `.env.examp
 
 Environment-specific values belong in config per profile, never hard-coded. They're bound to validated records in `config/`. See the root `CLAUDE.md` for the deployment layout these values describe.
 
+**There's no default profile.** `config/ProfileGuard` (registered in `BackendApplication.main`) stops startup unless **exactly one** of `dev`, `test` or `prod` is active, before any bean or database connection exists. A production container must set `SPRING_PROFILES_ACTIVE=prod`; `prod,dev` is refused too, because it would load the dev-only beans (seeders, the `000000` code). Locally `make run` passes `dev` and `make test` passes `test`; **an IDE run configuration needs `--spring.profiles.active=dev` (or `SPRING_PROFILES_ACTIVE=dev`)**, or it stops with a message saying so. With DevTools, a process started without a profile will also stop on its next automatic restart. Tests set `@ActiveProfiles("test")` (`IntegrationTestSuite`, `BackendApplicationIT`), so they don't need the command-line flag.
+
 In prod, **`SITE_DOMAIN` is required and has no fallback**: startup fails if it's missing. Each setting below derives from it for the standard `api.`/`crm.` layout, and the named env var overrides it.
 
 | Property | Used by | dev | test | prod default (override env var) |
@@ -38,7 +40,7 @@ The test profile is **production-shaped** (Secure cookies, a CSRF cookie domain,
 
 ```bash
 make up            # start infra (mssql + mssql-init, azurite, mailpit)
-make run           # run the app with the dev profile
+make run           # run the app with the dev profile (there's no default: see "Configuration per environment")
 make test          # unit + integration tests (runs `make up` first): ./mvnw verify -Dspring.profiles.active=test
 make test-unit     # unit tests only, no infra needed: ./mvnw test -Dspring.profiles.active=test
 make test-clean    # drop and recreate the test DB, then run all tests

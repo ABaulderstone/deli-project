@@ -203,6 +203,7 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 - **Cookies, not headers.** The access token (15 minutes) and refresh token (7 days, rotated on every use) are `HttpOnly`, `SameSite=Strict`, `Secure` (everywhere except plain-HTTP local dev) and **host-only** on the API's domain. The CSRF cookie is the one cookie scoped to the parent domain, so the CRM's JavaScript can read it and echo it in `X-XSRF-TOKEN`.
 - **Distinguishable 403s.** A CSRF failure is `403 csrf-token-invalid` and a permission failure is `403 access-denied`, so a client may safely fetch a new token and retry once on the first, and must never retry the second.
 - **Refresh token rotation with reuse detection**; see [key code](#refresh-token-rotation-and-reuse-detection).
+- **No default profile.** The app refuses to start unless exactly one of `dev`, `test` or `prod` is active, so a production container that forgot `SPRING_PROFILES_ACTIVE=prod` fails loudly instead of quietly running with dev's seeded passwords and fixed two-factor code.
 - **Configuration per environment.** Production derives every domain-specific setting (CORS origin, CSRF cookie domain, reset link, sender address, problem `type` base URI) from one required `SITE_DOMAIN` variable and fails at startup without it. A unit test resolves the production config against fake environment variables.
 
 **Data**
