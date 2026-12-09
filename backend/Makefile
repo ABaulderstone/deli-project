@@ -61,7 +61,7 @@ wipe-dev:
 
 # Deletes every row but keeps the schema and Flyway history (children before parents, as in
 # src/test/resources/sql/cleanup.sql). Faster than db-reset-dev, and no migrations re-run.
-DEV_TABLES_IN_DELETE_ORDER = rate_limit_counters product_images product_variants products categories mfa_recovery_codes user_mfa refresh_tokens password_reset_tokens users
+DEV_TABLES_IN_DELETE_ORDER = rate_limit_counters shop_opening_hours product_images product_variants products categories mfa_recovery_codes user_mfa refresh_tokens password_reset_tokens recovery_email_tokens users
 
 db-clear-dev:
 	@$(SQLCMD) "USE [$(DB_NAME)]; $(foreach table,$(DEV_TABLES_IN_DELETE_ORDER),DELETE FROM $(table);)"

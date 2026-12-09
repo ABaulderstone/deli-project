@@ -11,6 +11,9 @@ import java.util.List;
  * {@code wholesalePrice}) must never reach the internet by accident. No prices, no ids (the site
  * routes by slug), nothing inactive. {@code PublicRecordsTest} fails if a component name looks
  * private. Changes must stay additive: the Astro build depends on this shape.
+ *
+ * <p>{@code hours} is the shop's week, Monday first: always seven days (a default week until staff
+ * save their own).
  */
-public record PublicCatalog(List<PublicCategory> categories) {
+public record PublicCatalog(List<PublicCategory> categories, List<PublicOpeningHours> hours) {
 }

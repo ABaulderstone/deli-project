@@ -272,6 +272,47 @@ class GetPublicCatalogIT extends IntegrationTestSuite {
                     .statusCode(200)
                     .body("categories[0].products", hasSize(2));
         }
+
+        @Test
+        void hoursNeverSaved_areTheDefaultWeek() {
+            getAnonymously()
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
+                    .body("hours", hasSize(7))
+                    .body("hours[0].opens", equalTo("09:00"))
+                    .body("hours[6].opens", equalTo("11:00"))
+                    .body("hours[6].closes", equalTo("17:00"));
+        }
+
+        @Test
+        void savedHours_areTheWeekMondayFirstWithClosedDaysNull() {
+            getTestFixture().getOpeningHoursFactory().createWeek(); // Sunday closed, the rest 08:00–18:00
+
+            getAnonymously()
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
+                    .body("hours.day", equalTo(List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY",
+                            "SATURDAY", "SUNDAY")))
+                    .body("hours[0].opens", equalTo("08:00"))
+                    .body("hours[0].closes", equalTo("18:00"))
+                    .body("hours[6].opens", nullValue())
+                    .body("hours[6].closes", nullValue());
+        }
+
+        @Test
+        void etagChangesWhenTheHoursChange() {
+            String before = getAnonymously().then().extract().header("ETag");
+            getTestFixture().getOpeningHoursFactory().createWeek();
+
+            spec().build()
+                    .header("If-None-Match", before)
+                    .when().get(ENDPOINT)
+                    .then()
+                    .statusCode(200)
+                    .body("hours[0].opens", equalTo("08:00"));
+        }
     }
 
     @Nested

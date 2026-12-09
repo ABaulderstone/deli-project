@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -13,10 +15,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.deli.backend.product.entities.UnitOfMeasure;
+import com.deli.backend.shop.OpeningHoursService;
+import com.deli.backend.shop.entities.OpeningHours;
 import com.deli.backend.storage.ImageStorage;
 import com.deli.backend.storefront.dtos.PublicCatalog;
 import com.deli.backend.storefront.dtos.PublicCategory;
 import com.deli.backend.storefront.dtos.PublicImage;
+import com.deli.backend.storefront.dtos.PublicOpeningHours;
 import com.deli.backend.storefront.dtos.PublicProduct;
 import com.deli.backend.storefront.dtos.PublicVariant;
 
@@ -27,6 +32,8 @@ class StorefrontServiceTest {
     private StorefrontRepository repo;
     @Mock
     private ImageStorage imageStorage;
+    @Mock
+    private OpeningHoursService openingHoursService;
 
     @InjectMocks
     private StorefrontService service;
@@ -45,7 +52,7 @@ class StorefrontServiceTest {
     void catalog_noRows_isEmpty() {
         when(repo.findVisibleRows()).thenReturn(List.of());
 
-        assertThat(service.catalog()).isEqualTo(new PublicCatalog(List.of()));
+        assertThat(service.catalog()).isEqualTo(new PublicCatalog(List.of(), List.of()));
     }
 
     @Test
@@ -99,5 +106,18 @@ class StorefrontServiceTest {
         PublicProduct brie = service.catalog().categories().get(0).products().get(0);
 
         assertThat(brie.images()).extracting(PublicImage::alt).containsExactly("Brie");
+    }
+
+    @Test
+    void catalog_includesTheWeeksHoursAsHhMmWithClosedDaysNull() {
+        when(repo.findVisibleRows()).thenReturn(List.of());
+        OpeningHours monday = new OpeningHours(DayOfWeek.MONDAY);
+        monday.setHours(LocalTime.of(8, 30), LocalTime.of(17, 0));
+        OpeningHours sunday = new OpeningHours(DayOfWeek.SUNDAY);
+        when(openingHoursService.week()).thenReturn(List.of(monday, sunday));
+
+        assertThat(service.catalog().hours()).containsExactly(
+                new PublicOpeningHours("MONDAY", "08:30", "17:00"),
+                new PublicOpeningHours("SUNDAY", null, null));
     }
 }

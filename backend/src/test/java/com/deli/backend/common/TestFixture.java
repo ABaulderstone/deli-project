@@ -9,6 +9,7 @@ import com.deli.backend.common.factory.product.CategoryFactory;
 import com.deli.backend.common.factory.product.ProductImageFactory;
 import com.deli.backend.common.factory.product.ProductFactory;
 import com.deli.backend.common.factory.product.ProductVariantFactory;
+import com.deli.backend.common.factory.shop.OpeningHoursFactory;
 import com.deli.backend.common.factory.user.UserFactory;
 
 @Component
@@ -19,18 +20,21 @@ public class TestFixture {
     private final ProductFactory productFactory;
     private final ProductVariantFactory productVariantFactory;
     private final ProductImageFactory productImageFactory;
+    private final OpeningHoursFactory openingHoursFactory;
 
     private final AccessTokenFactory accessTokenFactory;
     private final UserMfaFactory userMfaFactory;
 
     public TestFixture(UserFactory userFactory, CategoryFactory categoryFactory, ProductFactory productFactory,
             ProductVariantFactory productVariantFactory, ProductImageFactory productImageFactory,
-            AccessTokenFactory accessTokenFactory, UserMfaFactory userMfaFactory) {
+            OpeningHoursFactory openingHoursFactory, AccessTokenFactory accessTokenFactory,
+            UserMfaFactory userMfaFactory) {
         this.userFactory = userFactory;
         this.categoryFactory = categoryFactory;
         this.productFactory = productFactory;
         this.productVariantFactory = productVariantFactory;
         this.productImageFactory = productImageFactory;
+        this.openingHoursFactory = openingHoursFactory;
         this.accessTokenFactory = accessTokenFactory;
         this.userMfaFactory = userMfaFactory;
     }
@@ -57,6 +61,10 @@ public class TestFixture {
 
     public ProductImageFactory getProductImageFactory() {
         return productImageFactory;
+    }
+
+    public OpeningHoursFactory getOpeningHoursFactory() {
+        return openingHoursFactory;
     }
 
     public UserMfaFactory getUserMfaFactory() {
