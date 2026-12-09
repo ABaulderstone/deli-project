@@ -108,20 +108,18 @@ class OpeningHoursServiceTest {
     }
 
     @Test
-    void week_nothingSaved_isTheDefaultWeekdays9To5WeekendsElevenTo5() {
+    void week_nothingSaved_isTheShopsStandardWeek() {
         when(repo.findAllByOrderByDayOfWeekAsc()).thenReturn(List.of());
 
         List<OpeningHours> week = service.week();
 
         assertThat(week).extracting(OpeningHours::getDay).containsExactly(DayOfWeek.values());
-        assertThat(week.subList(0, 5)).allSatisfy(day -> {
-            assertThat(day.getOpensAt()).isEqualTo(LocalTime.of(9, 0));
-            assertThat(day.getClosesAt()).isEqualTo(LocalTime.of(17, 0));
-        });
-        assertThat(week.subList(5, 7)).allSatisfy(day -> {
-            assertThat(day.getOpensAt()).isEqualTo(LocalTime.of(11, 0));
-            assertThat(day.getClosesAt()).isEqualTo(LocalTime.of(17, 0));
-        });
+        assertThat(week).extracting(OpeningHours::getOpensAt).containsExactly(
+                null, null, LocalTime.of(9, 0), LocalTime.of(9, 0), LocalTime.of(9, 0),
+                LocalTime.of(9, 0), null);
+        assertThat(week).extracting(OpeningHours::getClosesAt).containsExactly(
+                null, null, LocalTime.of(18, 0), LocalTime.of(18, 0), LocalTime.of(18, 0),
+                LocalTime.of(13, 0), null);
     }
 
     @Test

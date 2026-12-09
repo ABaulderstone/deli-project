@@ -43,10 +43,14 @@ const year = new Date().getFullYear();
         <a class="link" href={SITE.phone.href}>
           {SITE.phone.display}
         </a>
-        <span aria-hidden="true"> · </span>
-        <a class="link" href={`mailto:${SITE.email}`}>
-          {SITE.email}
-        </a>
+        {SITE.email && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <a class="link" href={`mailto:${SITE.email}`}>
+              {SITE.email}
+            </a>
+          </>
+        )}
       </p>
     </div>
   </div>

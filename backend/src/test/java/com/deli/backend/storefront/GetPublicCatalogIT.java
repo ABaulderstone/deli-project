@@ -285,9 +285,10 @@ class GetPublicCatalogIT extends IntegrationTestSuite {
                     .statusCode(200)
                     .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
                     .body("hours", hasSize(7))
-                    .body("hours[0].opens", equalTo("09:00"))
-                    .body("hours[6].opens", equalTo("11:00"))
-                    .body("hours[6].closes", equalTo("17:00"));
+                    .body("hours[0].opens", nullValue())
+                    .body("hours[2].opens", equalTo("09:00"))
+                    .body("hours[5].closes", equalTo("13:00"))
+                    .body("hours[6].closes", nullValue());
         }
 
         @Test

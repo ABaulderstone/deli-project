@@ -24,10 +24,15 @@ public class OpeningHoursService {
 
     static final String EVERY_DAY_ONCE = "must list each day of the week exactly once";
 
-    /** Weekdays 9–5 and weekends 11–5 (agreed with the client 2026-12-09). */
-    private static final LocalTime WEEKDAY_OPENS = LocalTime.of(9, 0);
-    private static final LocalTime WEEKEND_OPENS = LocalTime.of(11, 0);
-    private static final LocalTime CLOSES = LocalTime.of(17, 0);
+    /**
+     * The shop's standard week, as the client gave it (2026-12-09): Wednesday to Friday 9–6, Saturday
+     * 9–1, closed Sunday to Tuesday. Days not listed are closed.
+     */
+    private static final Map<DayOfWeek, LocalTime[]> DEFAULT_WEEK = Map.of(
+            DayOfWeek.WEDNESDAY, new LocalTime[] { LocalTime.of(9, 0), LocalTime.of(18, 0) },
+            DayOfWeek.THURSDAY, new LocalTime[] { LocalTime.of(9, 0), LocalTime.of(18, 0) },
+            DayOfWeek.FRIDAY, new LocalTime[] { LocalTime.of(9, 0), LocalTime.of(18, 0) },
+            DayOfWeek.SATURDAY, new LocalTime[] { LocalTime.of(9, 0), LocalTime.of(13, 0) });
 
     private final OpeningHoursRepository repo;
 
@@ -45,12 +50,15 @@ public class OpeningHoursService {
         return saved.isEmpty() ? defaultWeek() : saved;
     }
 
-    /** Monday to Friday 09:00–17:00, Saturday and Sunday 11:00–17:00. Unsaved entities. */
+    /**
+     * Monday and Tuesday closed, Wednesday to Friday 09:00–18:00, Saturday 09:00–13:00, Sunday closed.
+     * Unsaved entities.
+     */
     static List<OpeningHours> defaultWeek() {
         return Arrays.stream(DayOfWeek.values()).map(day -> {
             OpeningHours hours = new OpeningHours(day);
-            boolean weekend = day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY;
-            hours.setHours(weekend ? WEEKEND_OPENS : WEEKDAY_OPENS, CLOSES);
+            LocalTime[] range = DEFAULT_WEEK.get(day);
+            hours.setHours(range == null ? null : range[0], range == null ? null : range[1]);
             return hours;
         }).toList();
     }

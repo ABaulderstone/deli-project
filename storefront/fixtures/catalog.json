@@ -369,38 +369,38 @@
   "hours": [
     {
       "day": "MONDAY",
-      "opens": "09:00",
-      "closes": "17:00"
+      "opens": null,
+      "closes": null
     },
     {
       "day": "TUESDAY",
-      "opens": "09:00",
-      "closes": "17:00"
+      "opens": null,
+      "closes": null
     },
     {
       "day": "WEDNESDAY",
       "opens": "09:00",
-      "closes": "17:00"
+      "closes": "18:00"
     },
     {
       "day": "THURSDAY",
       "opens": "09:00",
-      "closes": "17:00"
+      "closes": "18:00"
     },
     {
       "day": "FRIDAY",
       "opens": "09:00",
-      "closes": "17:00"
+      "closes": "18:00"
     },
     {
       "day": "SATURDAY",
-      "opens": "11:00",
-      "closes": "17:00"
+      "opens": "09:00",
+      "closes": "13:00"
     },
     {
       "day": "SUNDAY",
-      "opens": "11:00",
-      "closes": "17:00"
+      "opens": null,
+      "closes": null
     }
   ],
   "banner": {
