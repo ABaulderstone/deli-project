@@ -49,8 +49,30 @@ export const publicCategorySchema = z.object({
   products: z.array(publicProductSchema),
 });
 
+export const dayOfWeekSchema = z.enum([
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
+  "SUNDAY",
+]);
+
+/** 24-hour `HH:mm`. */
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "a time like 08:30");
+
+/** One day of the shop's week; both times `null` when it's closed. */
+export const publicOpeningHoursSchema = z.object({
+  day: dayOfWeekSchema,
+  opens: time.nullable(),
+  closes: time.nullable(),
+});
+
 export const publicCatalogSchema = z.object({
   categories: z.array(publicCategorySchema),
+  // the week, Monday first: seven days (the API's default week until staff save their own)
+  hours: z.array(publicOpeningHoursSchema).max(7),
 });
 
 export type UnitOfMeasure = z.infer<typeof unitOfMeasureSchema>;
@@ -58,4 +80,6 @@ export type PublicVariant = z.infer<typeof publicVariantSchema>;
 export type PublicImage = z.infer<typeof publicImageSchema>;
 export type PublicProduct = z.infer<typeof publicProductSchema>;
 export type PublicCategory = z.infer<typeof publicCategorySchema>;
+export type DayOfWeek = z.infer<typeof dayOfWeekSchema>;
+export type PublicOpeningHours = z.infer<typeof publicOpeningHoursSchema>;
 export type PublicCatalog = z.infer<typeof publicCatalogSchema>;

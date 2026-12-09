@@ -1,0 +1,31 @@
+---
+/**
+ * schema.org JSON-LD describing the shop (name, address, phone, opening hours), so search engines
+ * can show its details. Placed on the home page. The URL is only added when the site has a domain
+ * (SITE_DOMAIN), since it must be absolute.
+ */
+import { SITE } from "../config/site";
+import { getCatalog } from "../lib/catalog";
+
+const { hoursSpecification } = await getCatalog();
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Store",
+  name: SITE.name,
+  description: SITE.description,
+  ...(Astro.site && { url: Astro.site.toString() }),
+  telephone: SITE.phone.href.replace(/^tel:/, ""),
+  email: SITE.email,
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: SITE.address.lines.join(", "),
+  },
+  ...(hoursSpecification.length > 0 && {
+    openingHoursSpecification: hoursSpecification,
+  }),
+};
+// "<" escaped so nothing in the data can close the script element early
+const json = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
+---
+
+<script type="application/ld+json" set:html={json} />

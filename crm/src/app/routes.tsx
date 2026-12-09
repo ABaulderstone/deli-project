@@ -12,6 +12,7 @@ import NewProductPage from "../pages/NewProductPage/NewProductPage";
 import NotFoundPage from "../pages/NotFoundPage/NotFoundPage";
 import ProductPage from "../pages/ProductPage/ProductPage";
 import ProductsPage from "../pages/ProductsPage/ProductsPage";
+import ShopDetailsPage from "../pages/ShopDetailsPage/ShopDetailsPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage/ResetPasswordPage";
 import ConfirmRecoveryEmailPage from "../pages/ConfirmRecoveryEmailPage/ConfirmRecoveryEmailPage";
 import TwoFactorPage from "../pages/TwoFactorPage/TwoFactorPage";
@@ -54,6 +55,7 @@ export const routes: RouteObject[] = [
               { path: "products", element: <ProductsPage /> },
               { path: "products/new", element: <NewProductPage /> },
               { path: "products/:id", element: <ProductPage /> },
+              { path: "shop", element: <ShopDetailsPage /> },
               { path: "users", element: <UsersPage /> },
               { path: "profile", element: <ProfilePage /> },
               { path: "*", element: <NotFoundPage /> },

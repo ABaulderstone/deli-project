@@ -1,6 +1,7 @@
 import {
   faBoxOpen,
   faGauge,
+  faStore,
   faTags,
   faUsers,
   type IconDefinition,
@@ -22,6 +23,7 @@ export const navItems: NavItem[] = [
   { to: "/", label: "Dashboard", icon: faGauge, end: true },
   { to: "/categories", label: "Categories", icon: faTags },
   { to: "/products", label: "Products", icon: faBoxOpen },
+  { to: "/shop", label: "Shop details", icon: faStore },
   {
     to: "/users",
     label: "Users",

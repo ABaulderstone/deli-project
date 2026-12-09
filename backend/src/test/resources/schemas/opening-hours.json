@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Opening hours (GET/PUT /shop/hours): the week, Monday first, seven days or none.",
+  "type": "object",
+  "required": ["days"],
+  "properties": {
+    "days": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "$ref": "#/definitions/day" } }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "time": { "oneOf": [{ "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }, { "type": "null" }] },
+    "day": {
+      "type": "object",
+      "required": ["day", "opens", "closes"],
+      "properties": {
+        "day": { "enum": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] },
+        "opens": { "$ref": "#/definitions/time" },
+        "closes": { "$ref": "#/definitions/time" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

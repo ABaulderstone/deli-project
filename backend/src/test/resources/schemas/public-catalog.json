@@ -2,13 +2,25 @@
   "$schema": "http://json-schema.org/draft-04/schema#",
   "title": "Public catalog (GET /public/catalog). World-readable: no prices, no ids, nothing inactive.",
   "type": "object",
-  "required": ["categories"],
+  "required": ["categories", "hours"],
   "properties": {
-    "categories": { "type": "array", "items": { "$ref": "#/definitions/category" } }
+    "categories": { "type": "array", "items": { "$ref": "#/definitions/category" } },
+    "hours": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "$ref": "#/definitions/hours" } }
   },
   "additionalProperties": false,
   "definitions": {
     "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "time": { "oneOf": [{ "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }, { "type": "null" }] },
+    "hours": {
+      "type": "object",
+      "required": ["day", "opens", "closes"],
+      "properties": {
+        "day": { "enum": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] },
+        "opens": { "$ref": "#/definitions/time" },
+        "closes": { "$ref": "#/definitions/time" }
+      },
+      "additionalProperties": false
+    },
     "category": {
       "type": "object",
       "required": ["name", "slug", "sortOrder", "products"],

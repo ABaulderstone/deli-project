@@ -10,3 +10,4 @@ DELETE FROM recovery_email_tokens;
 DELETE FROM users;
 DELETE FROM rate_limit_counters;
 
+DELETE FROM shop_opening_hours;

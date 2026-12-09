@@ -1,7 +1,9 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ProductCard from "../components/ProductCard.astro";
+import OpeningHours from "../components/OpeningHours.astro";
 import ProductImage from "../components/ProductImage.astro";
+import ShopJsonLd from "../components/ShopJsonLd.astro";
 import { SITE } from "../config/site";
 import { getCatalog, PRODUCTS_HREF } from "../lib/catalog";
 
@@ -121,14 +123,12 @@ const featured = categories
           </a>
         </div>
       </div>
-      <dl class="grid grid-cols-[auto_1fr] content-center gap-x-6 gap-y-2">
-        {SITE.hours.map(({ days, time }) => (
-          <>
-            <dt class="text-page/70">{days}</dt>
-            <dd class="font-medium">{time}</dd>
-          </>
-        ))}
-      </dl>
+      <OpeningHours
+        class="content-center gap-x-6 gap-y-2"
+        dtClass="text-page/70"
+        ddClass="font-medium"
+      />
     </div>
   </section>
+  <ShopJsonLd />
 </BaseLayout>

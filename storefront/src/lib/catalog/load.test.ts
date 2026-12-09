@@ -34,6 +34,7 @@ const catalog = {
       ],
     },
   ],
+  hours: [{ day: "MONDAY", opens: "08:00", closes: "18:00" }],
 };
 
 const json = (body: unknown, status = 200) =>
@@ -106,6 +107,19 @@ describe("fetchCatalog", () => {
       fetchCatalog("https://api.deli.test", RETRY, deps),
     ).rejects.toThrow(/doesn't match the contract/);
     expect(deps.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails when an opening time isn't HH:mm", async () => {
+    const deps = setup(
+      json({
+        ...catalog,
+        hours: [{ day: "MONDAY", opens: "8am", closes: "18:00" }],
+      }),
+    );
+
+    await expect(
+      fetchCatalog("https://api.deli.test", RETRY, deps),
+    ).rejects.toThrow(/doesn't match the contract/);
   });
 
   it("drops fields it doesn't know, so nothing unexpected reaches a page", async () => {

@@ -1,0 +1,53 @@
+import EditOpeningHours from "../../features/shop/components/EditOpeningHours/EditOpeningHours";
+import { useOpeningHours } from "../../features/shop/hooks/shop-hooks";
+import Alert from "../../ui/components/Alert/Alert";
+import Button from "../../ui/components/Button/Button";
+import PageHeader from "../../ui/components/PageHeader/PageHeader";
+import Spinner from "../../ui/components/Spinner/Spinner";
+
+/**
+ * Details about the shop that appear on the website. For now just the opening hours; anyone who
+ * can edit the catalogue (every staff role) can change them.
+ */
+export default function ShopDetailsPage() {
+  const hours = useOpeningHours();
+
+  return (
+    <>
+      <PageHeader
+        title="Shop details"
+        description="What the website says about the shop."
+      />
+      <section aria-labelledby="hours-heading" className="max-w-3xl">
+        <h2 id="hours-heading" className="mb-1 text-lg font-semibold">
+          Opening hours
+        </h2>
+        <p className="mb-3 text-sm">
+          Shown in the website's footer and on its Home, About and Contact
+          pages. Google Maps and search show the hours from your Google Business
+          Profile, so change them there too.
+        </p>
+        {hours.isPending ? (
+          <Spinner label="Loading the opening hours" />
+        ) : hours.isError ? (
+          <div className="flex flex-col items-start gap-3">
+            <Alert variant="error" title="Couldn't load the opening hours">
+              {hours.error.message}
+            </Alert>
+            <Button
+              variant="secondary"
+              onClick={() => hours.refetch()}
+              disabled={hours.isFetching}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <div className="border-line bg-surface rounded-xl border p-4">
+            <EditOpeningHours hours={hours.data} />
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

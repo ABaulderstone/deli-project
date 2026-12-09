@@ -64,11 +64,36 @@ const source: PublicCatalog = {
       ],
     },
   ],
+  hours: [
+    { day: "MONDAY", opens: "08:00", closes: "18:00" },
+    { day: "TUESDAY", opens: "08:00", closes: "18:00" },
+    { day: "WEDNESDAY", opens: "08:00", closes: "18:00" },
+    { day: "THURSDAY", opens: "08:00", closes: "18:00" },
+    { day: "FRIDAY", opens: "08:00", closes: "18:00" },
+    { day: "SATURDAY", opens: "09:00", closes: "13:00" },
+    { day: "SUNDAY", opens: null, closes: null },
+  ],
 };
 
 describe("buildCatalog", () => {
   const catalog = buildCatalog(source);
   const [brie, baguette] = catalog.products;
+
+  it("groups the opening hours for display and lists open days for JSON-LD", () => {
+    expect(catalog.hours).toEqual([
+      { days: "Monday to Friday", time: "8am to 6pm" },
+      { days: "Saturday", time: "9am to 1pm" },
+      { days: "Sunday", time: "Closed" },
+    ]);
+    expect(catalog.hoursSpecification.map((s) => s.opens)).toEqual([
+      "08:00",
+      "09:00",
+    ]);
+  });
+
+  it("has no hours rows when the hours haven't been set", () => {
+    expect(buildCatalog({ ...source, hours: [] }).hours).toEqual([]);
+  });
 
   it("links categories and products under /products", () => {
     expect(catalog.categories.map((category) => category.href)).toEqual([

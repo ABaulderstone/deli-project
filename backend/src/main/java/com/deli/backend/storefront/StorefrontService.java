@@ -9,10 +9,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.deli.backend.common.utils.Decimals;
+import com.deli.backend.shop.OpeningHoursService;
+import com.deli.backend.shop.OpeningTimes;
 import com.deli.backend.storefront.dtos.PublicCatalog;
 import com.deli.backend.storage.ImageStorage;
 import com.deli.backend.storefront.dtos.PublicCategory;
 import com.deli.backend.storefront.dtos.PublicImage;
+import com.deli.backend.storefront.dtos.PublicOpeningHours;
 import com.deli.backend.storefront.dtos.PublicProduct;
 import com.deli.backend.storefront.dtos.PublicVariant;
 
@@ -22,10 +25,13 @@ public class StorefrontService {
 
     private final StorefrontRepository repo;
     private final ImageStorage imageStorage;
+    private final OpeningHoursService openingHoursService;
 
-    public StorefrontService(StorefrontRepository repo, ImageStorage imageStorage) {
+    public StorefrontService(StorefrontRepository repo, ImageStorage imageStorage,
+            OpeningHoursService openingHoursService) {
         this.repo = repo;
         this.imageStorage = imageStorage;
+        this.openingHoursService = openingHoursService;
     }
 
     /**
@@ -41,7 +47,15 @@ public class StorefrontService {
                     .variants.add(new PublicVariant(row.variantLabel(), Decimals.toApiString(row.unitSize()),
                             row.unitSizeUom(), row.variantSortOrder()));
         }
-        return new PublicCatalog(categories.values().stream().map(CategoryBuilder::build).toList());
+        return new PublicCatalog(categories.values().stream().map(CategoryBuilder::build).toList(), hours());
+    }
+
+    /** The shop's week, Monday first (the default week until staff save their own). */
+    private List<PublicOpeningHours> hours() {
+        return openingHoursService.week().stream()
+                .map(day -> new PublicOpeningHours(day.getDay().name(), OpeningTimes.format(day.getOpensAt()),
+                        OpeningTimes.format(day.getClosesAt())))
+                .toList();
     }
 
     /** The row's image, with the product name standing in for missing alt text. */
