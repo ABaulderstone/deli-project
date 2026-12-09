@@ -14,6 +14,8 @@ import java.util.List;
  *
  * <p>{@code hours} is the shop's week, Monday first: always seven days (a default week until staff
  * save their own).
+ *
+ * <p>{@code banner} is the site banner while it's on and hasn't ended, otherwise {@code null}.
  */
-public record PublicCatalog(List<PublicCategory> categories, List<PublicOpeningHours> hours) {
+public record PublicCatalog(List<PublicCategory> categories, List<PublicOpeningHours> hours, PublicBanner banner) {
 }

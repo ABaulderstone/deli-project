@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.deli.backend.product.entities.UnitOfMeasure;
 import com.deli.backend.shop.OpeningHoursService;
+import com.deli.backend.shop.SiteBannerService;
 import com.deli.backend.shop.entities.OpeningHours;
 import com.deli.backend.storage.ImageStorage;
 import com.deli.backend.storefront.dtos.PublicCatalog;
@@ -34,6 +35,8 @@ class StorefrontServiceTest {
     private ImageStorage imageStorage;
     @Mock
     private OpeningHoursService openingHoursService;
+    @Mock
+    private SiteBannerService siteBannerService;
 
     @InjectMocks
     private StorefrontService service;
@@ -52,7 +55,7 @@ class StorefrontServiceTest {
     void catalog_noRows_isEmpty() {
         when(repo.findVisibleRows()).thenReturn(List.of());
 
-        assertThat(service.catalog()).isEqualTo(new PublicCatalog(List.of(), List.of()));
+        assertThat(service.catalog()).isEqualTo(new PublicCatalog(List.of(), List.of(), null));
     }
 
     @Test

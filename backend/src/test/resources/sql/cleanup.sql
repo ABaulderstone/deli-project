@@ -1,3 +1,4 @@
+DELETE FROM site_banner;
 DELETE FROM product_images;
 DELETE FROM product_variants;
 DELETE FROM products;
