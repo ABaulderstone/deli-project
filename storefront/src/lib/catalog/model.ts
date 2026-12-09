@@ -1,3 +1,9 @@
+import {
+  hoursRows,
+  openingHoursSpecification,
+  type HoursRow,
+  type OpeningHoursSpecification,
+} from "../opening-hours";
 import { slugify } from "../slugify";
 import type { PublicCatalog, UnitOfMeasure } from "./schema";
 
@@ -45,6 +51,10 @@ export interface Catalog {
   categories: Category[];
   /** Every product, in display order. */
   products: Product[];
+  /** The shop's week for display, days with the same hours grouped. */
+  hours: HoursRow[];
+  /** The open days for the shop's JSON-LD. */
+  hoursSpecification: OpeningHoursSpecification[];
 }
 
 export const PRODUCTS_HREF = "/products";
@@ -89,6 +99,8 @@ export function buildCatalog(source: PublicCatalog): Catalog {
   return {
     categories,
     products: categories.flatMap((category) => category.products),
+    hours: hoursRows(source.hours),
+    hoursSpecification: openingHoursSpecification(source.hours),
   };
 }
 

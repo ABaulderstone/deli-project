@@ -1,7 +1,11 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import OpeningHours from "../components/OpeningHours.astro";
 import PageIntro from "../components/PageIntro.astro";
+import { getCatalog } from "../lib/catalog";
 import { SITE, directionsUrl, mapEmbedUrl } from "../config/site";
+
+const { hours } = await getCatalog();
 ---
 
 <BaseLayout
@@ -71,17 +75,15 @@ import { SITE, directionsUrl, mapEmbedUrl } from "../config/site";
               <span class="sr-only"> (opens Google Maps in a new tab)</span>
             </a>
           </div>
-          <div>
-            <h3 class="text-lg font-semibold">Opening hours</h3>
-            <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-              {SITE.hours.map(({ days, time }) => (
-                <>
-                  <dt>{days}</dt>
-                  <dd class="font-medium text-heading">{time}</dd>
-                </>
-              ))}
-            </dl>
-          </div>
+          {hours.length > 0 && (
+            <div>
+              <h3 class="text-lg font-semibold">Opening hours</h3>
+              <OpeningHours
+                class="mt-1 gap-x-6 gap-y-1"
+                ddClass="font-medium text-heading"
+              />
+            </div>
+          )}
         </div>
         <iframe
           title={`Map showing ${SITE.name}`}

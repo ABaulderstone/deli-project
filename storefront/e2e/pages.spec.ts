@@ -27,7 +27,15 @@ test("the about page has the address, opening hours and a map", async ({
     page.getByRole("img", { name: "The front of the shop" }),
   ).toBeVisible();
   const findUs = page.getByRole("region", { name: "Find us" });
-  await expect(findUs.getByText("Monday to Friday")).toBeVisible();
+  // the fixture's hours (the API's default week), grouped where days match
+  await expect(findUs.getByRole("term")).toHaveText([
+    "Monday to Friday",
+    "Saturday and Sunday",
+  ]);
+  await expect(findUs.getByRole("definition")).toHaveText([
+    "9am to 5pm",
+    "11am to 5pm",
+  ]);
   await expect(findUs.locator("iframe")).toHaveAttribute(
     "src",
     /^https:\/\/maps\.google\.com\/maps\?q=.+&output=embed$/,
@@ -38,6 +46,48 @@ test("the about page has the address, opening hours and a map", async ({
     "href",
     /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/,
   );
+});
+
+test("every page's footer has the opening hours", async ({ page }) => {
+  await page.goto("/products");
+
+  const footer = page.getByRole("contentinfo");
+  await expect(
+    footer.getByRole("heading", { name: "Opening hours" }),
+  ).toBeVisible();
+  await expect(footer.getByRole("term").first()).toHaveText("Monday to Friday");
+});
+
+test("the home page describes the shop and its hours for search engines", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const json = await page
+    .locator('script[type="application/ld+json"]')
+    .textContent();
+  const shop = JSON.parse(json ?? "{}");
+  expect(shop["@type"]).toBe("Store");
+  expect(shop.openingHoursSpecification).toEqual([
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: [
+        "https://schema.org/Monday",
+        "https://schema.org/Tuesday",
+        "https://schema.org/Wednesday",
+        "https://schema.org/Thursday",
+        "https://schema.org/Friday",
+      ],
+      opens: "09:00",
+      closes: "17:00",
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["https://schema.org/Saturday", "https://schema.org/Sunday"],
+      opens: "11:00",
+      closes: "17:00",
+    },
+  ]);
 });
 
 test.describe("the contact form", () => {

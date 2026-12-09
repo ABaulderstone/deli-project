@@ -1,0 +1,30 @@
+---
+/**
+ * The shop's opening hours as a definition list, days with the same hours grouped
+ * ("Tuesday to Friday" · "8am to 6pm"). The hours come from the catalogue (staff edit them in
+ * the CRM; the API sends a default week until they do). Renders nothing if the week is ever
+ * empty, and callers hide their heading then too (`getCatalog().hours.length`).
+ */
+import { getCatalog } from "../lib/catalog";
+
+interface Props {
+  /** classes for the <dl> (layout and spacing differ by placement) */
+  class?: string;
+  dtClass?: string;
+  ddClass?: string;
+}
+
+const { class: className, dtClass, ddClass } = Astro.props;
+const { hours } = await getCatalog();
+---
+
+{hours.length > 0 && (
+  <dl class:list={["grid grid-cols-[auto_1fr]", className]}>
+    {hours.map(({ days, time }) => (
+      <>
+        <dt class={dtClass}>{days}</dt>
+        <dd class={ddClass}>{time}</dd>
+      </>
+    ))}
+  </dl>
+)}

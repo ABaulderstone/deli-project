@@ -1,5 +1,9 @@
 ---
+import OpeningHours from "./OpeningHours.astro";
 import { SITE } from "../config/site";
+import { getCatalog } from "../lib/catalog";
+
+const { hours } = await getCatalog();
 
 const year = new Date().getFullYear();
 ---
@@ -23,17 +27,12 @@ const year = new Date().getFullYear();
         </a>
       </p>
     </div>
-    <div>
-      <h2 class="text-base font-semibold">Opening hours</h2>
-      <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        {SITE.hours.map(({ days, time }) => (
-          <>
-            <dt>{days}</dt>
-            <dd>{time}</dd>
-          </>
-        ))}
-      </dl>
-    </div>
+    {hours.length > 0 && (
+      <div>
+        <h2 class="text-base font-semibold">Opening hours</h2>
+        <OpeningHours class="mt-2 gap-x-4 gap-y-1 text-sm" />
+      </div>
+    )}
   </div>
   <div class="border-t border-line">
     <div class="container-page flex flex-wrap justify-between gap-2 py-4 text-sm">
