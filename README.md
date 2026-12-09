@@ -675,7 +675,7 @@ While a reorder is saving, the move buttons use `aria-disabled` rather than `dis
 [![Storefront tests](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
 [![Storefront test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/storefront-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
 
-The public website: a home page, About us (shop photo, hours, map), Contact, and the catalogue at `/products`, `/products/<category>` and `/products/<category>/<product>`. The shop's details, photo, copy and the contact form are placeholders until the client supplies them.
+The public website: a home page, About us (shop photo, hours, map), Contact, and the catalogue at `/products`, `/products/<category>` and `/products/<category>/<product>`. The opening hours come from the CRM with the catalogue; the shop's other details, photo, copy and the contact form are placeholders until the client supplies them.
 
 ### Storefront design decisions
 
@@ -845,7 +845,8 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - **Your own account** (`/users/me`, any role): rename yourself, change your password, set or remove your recovery email (both need the current password, with a five-tries lockout, and email a notice), and sign out everywhere else. A password change also ends every other session.
   - **`POST /auth/login`** returns `{ status }`: `SIGNED_IN`, or for the maintainer `MFA_REQUIRED` / `MFA_SETUP_REQUIRED` with a short-lived pending cookie for `POST /auth/mfa/verify` (or `/setup` then `/confirm` the first time).
 - **`GET /dashboard/summary`** (any staff role) returns catalogue health for the CRM's dashboard: active and inactive counts for products and categories, the active products with no image, no description or a size without a retail price (each a full `count` plus the first 10 by name), and the 5 most recently changed products.
-- **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }], images: [{ url, alt, sortOrder }] }] }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
+- **`GET`/`PUT /shop/hours`** reads or replaces the shop's opening hours, the whole week at once (`{ days: [{ day, opens, closes }] }`, `"HH:mm"` times, both `null` when closed). Any staff role reads them; admins and editors change them.
+- **`GET /public/catalog`** returns `{ categories: [{ name, slug, sortOrder, products: [{ name, slug, description, sortOrder, variants: [{ label, unitSize, unitSizeUom, sortOrder }], images: [{ url, alt, sortOrder }] }] }], hours: [{ day, opens, closes }] }`. Only active, non-empty items appear, there are no prices or ids, and changes are additive only.
 
 ---
 
@@ -867,6 +868,7 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - products: search, filter by category and status, and page through the list (all in the URL); create with variants, then edit (details, variants, reorder) and delete
   - product images: upload with a preview, replace, alt text, remove; thumbnails and placeholders in the list
 - **Dashboard:** catalogue counts, the active products that need attention (no image, no description, missing prices) linking to each, and recently changed products.
+- **Shop details:** staff edit the opening hours in the CRM (a switch and two times per day; weekdays 9–5 and weekends 11–5 until they do); the storefront groups them ("Tuesday to Friday, 8am to 6pm") and publishes them as schema.org data for search engines.
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
 - **Storefront:** home, About us and Contact pages (placeholder details and a dummy contact form), a category drop-down in the header, the full product list with search, category filters, sorting and paging (all in the URL), a page per category, and product pages with breadcrumbs and a variant picker linked to the URL's `#hash`.
 - **Product images (API):** direct-to-Blob-Storage uploads with signed URLs, type checking from the file's bytes, processing (upright, metadata stripped, resized, re-encoded) and cleanup after commit.
