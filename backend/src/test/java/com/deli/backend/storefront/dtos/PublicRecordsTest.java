@@ -37,7 +37,7 @@ class PublicRecordsTest {
     void scannerFindsEveryPublicRecord() throws ClassNotFoundException {
         // if this drops, the scan is broken and the guard below would pass vacuously
         assertThat(publicRecords()).contains(PublicCatalog.class, PublicCategory.class, PublicProduct.class,
-                PublicVariant.class, PublicOpeningHours.class);
+                PublicVariant.class, PublicOpeningHours.class, PublicBanner.class, PublicBannerLink.class);
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.deli.backend.common.factory.product.ProductImageFactory;
 import com.deli.backend.common.factory.product.ProductFactory;
 import com.deli.backend.common.factory.product.ProductVariantFactory;
 import com.deli.backend.common.factory.shop.OpeningHoursFactory;
+import com.deli.backend.common.factory.shop.SiteBannerFactory;
 import com.deli.backend.common.factory.user.UserFactory;
 
 @Component
@@ -21,13 +22,15 @@ public class TestFixture {
     private final ProductVariantFactory productVariantFactory;
     private final ProductImageFactory productImageFactory;
     private final OpeningHoursFactory openingHoursFactory;
+    private final SiteBannerFactory siteBannerFactory;
 
     private final AccessTokenFactory accessTokenFactory;
     private final UserMfaFactory userMfaFactory;
 
     public TestFixture(UserFactory userFactory, CategoryFactory categoryFactory, ProductFactory productFactory,
             ProductVariantFactory productVariantFactory, ProductImageFactory productImageFactory,
-            OpeningHoursFactory openingHoursFactory, AccessTokenFactory accessTokenFactory,
+            OpeningHoursFactory openingHoursFactory, SiteBannerFactory siteBannerFactory,
+            AccessTokenFactory accessTokenFactory,
             UserMfaFactory userMfaFactory) {
         this.userFactory = userFactory;
         this.categoryFactory = categoryFactory;
@@ -35,6 +38,7 @@ public class TestFixture {
         this.productVariantFactory = productVariantFactory;
         this.productImageFactory = productImageFactory;
         this.openingHoursFactory = openingHoursFactory;
+        this.siteBannerFactory = siteBannerFactory;
         this.accessTokenFactory = accessTokenFactory;
         this.userMfaFactory = userMfaFactory;
     }
@@ -65,6 +69,10 @@ public class TestFixture {
 
     public OpeningHoursFactory getOpeningHoursFactory() {
         return openingHoursFactory;
+    }
+
+    public SiteBannerFactory getSiteBannerFactory() {
+        return siteBannerFactory;
     }
 
     public UserMfaFactory getUserMfaFactory() {

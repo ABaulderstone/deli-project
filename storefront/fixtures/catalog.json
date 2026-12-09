@@ -402,5 +402,14 @@
       "opens": "11:00",
       "closes": "17:00"
     }
-  ]
+  ],
+  "banner": {
+    "text": "This is an example banner",
+    "link": {
+      "type": "HOURS",
+      "slug": null
+    },
+    "startsAt": "2026-01-01T00:00:00Z",
+    "endsAt": "2099-01-01T00:00:00Z"
+  }
 }

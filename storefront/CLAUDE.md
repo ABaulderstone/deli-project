@@ -59,11 +59,13 @@ config/site.ts       # the shop's name, address, phone, email, map query: ALL PL
 layouts/BaseLayout   # <head> (title "Page · Shop", description, canonical when SITE_DOMAIN is set), skip link, header, footer
 components/          # SiteHeader (nav + category drop-down), SiteFooter, Breadcrumbs, PageIntro,
                      #   ProductCard, ProductImage (image or initial-letter placeholder), VariantPicker,
-                     #   OpeningHours (the grouped week as a <dl>), ShopJsonLd (schema.org Store, home page)
+                     #   OpeningHours (the grouped week as a <dl>), ShopJsonLd (schema.org Store, home page),
+                     #   SiteBanner (the announcement strip above the header, on every page)
 lib/                 # pure TypeScript, unit tested; safe to import from pages AND browser scripts
   catalog/           #   schema (zod), load (fetch + retry, fixture), model (derived catalogue), index (getCatalog)
   product-list.ts    #   search/filter/sort/paging for /products, URL ⇄ params
   opening-hours.ts   #   groups the week into rows ("Tuesday to Friday" · "8am to 6pm"), schema.org hours
+  banner.ts          #   the banner's href (from the catalogue), id per message, and the visibility rule
   slugify.ts         #   mirrors the backend's SlugUtils (tested against shared/slug-cases.json)
 scripts/             # browser scripts, imported from a component's <script>: site-nav, product-list,
                      #   variant-picker, contact-form
@@ -95,6 +97,13 @@ styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, head
 - Search ignores case and accents, and needs every word somewhere ("comte" finds Comté, "brie meaux" finds Brie de Meaux, "olive" also finds products in "Olives & Antipasti").
 - Pagination links are real `?page=N` URLs (middle-click works). A plain click is handled in place: it scrolls to the top of the results and focuses the first card.
 - `PAGE_SIZE` is 12. Fine for tens or a few hundred products. With thousands, render pages statically instead.
+
+### The banner
+
+- From the catalogue's `banner` (staff edit it in the CRM). `lib/banner.ts` resolves its link (a product or category page from the catalogue, or `/about#find-us` for the hours; a target not on the site drops the link, not the message) and drops one that ended before the build.
+- `SiteBanner.astro` renders it in `BaseLayout` above the header as a labelled region ("Announcement"). An **inline** script right after it (no flash) hides it outside `data-starts`/`data-ends` and when this message was dismissed (`localStorage` `deli-banner-dismissed` = the message's id, a hash of the text, so a new message shows again). So a scheduled banner appears and disappears on time between builds. It mirrors `bannerVisible`, which is unit tested; `e2e/banner.spec.ts` checks the script with `page.clock`.
+- Without JavaScript it shows if it had started at build time, with no dismiss button. A daily build (planned with the deploy workflow) removes expired banners from the HTML.
+- The fixture's banner runs 2026-01-01 to 2099-01-01 and links to the hours, so the e2e tests can move the clock either side of it.
 
 ### Variants and the `#hash`
 

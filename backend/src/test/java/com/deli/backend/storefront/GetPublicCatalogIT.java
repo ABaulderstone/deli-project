@@ -10,6 +10,9 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.junit.jupiter.api.Nested;
@@ -26,11 +29,13 @@ import com.deli.backend.common.factory.product.CategoryFactoryOptions;
 import com.deli.backend.common.factory.product.ProductImageFactoryOptions;
 import com.deli.backend.common.factory.product.ProductFactoryOptions;
 import com.deli.backend.common.factory.product.ProductVariantFactoryOptions;
+import com.deli.backend.common.factory.shop.SiteBannerFactoryOptions;
 import com.deli.backend.common.factory.user.UserFactoryOptions;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductImage;
 import com.deli.backend.product.entities.UnitOfMeasure;
+import com.deli.backend.shop.entities.BannerLinkType;
 
 import io.restassured.response.Response;
 
@@ -312,6 +317,88 @@ class GetPublicCatalogIT extends IntegrationTestSuite {
                     .then()
                     .statusCode(200)
                     .body("hours[0].opens", equalTo("08:00"));
+        }
+
+        @Test
+        void bannerOff_isNull() {
+            getTestFixture().getSiteBannerFactory().create(SiteBannerFactoryOptions.builder().enabled(false).build());
+
+            getAnonymously()
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
+                    .body("banner", nullValue());
+        }
+
+        @Test
+        void bannerOn_hasItsTextAndAProductLinkBySlug() {
+            Category cheese = category("Cheese", 0, true);
+            Product brie = product(cheese, "Brie");
+            getTestFixture().getSiteBannerFactory().create(SiteBannerFactoryOptions.builder()
+                    .text("Brie of the week").link(BannerLinkType.PRODUCT, brie.getId()).build());
+
+            String body = getAnonymously()
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
+                    .body("banner.text", equalTo("Brie of the week"))
+                    .body("banner.link.type", equalTo("PRODUCT"))
+                    .body("banner.link.slug", equalTo("brie"))
+                    .body("banner.startsAt", nullValue())
+                    .extract().asString();
+
+            assertThat(body).doesNotContain(brie.getId().toString());
+        }
+
+        @Test
+        void bannerThatHasEnded_isNull() {
+            Instant now = Instant.now();
+            getTestFixture().getSiteBannerFactory().create(SiteBannerFactoryOptions.builder()
+                    .window(now.minus(Duration.ofDays(7)), now.minus(Duration.ofMinutes(1))).build());
+
+            getAnonymously().then().statusCode(200).body("banner", nullValue());
+        }
+
+        @Test
+        void bannerStartingLater_isIncludedWithItsDates() {
+            Instant start = Instant.now().plus(Duration.ofDays(2)).truncatedTo(ChronoUnit.SECONDS);
+            getTestFixture().getSiteBannerFactory().create(SiteBannerFactoryOptions.builder()
+                    .text("Christmas hours").window(start, start.plus(Duration.ofDays(5))).build());
+
+            getAnonymously()
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
+                    .body("banner.text", equalTo("Christmas hours"))
+                    .body("banner.startsAt", equalTo(start.toString()));
+        }
+
+        @Test
+        void bannerLinkingToAnInactiveProductOrCategory_hasNoLink() {
+            Category cheese = category("Cheese", 0, true);
+            Product hidden = product(cheese, "Truffle Salt", 0, false, List.of(variant("Jar")));
+            getTestFixture().getSiteBannerFactory().create(SiteBannerFactoryOptions.builder()
+                    .link(BannerLinkType.PRODUCT, hidden.getId()).build());
+
+            getAnonymously()
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
+                    .body("banner.text", notNullValue())
+                    .body("banner.link", nullValue());
+        }
+
+        @Test
+        void bannerLinkingToTheHours_hasNoSlug() {
+            getTestFixture().getSiteBannerFactory().create(SiteBannerFactoryOptions.builder()
+                    .link(BannerLinkType.HOURS, null).build());
+
+            getAnonymously()
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/public-catalog.json"))
+                    .body("banner.link.type", equalTo("HOURS"))
+                    .body("banner.link.slug", nullValue());
         }
     }
 

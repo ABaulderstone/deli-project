@@ -1,15 +1,21 @@
+import BannerStatus from "../../features/shop/components/BannerStatus/BannerStatus";
+import EditBanner from "../../features/shop/components/EditBanner/EditBanner";
 import EditOpeningHours from "../../features/shop/components/EditOpeningHours/EditOpeningHours";
-import { useOpeningHours } from "../../features/shop/hooks/shop-hooks";
+import {
+  useBanner,
+  useOpeningHours,
+} from "../../features/shop/hooks/shop-hooks";
 import Alert from "../../ui/components/Alert/Alert";
 import Button from "../../ui/components/Button/Button";
 import PageHeader from "../../ui/components/PageHeader/PageHeader";
 import Spinner from "../../ui/components/Spinner/Spinner";
 
 /**
- * Details about the shop that appear on the website. For now just the opening hours; anyone who
- * can edit the catalogue (every staff role) can change them.
+ * What the website says about the shop: the banner and the opening hours. Each section loads and
+ * saves on its own; anyone who can edit the catalogue (every staff role) can change them.
  */
 export default function ShopDetailsPage() {
+  const banner = useBanner();
   const hours = useOpeningHours();
 
   return (
@@ -18,6 +24,38 @@ export default function ShopDetailsPage() {
         title="Shop details"
         description="What the website says about the shop."
       />
+      <section aria-labelledby="banner-heading" className="mb-8 max-w-3xl">
+        <h2 id="banner-heading" className="mb-1 text-lg font-semibold">
+          Website banner
+        </h2>
+        <p className="mb-3 text-sm">
+          A short message across the top of every page, like "Extended Christmas
+          hours" or a special.
+        </p>
+        {banner.isPending ? (
+          <Spinner label="Loading the banner" />
+        ) : banner.isError ? (
+          <div className="flex flex-col items-start gap-3">
+            <Alert variant="error" title="Couldn't load the banner">
+              {banner.error.message}
+            </Alert>
+            <Button
+              variant="secondary"
+              onClick={() => banner.refetch()}
+              disabled={banner.isFetching}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <BannerStatus banner={banner.data} />
+            <div className="border-line bg-surface rounded-xl border p-4">
+              <EditBanner banner={banner.data} />
+            </div>
+          </div>
+        )}
+      </section>
       <section aria-labelledby="hours-heading" className="max-w-3xl">
         <h2 id="hours-heading" className="mb-1 text-lg font-semibold">
           Opening hours

@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import SiteBanner from "../components/SiteBanner.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { SITE } from "../config/site";
@@ -43,6 +44,7 @@ const canonical = Astro.site
     >
       Skip to content
     </a>
+    <SiteBanner />
     <SiteHeader />
     <main id="main-content" tabindex="-1" class="flex-1 focus:outline-none">
       <slot />

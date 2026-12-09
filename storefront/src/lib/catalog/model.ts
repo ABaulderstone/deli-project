@@ -1,3 +1,4 @@
+import { siteBanner, type SiteBanner } from "../banner";
 import {
   hoursRows,
   openingHoursSpecification,
@@ -55,6 +56,8 @@ export interface Catalog {
   hours: HoursRow[];
   /** The open days for the shop's JSON-LD. */
   hoursSpecification: OpeningHoursSpecification[];
+  /** The banner across the top of every page, or null. */
+  banner: SiteBanner | null;
 }
 
 export const PRODUCTS_HREF = "/products";
@@ -66,7 +69,11 @@ export const productHref = (categorySlug: string, productSlug: string) =>
 const bySortOrder = <T extends { sortOrder: number }>(items: T[]) =>
   [...items].sort((a, b) => a.sortOrder - b.sortOrder);
 
-export function buildCatalog(source: PublicCatalog): Catalog {
+/** `now` is the build's time, for leaving out a banner that has already ended. */
+export function buildCatalog(
+  source: PublicCatalog,
+  now: Date = new Date(),
+): Catalog {
   let position = 0;
   // the API sends display order already; categories and products keep it as sent
   const categories = source.categories.map((category): Category => {
@@ -96,11 +103,20 @@ export function buildCatalog(source: PublicCatalog): Catalog {
     });
     return { ...ref, products };
   });
+  const products = categories.flatMap((category) => category.products);
   return {
     categories,
-    products: categories.flatMap((category) => category.products),
+    products,
     hours: hoursRows(source.hours),
     hoursSpecification: openingHoursSpecification(source.hours),
+    banner: siteBanner(
+      source.banner,
+      {
+        productHref: (slug) => products.find((p) => p.slug === slug)?.href,
+        categoryHref: (slug) => categories.find((c) => c.slug === slug)?.href,
+      },
+      now,
+    ),
   };
 }
 

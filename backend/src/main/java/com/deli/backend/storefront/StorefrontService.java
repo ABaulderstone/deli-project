@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.deli.backend.common.utils.Decimals;
 import com.deli.backend.shop.OpeningHoursService;
 import com.deli.backend.shop.OpeningTimes;
+import com.deli.backend.shop.SiteBannerService;
 import com.deli.backend.storefront.dtos.PublicCatalog;
 import com.deli.backend.storage.ImageStorage;
 import com.deli.backend.storefront.dtos.PublicCategory;
@@ -26,12 +27,14 @@ public class StorefrontService {
     private final StorefrontRepository repo;
     private final ImageStorage imageStorage;
     private final OpeningHoursService openingHoursService;
+    private final SiteBannerService siteBannerService;
 
     public StorefrontService(StorefrontRepository repo, ImageStorage imageStorage,
-            OpeningHoursService openingHoursService) {
+            OpeningHoursService openingHoursService, SiteBannerService siteBannerService) {
         this.repo = repo;
         this.imageStorage = imageStorage;
         this.openingHoursService = openingHoursService;
+        this.siteBannerService = siteBannerService;
     }
 
     /**
@@ -47,7 +50,8 @@ public class StorefrontService {
                     .variants.add(new PublicVariant(row.variantLabel(), Decimals.toApiString(row.unitSize()),
                             row.unitSizeUom(), row.variantSortOrder()));
         }
-        return new PublicCatalog(categories.values().stream().map(CategoryBuilder::build).toList(), hours());
+        return new PublicCatalog(categories.values().stream().map(CategoryBuilder::build).toList(), hours(),
+                siteBannerService.published().orElse(null));
     }
 
     /** The shop's week, Monday first (the default week until staff save their own). */

@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Site banner (GET/PUT /shop/banner), staff only.",
+  "type": "object",
+  "required": ["enabled", "text", "link", "startsAt", "endsAt"],
+  "properties": {
+    "enabled": { "type": "boolean" },
+    "text": { "type": ["string", "null"], "minLength": 1, "maxLength": 120 },
+    "link": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["type", "id", "name"],
+          "properties": {
+            "type": { "enum": ["PRODUCT", "CATEGORY", "HOURS"] },
+            "id": { "type": ["string", "null"], "format": "uuid" },
+            "name": { "type": ["string", "null"] }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "startsAt": { "type": ["string", "null"], "format": "date-time" },
+    "endsAt": { "type": ["string", "null"], "format": "date-time" }
+  },
+  "additionalProperties": false
+}
