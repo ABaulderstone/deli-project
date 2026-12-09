@@ -35,7 +35,7 @@ Config: copy `.env.example` to `.env`. Every variable is **build-time only** (no
 - The response is **validated with zod** (`lib/catalog/schema.ts`). A contract change fails the build instead of rendering a broken page. Objects aren't strict (the API's changes are additive), and unknown fields are **dropped**, so nothing the site doesn't know about (a price added by mistake) can reach a page.
 - `buildCatalog` (`lib/catalog/model.ts`) turns the response into what pages use: hrefs, variant slugs, readable sizes ("1.5 kg", "Pack of 4"), the first image, a flat product list with a `position` (display order). **Pages never read the raw response.**
 - The published site only changes when it's rebuilt. A rebuild trigger (deploy hook or a CRM "Publish" button) isn't built yet.
-- `fixtures/catalog.json` is a real dev response (so `npm run build:fixture` demos the whole site with no API) with the **shop's real opening hours** set by hand (Mon, Tue and Sun closed; Wed–Fri 9–6; Sat 9–1; regenerating takes whatever hours the dev API has, so set them back), minus smoke-test leftovers, with images swapped for inline SVG `data:` URIs so the fixture build needs no network. Regenerate it with `scripts/make-fixture.py` (see its docstring). **The e2e tests depend on its contents** (16 products, 5 categories, Brie's two options…).
+- `fixtures/catalog.json` is a real dev response (so `npm run build:fixture` demos the whole site with no API) with the API's default week (the shop's real hours: Mon, Tue and Sun closed; Wed–Fri 9–6; Sat 9–1), minus smoke-test leftovers, with images swapped for inline SVG `data:` URIs so the fixture build needs no network. Regenerate it with `scripts/make-fixture.py` (see its docstring). **The e2e tests depend on its contents** (16 products, 5 categories, Brie's two options…).
 
 ## Routes (`src/pages/`)
 
@@ -86,7 +86,7 @@ styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, head
   - status text uses `role="status"`; form errors set `aria-invalid` and `aria-describedby`
 - **Decimals stay strings** (`trimDecimal`, `formatUnitSize`). Never `parseFloat`.
 - **No prices anywhere.** The API doesn't send them to `/public/**`, and the zod schema would drop them if it did. If the client starts publishing retail prices: add `price` to the API's `PublicVariant` (additive), then to `publicVariantSchema` and `Variant`, and show it in `VariantPicker`'s per-variant panel. Wholesale never goes public.
-- **The shop's details live only in `config/site.ts`**, except the **opening hours**, which staff edit in the CRM and arrive with the catalogue (`getCatalog().hours`, already grouped by `lib/opening-hours.ts`). Don't repeat the address or hours in a page: use `SITE` and the `OpeningHours` component. The API always sends seven days (a default week, weekdays 9–5 and weekends 11–5, until staff save their own); if `hours` were ever empty, every placement would leave them out, heading included.
+- **The shop's details live only in `config/site.ts`**, except the **opening hours**, which staff edit in the CRM and arrive with the catalogue (`getCatalog().hours`, already grouped by `lib/opening-hours.ts`). Don't repeat the address or hours in a page: use `SITE` and the `OpeningHours` component. The API always sends seven days (a default week, the shop's standard hours, until staff save their own); if `hours` were ever empty, every placement would leave them out, heading included.
 
 ### The `/products` list
 

@@ -46,12 +46,15 @@ class GetShopHoursIT extends IntegrationTestSuite {
                     .body(matchesJsonSchemaInClasspath("schemas/opening-hours.json"))
                     .body("days", hasSize(7))
                     .body("days[0].day", equalTo("MONDAY"))
-                    .body("days[0].opens", equalTo("09:00"))
-                    .body("days[4].closes", equalTo("17:00"))
-                    .body("days[5].opens", equalTo("11:00"))
+                    .body("days[0].opens", nullValue())
+                    .body("days[0].closes", nullValue())
+                    .body("days[2].opens", equalTo("09:00"))
+                    .body("days[4].closes", equalTo("18:00"))
+                    .body("days[5].opens", equalTo("09:00"))
+                    .body("days[5].closes", equalTo("13:00"))
                     .body("days[6].day", equalTo("SUNDAY"))
-                    .body("days[6].opens", equalTo("11:00"))
-                    .body("days[6].closes", equalTo("17:00"));
+                    .body("days[6].opens", nullValue())
+                    .body("days[6].closes", nullValue());
         }
 
         @Test

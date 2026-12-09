@@ -6,8 +6,8 @@
  * photos (public/images/shop-front.svg is a placeholder), and wording for the tagline and
  * description, which are ours for now. The site's domain is not here on purpose: it comes from
  * SITE_DOMAIN at build time. Opening hours aren't here either: staff edit them in the CRM and
- * they arrive with the catalogue (`getCatalog().hours`; the API's default week, weekdays 9–5 and
- * weekends 11–5, until they do).
+ * they arrive with the catalogue (`getCatalog().hours`; the API's default week, the shop's standard
+ * hours, until they do).
  */
 
 interface SiteConfig {
