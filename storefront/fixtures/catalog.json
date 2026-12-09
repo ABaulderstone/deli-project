@@ -404,7 +404,7 @@
     }
   ],
   "banner": {
-    "text": "Extended Christmas hours: open until 7pm from 18 December",
+    "text": "This is an example banner",
     "link": {
       "type": "HOURS",
       "slug": null

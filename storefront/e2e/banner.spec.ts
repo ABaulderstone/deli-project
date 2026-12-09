@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // The fixture's banner runs from 2026-01-01 to 2099-01-01 and links to the opening hours.
-const TEXT = "Extended Christmas hours: open until 7pm from 18 December";
+const TEXT = "This is an example banner";
 const banner = (page: import("@playwright/test").Page) =>
   page.getByRole("region", { name: "Announcement" });
 
