@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("the home page links to every category", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page).toHaveTitle(/^The Deli · /);
+  await expect(page).toHaveTitle(/^European Grocery Market · /);
   const categories = page.getByRole("region", { name: "Shop by category" });
   await expect(categories.getByRole("heading", { level: 3 })).toHaveText([
     "Cheese",
@@ -27,14 +27,18 @@ test("the about page has the address, opening hours and a map", async ({
     page.getByRole("img", { name: "The front of the shop" }),
   ).toBeVisible();
   const findUs = page.getByRole("region", { name: "Find us" });
-  // the fixture's hours (the API's default week), grouped where days match
+  // the fixture's hours (the shop's week), grouped where neighbouring days match
   await expect(findUs.getByRole("term")).toHaveText([
-    "Monday to Friday",
-    "Saturday and Sunday",
+    "Monday and Tuesday",
+    "Wednesday to Friday",
+    "Saturday",
+    "Sunday",
   ]);
   await expect(findUs.getByRole("definition")).toHaveText([
-    "9am to 5pm",
-    "11am to 5pm",
+    "Closed",
+    "9am to 6pm",
+    "9am to 1pm",
+    "Closed",
   ]);
   await expect(findUs.locator("iframe")).toHaveAttribute(
     "src",
@@ -55,7 +59,9 @@ test("every page's footer has the opening hours", async ({ page }) => {
   await expect(
     footer.getByRole("heading", { name: "Opening hours" }),
   ).toBeVisible();
-  await expect(footer.getByRole("term").first()).toHaveText("Monday to Friday");
+  await expect(footer.getByRole("term").first()).toHaveText(
+    "Monday and Tuesday",
+  );
 });
 
 test("the home page describes the shop and its hours for search engines", async ({
@@ -72,22 +78,24 @@ test("the home page describes the shop and its hours for search engines", async 
     {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: [
-        "https://schema.org/Monday",
-        "https://schema.org/Tuesday",
         "https://schema.org/Wednesday",
         "https://schema.org/Thursday",
         "https://schema.org/Friday",
       ],
       opens: "09:00",
-      closes: "17:00",
+      closes: "18:00",
     },
     {
       "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["https://schema.org/Saturday", "https://schema.org/Sunday"],
-      opens: "11:00",
-      closes: "17:00",
+      dayOfWeek: ["https://schema.org/Saturday"],
+      opens: "09:00",
+      closes: "13:00",
     },
   ]);
+  expect(shop.address).toMatchObject({
+    addressLocality: "North Plympton",
+    addressCountry: "AU",
+  });
 });
 
 test.describe("the contact form", () => {

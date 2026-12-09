@@ -129,17 +129,21 @@ const ENQUIRY_TYPES = [
 
       <aside class="space-y-6" aria-label="Other ways to reach us">
         <div>
-          <h2 class="text-lg font-semibold">Call or email</h2>
+          <h2 class="text-lg font-semibold">
+            {SITE.email ? "Call or email" : "Call us"}
+          </h2>
           <p class="mt-1">
             <a class="link" href={SITE.phone.href}>
               {SITE.phone.display}
             </a>
           </p>
-          <p>
-            <a class="link" href={`mailto:${SITE.email}`}>
-              {SITE.email}
-            </a>
-          </p>
+          {SITE.email && (
+            <p>
+              <a class="link" href={`mailto:${SITE.email}`}>
+                {SITE.email}
+              </a>
+            </p>
+          )}
         </div>
         <div>
           <h2 class="text-lg font-semibold">Visit</h2>

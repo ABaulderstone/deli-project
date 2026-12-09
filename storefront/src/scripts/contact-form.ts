@@ -64,6 +64,8 @@ export function initContactForm() {
       "rounded-lg border border-olive/30 bg-olive/10 px-4 py-3 text-heading";
     status.textContent =
       `Thanks! This form isn't connected yet, so your message hasn't been sent. ` +
-      `Please email ${SITE.email} or call ${SITE.phone.display}.`;
+      (SITE.email
+        ? `Please email ${SITE.email} or call ${SITE.phone.display}.`
+        : `Please call us on ${SITE.phone.display}.`);
   });
 }

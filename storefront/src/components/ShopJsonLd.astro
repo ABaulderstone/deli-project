@@ -15,11 +15,16 @@ const jsonLd = {
   description: SITE.description,
   ...(Astro.site && { url: Astro.site.toString() }),
   telephone: SITE.phone.href.replace(/^tel:/, ""),
-  email: SITE.email,
+  ...(SITE.email && { email: SITE.email }),
   address: {
     "@type": "PostalAddress",
-    streetAddress: SITE.address.lines.join(", "),
+    streetAddress: SITE.address.street,
+    addressLocality: SITE.address.locality,
+    addressRegion: SITE.address.region,
+    postalCode: SITE.address.postcode,
+    addressCountry: SITE.address.country,
   },
+  geo: { "@type": "GeoCoordinates", ...SITE.address.geo },
   ...(hoursSpecification.length > 0 && {
     openingHoursSpecification: hoursSpecification,
   }),
