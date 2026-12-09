@@ -35,6 +35,7 @@ const catalog = {
     },
   ],
   hours: [{ day: "MONDAY", opens: "08:00", closes: "18:00" }],
+  banner: null,
 };
 
 const json = (body: unknown, status = 200) =>

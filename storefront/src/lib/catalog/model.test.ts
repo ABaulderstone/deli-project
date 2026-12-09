@@ -73,6 +73,12 @@ const source: PublicCatalog = {
     { day: "SATURDAY", opens: "09:00", closes: "13:00" },
     { day: "SUNDAY", opens: null, closes: null },
   ],
+  banner: {
+    text: "Brie of the week",
+    link: { type: "PRODUCT", slug: "brie" },
+    startsAt: null,
+    endsAt: null,
+  },
 };
 
 describe("buildCatalog", () => {
@@ -89,6 +95,14 @@ describe("buildCatalog", () => {
       "08:00",
       "09:00",
     ]);
+  });
+
+  it("links the banner to the product's page", () => {
+    expect(catalog.banner).toMatchObject({
+      text: "Brie of the week",
+      href: "/products/cheese/brie",
+      startedAtBuild: true,
+    });
   });
 
   it("has no hours rows when the hours haven't been set", () => {

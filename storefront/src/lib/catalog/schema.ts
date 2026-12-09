@@ -69,10 +69,24 @@ export const publicOpeningHoursSchema = z.object({
   closes: time.nullable(),
 });
 
+export const bannerLinkTypeSchema = z.enum(["PRODUCT", "CATEGORY", "HOURS"]);
+
+/** The site banner while it's on and hasn't ended; times are ISO instants, either may be null. */
+export const publicBannerSchema = z.object({
+  text: z.string().min(1),
+  // PRODUCT/CATEGORY carry that page's slug; HOURS has none
+  link: z
+    .object({ type: bannerLinkTypeSchema, slug: z.string().min(1).nullable() })
+    .nullable(),
+  startsAt: z.iso.datetime({ offset: true }).nullable(),
+  endsAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
 export const publicCatalogSchema = z.object({
   categories: z.array(publicCategorySchema),
   // the week, Monday first: seven days (the API's default week until staff save their own)
   hours: z.array(publicOpeningHoursSchema).max(7),
+  banner: publicBannerSchema.nullable(),
 });
 
 export type UnitOfMeasure = z.infer<typeof unitOfMeasureSchema>;
@@ -82,4 +96,5 @@ export type PublicProduct = z.infer<typeof publicProductSchema>;
 export type PublicCategory = z.infer<typeof publicCategorySchema>;
 export type DayOfWeek = z.infer<typeof dayOfWeekSchema>;
 export type PublicOpeningHours = z.infer<typeof publicOpeningHoursSchema>;
+export type PublicBanner = z.infer<typeof publicBannerSchema>;
 export type PublicCatalog = z.infer<typeof publicCatalogSchema>;

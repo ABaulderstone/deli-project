@@ -1,0 +1,87 @@
+---
+/**
+ * The banner across the top of every page ("Extended Christmas hours"), from the catalogue.
+ *
+ * Built into the HTML, then an inline script (it runs as soon as the banner is parsed, so nothing
+ * flashes) hides it outside its dates or once this message has been dismissed. That keeps a
+ * scheduled banner on time between builds. Without JavaScript it shows if it had started when the
+ * site was built, and can't be dismissed. The visibility rule is `bannerVisible` in
+ * `lib/banner.ts`; the script repeats it because inline scripts can't import.
+ */
+import { getCatalog } from "../lib/catalog";
+
+const { banner } = await getCatalog();
+---
+
+{banner && (
+  <section
+    id="site-banner"
+    aria-label="Announcement"
+    class="bg-accent text-white"
+    data-banner-id={banner.id}
+    data-starts={banner.startsAt ?? ""}
+    data-ends={banner.endsAt ?? ""}
+    hidden={!banner.startedAtBuild}
+  >
+    <div class="container-page flex items-center gap-3 py-2 text-sm">
+      <p class="flex-1 text-center font-medium">
+        {banner.href ? (
+          <a
+            href={banner.href}
+            class="underline decoration-white/50 underline-offset-2 hover:decoration-white"
+          >
+            {banner.text}
+          </a>
+        ) : (
+          banner.text
+        )}
+      </p>
+      <button
+        type="button"
+        data-banner-dismiss
+        hidden
+        class="-my-1 rounded-full px-2 py-1 leading-none hover:bg-white/15"
+        aria-label="Dismiss this announcement"
+      >
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+  </section>
+)}
+{banner && <script is:inline>
+  (() => {
+    const KEY = "deli-banner-dismissed";
+    const el = document.getElementById("site-banner");
+    if (!el) return;
+    const read = () => {
+      try {
+        return localStorage.getItem(KEY);
+      } catch {
+        return null; // storage blocked: the banner just can't stay dismissed
+      }
+    };
+    const starts = el.dataset.starts
+      ? Date.parse(el.dataset.starts)
+      : -Infinity;
+    const ends = el.dataset.ends ? Date.parse(el.dataset.ends) : Infinity;
+    const now = Date.now();
+    el.hidden = !(
+      now >= starts &&
+      now < ends &&
+      read() !== el.dataset.bannerId
+    );
+
+    const button = el.querySelector("[data-banner-dismiss]");
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      el.hidden = true;
+      try {
+        localStorage.setItem(KEY, el.dataset.bannerId);
+      } catch {
+        // storage blocked: hidden for this page only
+      }
+      // the button is gone, so move focus somewhere sensible
+      document.getElementById("main-content")?.focus();
+    });
+  })();
+</script>}
