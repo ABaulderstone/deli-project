@@ -59,7 +59,8 @@ fi
 echo
 echo "Dev data wiped."
 if [[ "$api_running" == true ]]; then
-  echo "The API is still running against the empty database: stop it and 'make run' again to reseed."
+  echo "The API is still running against the empty database: restart it to reseed ('make run' again,"
+  echo "or 'docker compose restart backend' if it runs in Docker)."
 else
-  echo "'make run' re-applies the migrations and reseeds the users and the sample catalog."
+  echo "Starting the API ('make run' or 'docker compose up') re-applies the migrations and reseeds."
 fi

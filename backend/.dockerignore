@@ -1,0 +1,14 @@
+# Only .mvn/, mvnw, pom.xml and src/ go into the image (see Dockerfile)
+target/
+.env
+.env.*
+!.env.example
+.git
+.vscode
+.metals
+.idea
+*.iml
+HELP.md
+scripts/
+docker-compose.yml
+Makefile

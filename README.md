@@ -31,6 +31,17 @@ A catalogue management system for a delicatessen: a **Spring Boot API**, a **Rea
 | Java | 21 | the API (the Maven wrapper is included) |
 | Node | 24 | the CRM and the storefront |
 
+### Quick start: everything in Docker
+
+Only Docker is needed. From the repo root:
+
+```bash
+cp backend/.env.example backend/.env   # fill in DB_PASSWORD, DB_NAME, DB_NAME_TEST and JWT_SECRET (32+ bytes)
+docker compose up                      # API :8080, CRM :5173, storefront :4321, Mailpit :8025
+```
+
+`compose.yaml` adds the three apps to the infrastructure in `backend/docker-compose.yml`, so it shares containers and data with `make up`. The first start takes a few minutes (Maven, the dependencies and both `npm ci` installs are cached in volumes afterwards). The CRM and the storefront reload on save; the API doesn't, so run `docker compose restart backend` after a backend change. To run one app natively instead (e.g. the API from an IDE), `docker compose stop <service>` and follow its step below. The seeded data is described in step 1.
+
 ### 1. Start the API
 
 ```bash
@@ -122,7 +133,7 @@ It signs in as the dev editor, runs the same three steps and prints the publishe
 
 **Where the files end up**
 
-Everything lives in the `deli-azurite` container, stored in the Docker volume `backend_azurite_data`, under Azurite's development account `devstoreaccount1`:
+Everything lives in the `deli-azurite` container, stored in the Docker volume `deli_azurite_data`, under Azurite's development account `devstoreaccount1`:
 
 | Container | Access | What's in it | Named | Removed when |
 |-----------|--------|--------------|-------|--------------|
