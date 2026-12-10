@@ -27,9 +27,9 @@ A catalogue management system for a delicatessen: a **Spring Boot API**, a **Rea
 
 | Tool | Version | For |
 |------|---------|-----|
-| Docker (with Compose) | recent | SQL Server, Azurite (Blob Storage emulator) and Mailpit containers |
-| Java | 21 | the API (the Maven wrapper is included) |
-| Node | 24 | the CRM and the storefront |
+| Docker (with Compose) | recent | everything, with the quick start below; otherwise SQL Server, Azurite (Blob Storage emulator) and Mailpit |
+| Java | 21 | only to run the API natively (the Maven wrapper is included) |
+| Node | 24 | only to run the CRM or the storefront natively, and for their tests |
 
 ### Quick start: everything in Docker
 
@@ -41,6 +41,8 @@ docker compose up                      # API :8080, CRM :5173, storefront :4321,
 ```
 
 `compose.yaml` adds the three apps to the infrastructure in `backend/docker-compose.yml`, so it shares containers and data with `make up`. The first start takes a few minutes (Maven, the dependencies and both `npm ci` installs are cached in volumes afterwards). The CRM and the storefront reload on save; the API doesn't, so run `docker compose restart backend` after a backend change. To run one app natively instead (e.g. the API from an IDE), `docker compose stop <service>` and follow its step below. The seeded data is described in step 1.
+
+Steps 1–3 run each app natively instead, which suits working on one of them.
 
 ### 1. Start the API
 
@@ -97,6 +99,8 @@ The storefront is static: it shows the catalogue as it was when the site was las
 | 3 | `storefront/` | `npm run build` | builds the site from the API into `dist/` |
 | 4 | `storefront/` | `npm run preview` | the built site on :4321. Leave it running: it serves each new build as soon as it's written |
 
+With the Docker stack running, terminals 1 and 2 are already covered. Run `docker compose stop storefront` to free port 4321, then use terminals 3 and 4 (these need Node).
+
 **Run through it**
 1. Open http://localhost:4321/products/cheese. It lists the seeded cheeses.
 2. In the CRM (http://localhost:5173), sign in as `editor@deli.dev` (`Dev-password-123!`), open **Products → Add product**, and create one in **Cheese**, e.g. "Manchego" with two variants, "250 g" (250 G) and "Whole wheel" (3 KG). Optionally upload an image on the next page.
@@ -113,16 +117,16 @@ The storefront is static: it shows the catalogue as it was when the site was las
 
 ### 5. Trying image uploads
 
-Images need nothing extra: `make up` already started **Azurite**, the local stand-in for Azure Blob Storage, and the API prepares it on startup (its two containers, plus a CORS rule that lets the CRM on `:5173` upload to it).
+Images need nothing extra: `make up` (or `docker compose up`) already started **Azurite**, the local stand-in for Azure Blob Storage, and the API prepares it on startup (its two containers, plus a CORS rule that lets the CRM on `:5173` upload to it).
 
 **In the CRM**
-1. With the API (`make run`) and the CRM (`npm run dev`) running, sign in as `editor@deli.dev`.
+1. With the API and the CRM running (natively or in Docker), sign in as `editor@deli.dev`.
 2. Open **Products**, pick a product, and in its **Image** section choose **Upload image**.
 3. Choose a JPEG, PNG or WebP (up to 20 MB). A preview appears straight away. It's made in the browser, so nothing has been sent yet. Optionally add alt text, then press **Upload image**.
 4. The button shows **Uploading…** (the browser sends the file straight to Azurite) and then **Processing…** (the API turns it upright, strips its metadata, resizes it to at most 2400 px and re-encodes it). The processed image replaces the placeholder, and **Open full size** opens it in a new tab.
 5. Back on **Products**, the list shows it as a thumbnail. Products without an image show a placeholder.
 
-**From the terminal**, without the CRM (`backend/`, with `make run` going):
+**From the terminal**, without the CRM (`backend/`, with the API running):
 
 ```bash
 make upload-image                                   # lists products and their ids
@@ -152,10 +156,10 @@ sips -g pixelWidth -g pixelHeight processed.jpg   # longest side at most 2400
 exiftool processed.jpg                            # if installed: no GPS, camera or EXIF fields
 ```
 
-**Starting over:** `make wipe-dev` (from `backend/`) wipes everything: the dev database, every Azurite blob and Mailpit's emails. Restart `make run` and it migrates and reseeds, sample images included. (`make db-clear-dev` deletes only the database rows and leaves the files behind as harmless orphans.)
+**Starting over:** `make wipe-dev` (from `backend/`) wipes everything: the dev database, every Azurite blob and Mailpit's emails. Restart the API (`make run`, or `docker compose restart backend`) and it migrates and reseeds, sample images included. (`make db-clear-dev` deletes only the database rows and leaves the files behind as harmless orphans.)
 
 **If something goes wrong**
-- **"Couldn't reach image storage"** in the CRM: Azurite isn't running (`make up`), or the CRM isn't on `http://localhost:5173`, the only origin the dev CORS rule allows.
+- **"Couldn't reach image storage"** in the CRM: Azurite isn't running (`make up` or `docker compose up`), or the CRM isn't on `http://localhost:5173`, the only origin the dev CORS rule allows.
 - **The API won't start** and says "Could not set up Blob Storage … Is Azurite running?": run `make up`.
 - **A 400 explaining the problem** (wrong type, too big, over 25 megapixels): the API's checks, shown in the upload dialog. iPhone HEIC photos aren't accepted. Set the camera to *Most Compatible*, or export as JPEG.
 
@@ -163,6 +167,10 @@ exiftool processed.jpg                            # if installed: no GPS, camera
 
 | Where | Command | Does |
 |-------|---------|------|
+| root | `docker compose up` / `down` | start or stop the whole dev stack (data is kept in volumes) |
+| root | `docker compose restart backend` | recompile and restart the API in Docker (it doesn't hot-reload) |
+| root | `docker compose logs -f <service>` | follow one service's logs: `backend`, `crm`, `storefront`, `mssql`, … |
+| `backend/` | `make image` | build the production container image (`deli-api`) |
 | `backend/` | `make test` | unit + integration tests against the SQL Server container |
 | `backend/` | `make test-unit` | unit tests only, no infrastructure needed |
 | `backend/` | `make wipe-dev` | wipe all dev data (database, Azurite blobs, Mailpit), e.g. after the smoke tests; restart `make run` to reseed. `npm run smoke:wipe` in `crm/` does the same |
@@ -210,7 +218,8 @@ Production is planned on Azure: the API on Container Apps (scaling to zero) with
 | Errors | RFC 9457 problem details everywhere | `ApiError` parsed from problem details, mapped onto form fields | a failed or malformed catalogue fails the build |
 | Styling | n/a | Tailwind CSS 4, Font Awesome, an in-house UI kit | Tailwind CSS 4 |
 | Testing | JUnit 5, Mockito, AssertJ, RestAssured with JSON Schema validation | Vitest 5 + Testing Library, Playwright 1.65, Storybook 10 | Vitest 5, Playwright 1.65 against the built site |
-| CI | GitHub Actions: SQL Server and Mailpit containers, `mvn verify` | GitHub Actions: lint, Prettier, type-check + build, Vitest, Playwright, Storybook build | GitHub Actions: lint, Prettier, `astro check` + build from a fixture, Vitest, Playwright |
+| Packaging | a Docker image: layered jar on a JRE 21 base, non-root | static files | static files |
+| CI | GitHub Actions: SQL Server, Azurite and Mailpit containers, `mvn verify`; builds the image and checks it starts | GitHub Actions: lint, Prettier, type-check + build, Vitest, Playwright, Storybook build | GitHub Actions: lint, Prettier, `astro check` + build from a fixture, Vitest, Playwright |
 
 ### Repository layout
 
@@ -219,6 +228,8 @@ backend/   the API (Spring Boot)                       → backend/CLAUDE.md for
 crm/       the staff CRM (React)                       → crm/CLAUDE.md for conventions
 storefront/ the public website (Astro, static)         → storefront/CLAUDE.md for conventions
 shared/    test data the apps check themselves against (e.g. slug-cases.json)
+compose.yaml  the whole dev stack in Docker (includes backend/docker-compose.yml for the infrastructure)
+docker/    the dev containers' helper script (installs node_modules when the lockfile changes)
 .github/   CI workflows and the test-badge script
 ```
 
@@ -234,7 +245,7 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 ### Backend design decisions
 
 **Structure**
-- **Feature packages** (`auth`, `user`, `product`, `storefront`, `dashboard`), each with its controller, service and repository at the root, `dtos/` for request and response records, and `entities/` for JPA entities. Cross-cutting code lives in `common`, `config` and `storage` (Blob Storage).
+- **Feature packages** (`auth`, `user`, `product`, `shop`, `storefront`, `dashboard`), each with its controller, service and repository at the root, `dtos/` for request and response records, and `entities/` for JPA entities. Cross-cutting code lives in `common`, `config` and `storage` (Blob Storage).
 - **Records at the edges.** Requests are validated, normalising records (`TextNormalizer.clean` in the compact constructor, `toEntity` to map). Responses are records built with `from(entity)`. Controllers never return entities, so fields like a password hash can't leak and the API shape isn't tied to the schema.
 - **Constructor injection only**, and `@Transactional` on every writing service method.
 
@@ -263,6 +274,11 @@ Each app has its own CI workflow, triggered only by changes to that app (or to `
 - **Refresh token rotation with reuse detection**; see [key code](#refresh-token-rotation-and-reuse-detection).
 - **No default profile.** The app refuses to start unless exactly one of `dev`, `test` or `prod` is active, so a production container that forgot `SPRING_PROFILES_ACTIVE=prod` fails loudly instead of quietly running with dev's seeded passwords and fixed two-factor code.
 - **Configuration per environment.** Production derives every domain-specific setting (CORS origin, CSRF cookie domain, reset link, sender address, problem `type` base URI) from one required `SITE_DOMAIN` variable and fails at startup without it. A unit test resolves the production config against fake environment variables.
+- **A way in, with or without email.** A fresh production database has no accounts and no sign-up. One environment variable creates the maintainer as an invited account and emails the link to choose a password. Staging, which runs the same `prod` profile, can instead seed one account per role from a secret password, so it works before email is set up. That seeder is off unless explicitly enabled, refuses a weak password before creating anything, and a test fails if its off-by-default condition is removed.
+
+**Packaging**
+- **A small, non-root production image.** A multi-stage Dockerfile compiles the jar, splits it into Spring Boot's layers (dependencies first, application code last, so a code change only replaces the last layer) and runs it on a JRE 21 base as an unprivileged user. It also raises the JVM's heap limit, whose default (25% of the container's memory) is too small for decoding phone photos. CI builds the image on every backend PR and checks it starts.
+- **The whole dev stack in one command.** `docker compose up` runs the infrastructure plus the API, the CRM and the storefront in dev mode, with the browser using exactly the same URLs as native dev. The one wrinkle is image storage: the API puts Azurite's address (`127.0.0.1:10000`) into image and upload URLs that the browser opens, so inside the API's container a small `socat` forwarder makes that same address reach Azurite. In production both sides use the storage account's public hostname, so nothing like this is needed.
 
 **Data**
 - **Flyway owns the schema**; Hibernate only validates it. CHECK constraints back enums (units of measure, token revocation reasons), so bad values can't reach the database by any route.
@@ -338,7 +354,10 @@ private void rejectRevoked(RefreshToken token, Instant now) {
         throw new InvalidTokenException("Refresh token was just used");
     }
     if (reason == RevocationReason.LOGOUT || reason == RevocationReason.PASSWORD_RESET
-            || reason == RevocationReason.REUSE) {
+            || reason == RevocationReason.REUSE || reason == RevocationReason.DEACTIVATED
+            || reason == RevocationReason.PASSWORD_CHANGED
+            || reason == RevocationReason.SIGNED_OUT_ELSEWHERE) {
+        // the session already ended deliberately: nothing left to protect by revoking again
         throw new InvalidTokenException("Refresh token has been revoked");
     }
     // an old rotated token is being replayed: end every session for this user
@@ -359,7 +378,7 @@ int revokeIfActive(@Param("id") UUID id, @Param("revokedAt") Instant revokedAt,
 </details>
 
 Points worth noting:
-- **Every revocation records why** (`ROTATED`, `LOGOUT`, `PASSWORD_RESET`, `REUSE`, fixed by a CHECK constraint). That is what lets logout and password reset end a session without a later stray refresh being misread as theft.
+- **Every revocation records why** (`ROTATED`, `LOGOUT`, `PASSWORD_RESET`, `REUSE`, `DEACTIVATED`, `PASSWORD_CHANGED`, `SIGNED_OUT_ELSEWHERE`, fixed by a CHECK constraint). That is what lets logout, a password change or a deactivation end a session without a later stray refresh being misread as theft. A new reason needs a migration and a place in that "already ended" list, or presenting such a token would count as theft.
 - `dontRollbackOn` keeps the "revoke everything" write when the reuse exception is thrown.
 - **Logout** revokes only the refresh token in the caller's cookie (this device), works with an expired access token, and always returns 200 and clears the cookies.
 
@@ -368,13 +387,27 @@ Points worth noting:
 ```java
 .authorizeHttpRequests(auth -> auth
         .requestMatchers("/auth/login", "/auth/forgot-password", "/auth/reset-password",
-                "/auth/refresh", "/auth/logout").permitAll()
+                "/auth/confirm-recovery-email", "/auth/refresh", "/auth/logout").permitAll()
+        // the maintainer's second sign-in step: guarded by the mfa_pending cookie, not a session
+        .requestMatchers(HttpMethod.POST, "/auth/mfa/setup", "/auth/mfa/confirm", "/auth/mfa/verify")
+        .permitAll()
         .requestMatchers(HttpMethod.GET, "/auth/csrf").permitAll()
         // anonymous storefront data: GET only, so a write added under /public can't be anonymous
         .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
         .requestMatchers("/error").permitAll()
-        // everything else needs a staff role; being authenticated isn't enough
-        .anyRequest().hasAnyRole("ADMIN", "EDITOR"))
+        // everything else needs a staff role; being authenticated isn't enough. EDITOR is the
+        // lowest, and the role hierarchy gives it to ADMIN and MAINTAINER too
+        .anyRequest().hasRole("EDITOR"))
+```
+
+```java
+@Bean
+static RoleHierarchy roleHierarchy() {   // applies to URL rules and @PreAuthorize alike
+    return RoleHierarchyImpl.withDefaultRolePrefix()
+            .role("MAINTAINER").implies("ADMIN")
+            .role("ADMIN").implies("EDITOR")
+            .build();
+}
 ```
 
 ```java
@@ -386,7 +419,7 @@ public @interface CanManageCatalog {
 }
 ```
 
-`DefaultAccessIT` signs a token with an arbitrary non-staff role and checks it reaches nothing beyond the explicitly opened paths. `PublicAccessIT` checks every write method under `/public` is rejected before routing.
+`DefaultAccessIT` signs a token with an arbitrary non-staff role and checks it reaches nothing beyond the explicitly opened paths. `RoleHierarchyIT` checks the maintainer passes both the URL rule and method security written for admins and editors, so the hierarchy really applies in both layers. `PublicAccessIT` checks every write method under `/public` is rejected before routing. `PublicAccessIT` checks every write method under `/public` is rejected before routing.
 
 #### An invariant across rows: the last active variant
 
@@ -686,13 +719,13 @@ While a reorder is saving, the move buttons use `aria-disabled` rather than `dis
 [![Storefront tests](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
 [![Storefront test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/storefront-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
 
-The public website: a home page, About us (shop photo, hours, map), Contact, and the catalogue at `/products`, `/products/<category>` and `/products/<category>/<product>`. The opening hours come from the CRM with the catalogue; the shop's other details, photo, copy and the contact form are placeholders until the client supplies them.
+The public website: a home page, About us (shop photo, hours, map), Contact, and the catalogue at `/products`, `/products/<category>` and `/products/<category>/<product>`. The opening hours and the banner come from the CRM with the catalogue. The shop's name, address, phone and map location are the client's own. The email address, photos and copy are placeholders until the client supplies them, and the contact form isn't connected yet.
 
 ### Storefront design decisions
 
 - **Static, and customers never touch the API.** The build reads `GET /public/catalog` once and writes plain HTML. The API can scale to zero, cold starts only slow the build, and the site keeps working if the API is down.
 - **The catalogue is checked at the door.** The response is validated with zod, so a contract change fails the build instead of publishing broken pages. Unknown fields are dropped rather than rejected: the API's changes are additive, and nothing the site doesn't know about (say, a price added by mistake) can reach a page. Pages use a derived model (links, variant slugs, readable sizes such as "1.5 kg") and never the raw response.
-- **HTML first, JavaScript to enhance.** There's no UI framework. Every page is complete without JavaScript. Four small scripts add the category drop-down, the product list's controls, the variant picker and the form's checks ([what each does](#the-javascript-that-ships)).
+- **HTML first, JavaScript to enhance.** There's no UI framework. Every page is complete without JavaScript. Five small scripts add the category drop-down, the product list's controls, the variant picker, the banner's timing and dismiss button, and the form's checks ([what each does](#the-javascript-that-ships)).
 - **The URL is the product list's state**, as in the CRM: `?q=&category=&sort=&page=`, so links, reloads and Back all work. Searching ignores accents the way the API does ("comte" finds Comté).
 - **A variant is a `#hash`.** `/products/cheese/brie-de-meaux#half-wheel` opens with that option chosen. The API sends no variant slugs, so they're made from the labels with the same `slugify` as the backend and CRM (tested against `shared/slug-cases.json`). Each option has its own details panel, ready for a per-variant price if the client ever publishes prices.
 - **Accessible patterns:** a disclosure (not an ARIA menu) for the categories, WAI-ARIA breadcrumbs, native radios for options (arrow keys work), cards that are one click target, and a skip link.
@@ -765,9 +798,10 @@ There is no framework runtime. Each `<script>` in a component is TypeScript that
 | `site-nav.ts` | every page (in `SiteHeader`) | 0.8 KB / 0.4 KB, inlined | Opens and closes the Products drop-down (desktop) and the Menu (phones) by flipping `aria-expanded` and a `data-open` attribute that the CSS reads. Escape closes and returns focus to the button. Clicking or tabbing away closes. | "Products" is still a link to `/products`, which lists everything. The phone menu stays closed. |
 | `product-list.ts` | `/products` | 5.3 KB / 2.3 KB, own file | Reveals the search, sort and category controls, then filters, sorts and pages the existing cards in place, and keeps the URL in step (see [key code](#a-product-list-that-works-without-javascript)). The logic itself is the pure `lib/product-list.ts`, shared with the unit tests. | Every product is shown, in display order. The controls stay hidden. |
 | `variant-picker.ts` | product pages | 0.6 KB / 0.3 KB, inlined | Syncs the option radios with the URL: a `#slug` on load or `hashchange` selects that option, and choosing one shows its details panel and writes the hash with `replaceState`. | The radios still work and the first option's details show. Changing option doesn't update the details. |
+| inline in `components/SiteBanner.astro` | every page, while a banner is set | 1.0 KB / 0.5 KB, inlined as written (`is:inline`, so it runs as soon as the banner is parsed and nothing flashes) | Hides the banner outside its start and end times, so a scheduled banner appears and disappears on time between builds. Reveals the dismiss button; dismissing remembers that banner in `localStorage`. | The banner shows if it had started when the site was built, and can't be dismissed. |
 | `contact-form.ts` | `/contact` | 1.7 KB / 0.9 KB, inlined | Enables the button, checks the fields with the browser's own constraint validation, shows the errors inline (`aria-invalid`, `aria-describedby`), then says the form isn't connected yet. Sends nothing. | The button stays disabled, and a note gives the email address instead. |
 
-So a product page ships about 1.4 KB of JavaScript (0.7 KB gzipped), and the heaviest page, `/products`, about 6 KB. Everything else is HTML and one Tailwind stylesheet.
+So a product page ships about 1.4 KB of JavaScript (0.7 KB gzipped), plus 1 KB while a banner is set, and the heaviest page, `/products`, about 6 KB. Everything else is HTML and one Tailwind stylesheet.
 
 ### Storefront key code
 
@@ -871,24 +905,26 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - password reset by email
   - deny-by-default roles, with a maintainer > admin > editor hierarchy
   - two-factor sign-in (TOTP) for the maintainer, and a first-account bootstrap for production
+  - rate limits on sign-in and "Forgot password?", counted in the database so they hold across replicas and cold starts
   - user management: invites by email (a welcome link to choose a password), deactivation that ends sessions, and per-role rules, with a Users page in the CRM
   - a profile page for every role (`/users/me`): name, password and recovery email changes behind the current password, notices by email, and "sign out everywhere else"
-  - per-environment configuration
+  - per-environment configuration, and no default profile (the app won't start without exactly one of `dev`, `test` or `prod`)
 - **CRM foundation:** the shell, the cookie-aware API client with cross-tab session handling, and the sign-in and password-reset pages.
 - **Catalogue in the CRM:**
   - categories: create, edit, delete
   - products: search, filter by category and status, and page through the list (all in the URL); create with variants, then edit (details, variants, reorder) and delete
   - product images: upload with a preview, replace, alt text, remove; thumbnails and placeholders in the list
 - **Dashboard:** catalogue counts, the active products that need attention (no image, no description, missing prices) linking to each, and recently changed products.
-- **Shop details:** staff edit the opening hours in the CRM (a switch and two times per day; the shop's standard week, Wednesday to Friday 9–6 and Saturday 9–1, until they do); the storefront groups them ("Tuesday to Friday, 8am to 6pm") and publishes them as schema.org data for search engines. Staff also run a banner across the top of the site (text, an optional link, optional start and end), which the site shows and hides on time between builds and visitors can dismiss.
+- **Shop details:** staff edit the opening hours in the CRM (a switch and two times per day; the shop's standard week, Wednesday to Friday 9–6 and Saturday 9–1, until they do); the storefront groups them ("Wednesday to Friday, 9am to 6pm") and publishes them as schema.org data for search engines. Staff also run a banner across the top of the site (text, an optional link, optional start and end), which the site shows and hides on time between builds and visitors can dismiss.
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
-- **Storefront:** home, About us and Contact pages (placeholder details and a dummy contact form), a category drop-down in the header, the full product list with search, category filters, sorting and paging (all in the URL), a page per category, and product pages with breadcrumbs and a variant picker linked to the URL's `#hash`.
+- **Storefront:** home, About us and Contact pages (the shop's real name, address, phone and map; placeholder email, copy and photos; a contact form that isn't connected yet), a category drop-down in the header, the full product list with search, category filters, sorting and paging (all in the URL), a page per category, and product pages with breadcrumbs and a variant picker linked to the URL's `#hash`.
 - **Product images (API):** direct-to-Blob-Storage uploads with signed URLs, type checking from the file's bytes, processing (upright, metadata stripped, resized, re-encoded) and cleanup after commit.
-- **Development:** dev seeding of users and a sample catalogue.
+- **Development:** dev seeding of users and a sample catalogue, and the whole stack in Docker with one command.
+- **Deployment groundwork:** the production container image (built and checked in CI), and opt-in seeded accounts for staging so it can run before email is set up.
 
 **Next**
+- **Staging on Azure:** infrastructure as code (Bicep) for the Container App, Azure SQL, Blob Storage and two Static Web Apps, then deploy workflows for all three apps. Production follows with the real domain.
 - **Lighter list thumbnails:** the CRM's list and the storefront's cards load each full 2400 px image (a few hundred KB each). A small rendition made at upload (or by the storefront build) would cut that.
-- **Storefront deployment:** Static Web Apps, built on hosted CI with `CATALOG_API_URL` and `SITE_DOMAIN`. Then the real enquiry form, analytics and the client's own copy and photos.
-- **A storefront rebuild trigger:** a delayed deploy hook or a CRM "Publish" button, depending on hosting.
+- **Storefront publishing:** a daily scheduled build (so expired banners drop off) and a rebuild trigger when the catalogue changes, once staging exists. Then the real enquiry form, analytics and the client's own copy, photos and email address.
 - **Before go-live:** refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.
