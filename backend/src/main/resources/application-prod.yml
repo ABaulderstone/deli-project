@@ -56,6 +56,13 @@ app:
     # first deploy only: creates the maintainer account if none exists and emails it a reset link
     maintainer-email: ${BOOTSTRAP_MAINTAINER_EMAIL:}
     maintainer-name: ${BOOTSTRAP_MAINTAINER_NAME:Maintainer}
+  seed:
+    users:
+      # STAGING ONLY, never in production: seeds maintainer@, admin@ and editor@ SITE_DOMAIN with
+      # SEED_USERS_PASSWORD, so staging works without email. See config/seeder/StagingUserSeeder.
+      enabled: ${SEED_USERS_ENABLED:false}
+      password: ${SEED_USERS_PASSWORD:}
+      domain: ${SITE_DOMAIN}
   storage:
     # Azure Blob Storage, e.g. https://<account>.blob.core.windows.net. Prod authenticates with the
     # container app's managed identity, so there is no connection string or key.
