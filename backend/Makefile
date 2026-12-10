@@ -1,4 +1,4 @@
-.PHONY: up down restart logs test test-unit test-clean build run clean wipe-dev db-clear-dev db-reset-dev db-reset-test upload-image help
+.PHONY: up down restart logs test test-unit test-clean build image run clean wipe-dev db-clear-dev db-reset-dev db-reset-test upload-image help
 
 include .env
 export
@@ -45,6 +45,11 @@ clean:
 	./mvnw clean
 
 
+# the production container image (Dockerfile's runtime stage)
+image:
+	docker build -t deli-api .
+
+
 SQLCMD = docker exec -e SQLCMDPASSWORD="$(DB_PASSWORD)" deli-mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U $(DB_USERNAME) -C -b -Q
 
 db-reset-test:
@@ -84,6 +89,7 @@ help:
 	@echo "  test-clean     - wipe test db, then run tests"
 	@echo "  build          - build the jar (skip tests)"
 	@echo "  clean          - clean build artifacts"
+	@echo "  image          - build the production container image (deli-api)"
 	@echo "  wipe-dev       - wipe all dev data: db, Azurite blobs, Mailpit (next 'make run' reseeds)"
 	@echo "  db-clear-dev   - delete all dev rows, keep the schema (blobs stay; next 'make run' reseeds)"
 	@echo "  db-reset-dev   - drop and recreate the dev db (next 'make run' migrates and reseeds)"

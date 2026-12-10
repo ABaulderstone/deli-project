@@ -1,0 +1,95 @@
+# The whole dev stack in one command, from the repo root:
+#
+#   docker compose up            # infra + API (:8080) + CRM (:5173) + storefront (:4321)
+#   docker compose up -d         # the same, in the background (`docker compose logs -f <service>`)
+#   docker compose down          # stop everything (volumes, so data, are kept)
+#
+# Needs backend/.env (copy backend/.env.example). The infra services (SQL Server, Azurite, Mailpit)
+# come from backend/docker-compose.yml, so `make up` in backend/ and this file share the same
+# containers and data. Each app can still run natively instead: stop its service here
+# (`docker compose stop crm`) and use its usual command (README, "Getting started").
+#
+# The dev servers watch the bind-mounted source and reload on save. The API doesn't hot-reload:
+# `docker compose restart backend` recompiles and restarts it (and reseeds what's missing).
+
+name: deli
+
+include:
+  - backend/docker-compose.yml # its .env (backend/.env) is loaded for it automatically
+
+services:
+  backend:
+    build:
+      context: backend
+      target: dev
+    container_name: deli-backend
+    env_file: backend/.env # DB_NAME, DB_USERNAME, DB_PASSWORD, JWT_SECRET
+    environment:
+      # application-dev.yml assumes localhost; inside the network the services have names.
+      # $$ escapes compose's interpolation, so Spring resolves ${DB_NAME} from env_file.
+      SPRING_DATASOURCE_URL: jdbc:sqlserver://mssql:1433;databaseName=$${DB_NAME};encrypt=true;trustServerCertificate=true
+      SPRING_MAIL_HOST: mailpit
+      # Azurite stays at 127.0.0.1:10000 (forwarded inside the container; see the Dockerfile's dev stage)
+    ports:
+      - '8080:8080'
+    volumes:
+      - ./backend:/app
+      - backend_target:/app/target # its own build output, so it never fights the host's `make run` or IDE
+      - maven_repo:/root/.m2 # Maven and the dependencies, downloaded once
+    depends_on:
+      mssql-init:
+        condition: service_completed_successfully
+      azurite:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://localhost:8080/auth/csrf']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 5m # the first start downloads Maven and every dependency
+
+  crm:
+    image: node:24-slim
+    container_name: deli-crm
+    working_dir: /app
+    entrypoint: ['/docker/node-dev.sh']
+    # --host: listen beyond the container's loopback. The port stays 5173 (strictPort), which the
+    # API's dev CORS origin and password-reset links expect.
+    command: ['npm', 'run', 'dev', '--', '--host', '0.0.0.0']
+    environment:
+      VITE_API_URL: http://localhost:8080 # read by the browser on the host, not by the container
+    ports:
+      - '5173:5173'
+    volumes:
+      - ./crm:/app
+      - crm_node_modules:/app/node_modules
+      - ./docker/node-dev.sh:/docker/node-dev.sh:ro
+    depends_on:
+      - backend
+
+  storefront:
+    image: node:24-slim
+    container_name: deli-storefront
+    working_dir: /app
+    entrypoint: ['/docker/node-dev.sh']
+    command: ['npm', 'run', 'dev', '--', '--host', '0.0.0.0']
+    environment:
+      # the dev server fetches the catalogue itself (server side), so it uses the service name.
+      # Set here, it wins over storefront/.env.
+      CATALOG_API_URL: http://backend:8080
+    ports:
+      - '4321:4321'
+    volumes:
+      - ./storefront:/app
+      - storefront_node_modules:/app/node_modules
+      - ./docker/node-dev.sh:/docker/node-dev.sh:ro
+    depends_on:
+      - backend
+
+volumes:
+  backend_target:
+  maven_repo:
+  crm_node_modules:
+  storefront_node_modules:

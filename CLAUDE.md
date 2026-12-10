@@ -33,6 +33,15 @@ Implications:
 - The CSRF cookie is set by `api.deli.com`. JavaScript on `crm.deli.com` can only read it if the cookie is scoped to `.deli.com`, or if the token is exposed another way. Auth cookies (`access_token`, `refresh_token`) must stay **host-only** on `api.deli.com`, never `.deli.com`.
 - In local dev the CRM runs on `http://localhost:5173` and the API on `http://localhost:8080`. The backend's dev CORS origin and password-reset link both expect port 5173, so the CRM's dev server is pinned to it.
 
+## Local dev in Docker
+
+`docker compose up` at the root (`compose.yaml`, project name `deli`) runs everything: it `include`s `backend/docker-compose.yml` (SQL Server, Azurite, Mailpit; also `name: deli`, so `make up` and the root file share containers and volumes) and adds `backend` (the Dockerfile's `dev` stage running `spring-boot:run` on the mounted source), `crm` and `storefront` (`node:24-slim`, mounted source, `node_modules` in volumes, installed by `docker/node-dev.sh` when `package-lock.json` changes). It needs `backend/.env`. Things that matter when changing it:
+
+- **Same URLs as native dev.** The browser still uses `localhost:8080`, `:5173`, `:4321` and Azurite at `127.0.0.1:10000`. Inside the backend container, `socat` forwards `127.0.0.1:10000` to the `azurite` service, because the dev profile's storage address also ends up in image and upload URLs the browser opens. DB and mail are overridden with env vars (`mssql`, `mailpit`).
+- **Server-side calls use service names:** the storefront's dev server fetches the catalogue from `http://backend:8080`.
+- **The API doesn't hot-reload:** `docker compose restart backend` recompiles. Its build output is a volume, separate from the host's `target/`.
+- Each app can still run natively: `docker compose stop <service>`, then its usual command.
+
 ## API contract (shared by `backend/`, `crm/` and `storefront/`)
 
 Every side must agree on these. The backend's implementation rules are in `backend/CLAUDE.md`, the CRM's handling is in `crm/CLAUDE.md`, and the storefront's (it only reads `GET /public/catalog`, at build time) is in `storefront/CLAUDE.md`.
@@ -106,7 +115,7 @@ Each app has its own workflow, triggered only by PRs to `main` that touch its fo
 
 | Workflow | Runs on changes to | Does |
 |----------|--------------------|------|
-| `.github/workflows/backend-tests.yml` | `backend/**`, `shared/**` | Maven unit + integration tests against SQL Server and Mailpit containers |
+| `.github/workflows/backend-tests.yml` | `backend/**`, `shared/**` | Maven unit + integration tests against SQL Server, Azurite and Mailpit containers; in a parallel job, builds the production image (not pushed) and checks it starts as uid 10001 |
 | `.github/workflows/crm-tests.yml` | `crm/**`, `shared/**` | lint, Prettier check, type-check + build, Vitest, Playwright (mocked API), Storybook build |
 | `.github/workflows/storefront-tests.yml` | `storefront/**`, `shared/**` | lint, Prettier check, `astro check` + build from the fixture catalogue, Vitest, Playwright (against the built site) |
 
