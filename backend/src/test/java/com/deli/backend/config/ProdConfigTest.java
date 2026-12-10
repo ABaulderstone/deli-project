@@ -116,6 +116,21 @@ class ProdConfigTest {
                 .hasMessageContaining("MFA_ENCRYPTION_KEY");
     }
 
+    @Test
+    void stagingUserSeeding_isOffUnlessEnabled_andUsesTheSiteDomain() throws IOException {
+        StandardEnvironment env = prodEnvironment(Map.of("SITE_DOMAIN", "example.org"));
+
+        assertThat(env.getProperty("app.seed.users.enabled")).isEqualTo("false");
+        assertThat(env.getProperty("app.seed.users.password")).isEmpty();
+        assertThat(env.getProperty("app.seed.users.domain")).isEqualTo("example.org");
+
+        StandardEnvironment staging = prodEnvironment(Map.of("SITE_DOMAIN", "staging.example",
+                "SEED_USERS_ENABLED", "true", "SEED_USERS_PASSWORD", "Staging-pass-1!"));
+        assertThat(staging.getProperty("app.seed.users.enabled")).isEqualTo("true");
+        assertThat(staging.getProperty("app.seed.users.password")).isEqualTo("Staging-pass-1!");
+        assertThat(staging.getProperty("app.seed.users.domain")).isEqualTo("staging.example");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "app.cors.allowed-origins", "app.cookies.csrf-domain", "app.frontend.reset-password-url",
             "app.frontend.confirm-recovery-email-url", "app.mail.from", "app.problems.base-uri" })
