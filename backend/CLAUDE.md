@@ -65,7 +65,7 @@ Run a single test with `./mvnw test -Dtest=CategoryServiceTest -Dspring.profiles
 
 To start over: `make wipe-dev`, then `make run`. The CRM's smoke tests leave a deactivated user per run, so wipe after them when you like (`npm run smoke:wipe` in `crm/` runs the same thing). If the API was running during the wipe, restart it: seeding only happens at startup. Seeding happens after the app has started listening, so the first second of requests may see an empty catalog.
 
-CI is `.github/workflows/backend-tests.yml`. It runs on PRs to `main` that touch `backend/**` (or the workflow itself), starts only `mssql`, `mssql-init`, `azurite` and `mailpit`, then runs `./mvnw -B verify`. The ITs need Azurite (the local Blob Storage emulator): the app sets it up on startup, and image tests upload to it for real.
+CI is `.github/workflows/backend-tests.yml`. It runs on PRs to `main` that touch `backend/**` (or the workflow itself), starts only `mssql`, `mssql-init`, `azurite` and `mailpit`, then runs `./mvnw -B verify`. The ITs need Azurite (the local Blob Storage emulator): the app sets it up on startup, and image tests upload to it for real. A second job, `image`, builds the Dockerfile's runtime stage with Buildx (layer cache in the GitHub Actions cache, nothing pushed) and checks the image runs as uid 10001 and reaches `ProfileGuard` (no profile set, so it must stop with "No environment profile is active"). If you change that message, update the job.
 
 ## Code layout (`com.deli.backend`)
 

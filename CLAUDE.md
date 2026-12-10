@@ -115,7 +115,7 @@ Each app has its own workflow, triggered only by PRs to `main` that touch its fo
 
 | Workflow | Runs on changes to | Does |
 |----------|--------------------|------|
-| `.github/workflows/backend-tests.yml` | `backend/**`, `shared/**` | Maven unit + integration tests against SQL Server and Mailpit containers |
+| `.github/workflows/backend-tests.yml` | `backend/**`, `shared/**` | Maven unit + integration tests against SQL Server, Azurite and Mailpit containers; in a parallel job, builds the production image (not pushed) and checks it starts as uid 10001 |
 | `.github/workflows/crm-tests.yml` | `crm/**`, `shared/**` | lint, Prettier check, type-check + build, Vitest, Playwright (mocked API), Storybook build |
 | `.github/workflows/storefront-tests.yml` | `storefront/**`, `shared/**` | lint, Prettier check, `astro check` + build from the fixture catalogue, Vitest, Playwright (against the built site) |
 
