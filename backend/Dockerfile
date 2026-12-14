@@ -17,11 +17,9 @@ WORKDIR /build
 # dependencies first, so a source-only change reuses this layer
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
+RUN ./mvnw -B -q dependency:go-offline
 COPY src/ src/
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests \
-    && cp target/backend-*.jar application.jar \
-    && java -Djarmode=tools -jar application.jar extract --layers --destination extracted
+RUN ./mvnw -B -q dependency:go-offline
 
 
 # Local development only (see compose.yaml at the repo root). The source is bind-mounted at /app
