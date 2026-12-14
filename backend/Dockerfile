@@ -43,10 +43,15 @@ CMD ["sh", "-c", "socat TCP-LISTEN:10000,fork,reuseaddr,bind=127.0.0.1 TCP:azuri
 FROM eclipse-temurin:${JAVA_VERSION}-jre AS runtime
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin deli
 WORKDIR /app
-# least-changing layers first, so a code change only replaces the last one
+# least-changing layers first, so a code change only replaces the last one.
+# The RUN true lines work around a bug in Docker's legacy builder (used by ACR quick builds):
+# consecutive COPYs where one layer is empty fail with "layer does not exist".
 COPY --from=build /build/extracted/dependencies/ ./
+RUN true
 COPY --from=build /build/extracted/spring-boot-loader/ ./
+RUN true
 COPY --from=build /build/extracted/snapshot-dependencies/ ./
+RUN true
 COPY --from=build /build/extracted/application/ ./
 USER 10001
 EXPOSE 8080
