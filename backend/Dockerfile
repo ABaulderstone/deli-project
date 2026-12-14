@@ -12,14 +12,17 @@
 
 ARG JAVA_VERSION=21
 
-FROM eclipse-temurin:${JAVA_VERSION}-jdk AS build
+# The official Maven image, not the wrapper: ./mvnw would download and untar Maven during the
+# build, and that untar fails on some builders (ACR quick builds, amd64 emulation on ARM Macs).
+FROM maven:3.9-eclipse-temurin-${JAVA_VERSION} AS build
 WORKDIR /build
 # dependencies first, so a source-only change reuses this layer
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN ./mvnw -B -q dependency:go-offline
+COPY pom.xml ./
+RUN mvn -B -q dependency:go-offline
 COPY src/ src/
-RUN ./mvnw -B -q dependency:go-offline
+RUN mvn -B -q package -DskipTests \
+    && cp target/*.jar application.jar \
+    && java -Djarmode=tools -jar application.jar extract --layers --destination extracted
 
 
 # Local development only (see compose.yaml at the repo root). The source is bind-mounted at /app
