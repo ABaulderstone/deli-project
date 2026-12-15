@@ -4,7 +4,7 @@
 // only accepts its own branch (develop for staging, main for prod; set in the repo's settings).
 param location string
 param name string
-param githubRepo string        // owner/name
+param githubSubjectPrefix string // e.g. repo:owner@id/repo@id (main.bicep)
 param githubEnvironment string // the GitHub environment, named after the stage
 
 var contributor = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
@@ -19,7 +19,7 @@ resource github 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdent
   name: 'github-${githubEnvironment}'
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepo}:environment:${githubEnvironment}'
+    subject: '${githubSubjectPrefix}:environment:${githubEnvironment}'
     audiences: [ 'api://AzureADTokenExchange' ]
   }
 }

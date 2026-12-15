@@ -21,7 +21,9 @@ param apexTxtValues array = []            // storefront apex token(s), once Azur
 @secure()
 param sqlAdminPassword string
 
-param githubRepo string = 'ABaulderstone/deli-project' // whose `staging`/`prod` environments may deploy
+// GitHub's OIDC subject prefix for this repo. It uses immutable ids (owner@id/repo@id), so renaming
+// the repo or account doesn't break sign-in: gh api repos/<owner>/<repo>/actions/oidc/customization/sub
+param githubSubjectPrefix string = 'repo:ABaulderstone@46916203/deli-project@1359742535'
 
 param alertEmails array
 param budgetStartDate string = '2026-12-01T00:00:00Z' // first of a month, in the format Azure stores, so what-if stays quiet
@@ -128,7 +130,7 @@ module githubDeploy 'modules/github-deploy.bicep' = {
   params: {
     location: location
     name: names.githubIdentity
-    githubRepo: githubRepo
+    githubSubjectPrefix: githubSubjectPrefix
     githubEnvironment: stage
   }
 }

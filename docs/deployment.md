@@ -33,7 +33,7 @@ Prod deploys are skipped until the repo variable `PROD_DEPLOYS_ENABLED` is `true
 
 ### How the workflows sign in to Azure
 
-OIDC, with no secrets stored in GitHub. Each GitHub environment has a user-assigned managed identity in Azure whose federated credential trusts `repo:<owner>/<repo>:environment:<name>`. Only a job running in that environment can get a token, and each environment only accepts its own branch.
+OIDC, with no secrets stored in GitHub. Each GitHub environment has a user-assigned managed identity in Azure whose federated credential trusts `<subject prefix>:environment:<name>`. The repo uses GitHub's immutable subjects, so the prefix is `repo:<owner>@<owner id>/<repo>@<repo id>` (`githubSubjectPrefix` in the templates; read it with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`), and renaming the repo or account doesn't break sign-in. Only a job running in that environment can get a token, and each environment only accepts its own branch.
 
 | GitHub environment | Branches allowed | Azure identity | Can do |
 |--------------------|------------------|----------------|--------|
@@ -50,7 +50,7 @@ In this order. The first two need a subscription Owner at a terminal (`az login`
 1. **Bootstrap the infra identity:**
    ```bash
    az deployment sub create -l australiaeast -n github-infra \
-     -f infra/bootstrap/github-infra.bicep -p githubRepo=<owner>/<repo>
+     -f infra/bootstrap/github-infra.bicep
    ```
    Note the `clientId` output.
 2. **Deploy staging's Bicep once more** (as you have been, or through step 5 below once the `infra` environment exists), so `id-egm-github-staging` exists. Its client id is the `githubDeployClientId` output.
