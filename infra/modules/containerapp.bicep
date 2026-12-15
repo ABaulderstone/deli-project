@@ -17,6 +17,10 @@ param sqlDatabaseName string
 param storageAccountName string
 param seedUsers bool
 param bootstrapMaintainerEmail string
+param siteRebuildEnabled bool
+param siteRebuildRepository string
+param githubAppId string
+param githubAppInstallationId string
 param zoneResourceGroup string
 
 var apiHost = 'api.${domain}'
@@ -67,6 +71,20 @@ var secretNames = concat(
   seedUsers ? [ 'seed-password' ] : [],
   [ 'mail-username', 'mail-password' ]
 )
+// The storefront rebuild's GitHub App key: one App serves both stages, so one shared vault secret
+// (not stage-prefixed). Set by hand: docs/deployment.md, "Storefront rebuilds".
+var sharedSecrets = siteRebuildEnabled ? [ { name: 'github-app-key', vaultName: 'github-app-private-key' } ] : []
+
+var stageSecretRefs = [for s in secretNames: {
+  name: s
+  keyVaultUrl: '${vaultUri}secrets/${stage}-${s}'
+  identity: identityId
+}]
+var sharedSecretRefs = [for s in sharedSecrets: {
+  name: s.name
+  keyVaultUrl: '${vaultUri}secrets/${s.vaultName}'
+  identity: identityId
+}]
 
 // Copied from the live staging app (checklist 7.3), in the same order.
 // Both environments run the 'prod' Spring profile; staging differs only by the seed variables.
@@ -94,7 +112,16 @@ var envVars = concat(
   // Prod's first start only (6.6). Check the name against the backend's config before prod.
   empty(bootstrapMaintainerEmail) ? [] : [
     { name: 'BOOTSTRAP_MAINTAINER_EMAIL', value: bootstrapMaintainerEmail }
-  ]
+  ],
+  // After a catalogue change the API dispatches the storefront workflow on this stage's branch
+  siteRebuildEnabled ? [
+    { name: 'SITE_REBUILD_ENABLED', value: 'true' }
+    { name: 'SITE_REBUILD_REPOSITORY', value: siteRebuildRepository }
+    { name: 'SITE_REBUILD_REF', value: stage == 'prod' ? 'main' : 'develop' }
+    { name: 'GITHUB_APP_ID', value: githubAppId }
+    { name: 'GITHUB_APP_INSTALLATION_ID', value: githubAppInstallationId }
+    { name: 'GITHUB_APP_PRIVATE_KEY', secretRef: 'github-app-key' }
+  ] : []
 )
 
 resource app 'Microsoft.App/containerApps@2024-03-01' = if (deployApi) {
@@ -123,11 +150,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = if (deployApi) {
         ]
       }
       registries: [ { server: registryServer, identity: identityId } ]
-      secrets: [for s in secretNames: {
-        name: s
-        keyVaultUrl: '${vaultUri}secrets/${stage}-${s}'
-        identity: identityId
-      }]
+      secrets: concat(stageSecretRefs, sharedSecretRefs)
     }
     template: {
       containers: [

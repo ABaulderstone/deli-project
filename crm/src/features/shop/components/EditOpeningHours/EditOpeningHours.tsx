@@ -17,7 +17,7 @@ import {
 } from "../OpeningHoursForm/schema";
 
 export const SAVED_MESSAGE =
-  "Changes saved. The website shows them after its next update.";
+  "Changes saved. The website updates within about 10 minutes.";
 
 /**
  * The opening hours form wired to PUT /shop/hours (always the whole week). Mount it once the hours

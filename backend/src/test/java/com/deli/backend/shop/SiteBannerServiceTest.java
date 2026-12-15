@@ -25,12 +25,15 @@ import com.deli.backend.product.ProductRepository;
 import com.deli.backend.shop.dtos.BannerLinkRequest;
 import com.deli.backend.shop.dtos.UpdateBannerRequest;
 import com.deli.backend.shop.entities.SiteBanner;
+import com.deli.backend.siterebuild.SiteChanges;
 
 @ExtendWith(MockitoExtension.class)
 class SiteBannerServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-20T00:00:00Z");
 
+    @Mock
+    private SiteChanges siteChanges;
     @Mock
     private SiteBannerRepository repo;
     @Mock
@@ -42,7 +45,8 @@ class SiteBannerServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SiteBannerService(repo, productRepo, categoryRepo, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new SiteBannerService(repo, productRepo, categoryRepo, Clock.fixed(NOW, ZoneOffset.UTC),
+                siteChanges);
     }
 
     private void saved(boolean enabled, String text, Instant startsAt, Instant endsAt) {
@@ -96,5 +100,17 @@ class SiteBannerServiceTest {
                 .isInstanceOf(ValidationException.class)
                 .satisfies(e -> assertThat(((ValidationException) e).getErrors()).containsKey("link.id"));
         verify(repo, never()).saveAndFlush(any());
+        verify(siteChanges, never()).changed(any());
     }
+    @Test
+    void replace_valid_savesItAndAnnouncesTheChange() {
+        when(repo.findById(SiteBanner.ID)).thenReturn(Optional.empty());
+        when(repo.saveAndFlush(any(SiteBanner.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.replace(new UpdateBannerRequest(true, "Closed Monday for stocktake", null, null, null));
+
+        verify(repo).saveAndFlush(any(SiteBanner.class));
+        verify(siteChanges).changed(SiteChanges.BANNER);
+    }
+
 }

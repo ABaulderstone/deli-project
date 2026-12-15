@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -29,10 +30,13 @@ import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductVariant;
 import com.deli.backend.product.entities.UnitOfMeasure;
+import com.deli.backend.siterebuild.SiteChanges;
 
 @ExtendWith(MockitoExtension.class)
 class ProductVariantServiceTest {
 
+    @Mock
+    private SiteChanges siteChanges;
     @Mock
     private ProductRepository productRepo;
 
@@ -85,6 +89,7 @@ class ProductVariantServiceTest {
         assertThat(product.getVariants()).last().isSameAs(added);
         verify(productRepo).flush();
         assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
+        verify(siteChanges).changed(SiteChanges.VARIANT);
     }
 
     @Test
@@ -135,6 +140,7 @@ class ProductVariantServiceTest {
         assertThat(small.isActive()).isFalse();
         verify(productRepo).flush();
         assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
+        verify(siteChanges).changed(SiteChanges.VARIANT);
     }
 
     @Test
@@ -213,6 +219,7 @@ class ProductVariantServiceTest {
         assertThat(product.getVariants()).extracting(ProductVariant::getLabel).containsExactly("Small");
         verify(productRepo).flush();
         assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
+        verify(siteChanges).changed(SiteChanges.VARIANT);
     }
 
     @Test
@@ -227,6 +234,7 @@ class ProductVariantServiceTest {
         assertThat(result.getVariants()).containsExactly(c, a, b);
         assertThat(result.getVariants()).extracting(ProductVariant::getSortOrder).containsExactly(0, 1, 2);
         assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
+        verify(siteChanges).changed(SiteChanges.VARIANT);
     }
 
     @Test
@@ -241,5 +249,6 @@ class ProductVariantServiceTest {
         assertThat(a.getSortOrder()).isZero();
         assertThat(b.getSortOrder()).isEqualTo(1);
         verify(productRepo, never()).flush();
+        verify(siteChanges, never()).changed(any());
     }
 }

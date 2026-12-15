@@ -25,6 +25,7 @@ import com.deli.backend.storage.ImageProcessor.UnusableImageException;
 import com.deli.backend.storage.ImageProperties;
 import com.deli.backend.storage.ImageStorage;
 import com.deli.backend.storage.ImageType;
+import com.deli.backend.siterebuild.SiteChanges;
 
 /**
  * A product's single image. Uploading takes two requests, so the browser never sends the file
@@ -45,13 +46,15 @@ public class ProductImageService {
     private final ImageStorage storage;
     private final ImageProcessor processor;
     private final ImageProperties properties;
+    private final SiteChanges siteChanges;
 
     public ProductImageService(ProductRepository productRepo, ImageStorage storage, ImageProcessor processor,
-            ImageProperties properties) {
+            ImageProperties properties, SiteChanges siteChanges) {
         this.productRepo = productRepo;
         this.storage = storage;
         this.processor = processor;
         this.properties = properties;
+        this.siteChanges = siteChanges;
     }
 
     public ImageUploadResponse createUpload(UUID productId, CreateImageUploadRequest data) {
@@ -95,6 +98,7 @@ public class ProductImageService {
         image.setStorageKey(key);
         image.setAltText(emptyToNull(data.altText()));
         product.markChanged();
+        siteChanges.changed(SiteChanges.IMAGE);
         productRepo.flush();
 
         afterCompletion(committed -> {
@@ -116,6 +120,7 @@ public class ProductImageService {
         ProductImage image = product.getImage().orElseThrow(() -> noImage(productId));
         image.setAltText(emptyToNull(data.altText()));
         product.markChanged();
+        siteChanges.changed(SiteChanges.IMAGE);
         productRepo.flush();
         return loaded(product);
     }
@@ -127,6 +132,7 @@ public class ProductImageService {
         String key = image.getStorageKey();
         product.getImages().remove(image); // orphanRemoval deletes the row
         product.markChanged();
+        siteChanges.changed(SiteChanges.IMAGE);
         productRepo.flush();
         afterCompletion(committed -> {
             if (committed) {

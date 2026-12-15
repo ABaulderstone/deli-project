@@ -44,10 +44,13 @@ import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductVariant;
 import com.deli.backend.product.entities.UnitOfMeasure;
 import com.deli.backend.storage.ImageStorage;
+import com.deli.backend.siterebuild.SiteChanges;
 
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
 
+    @Mock
+    private SiteChanges siteChanges;
     @Mock
     private ProductRepository repo;
     @Mock
@@ -164,6 +167,7 @@ class ProductServiceTest {
         assertThat(created.getVariants()).extracting(ProductVariant::getSortOrder).containsExactly(0, 1);
         assertThat(created.getVariants()).allSatisfy(v -> assertThat(v.getProduct()).isSameAs(created));
         assertThat(created.getVariants().get(1).getUnitSizeUom()).isEqualTo(UnitOfMeasure.G);
+        verify(siteChanges).changed(SiteChanges.PRODUCT);
     }
 
     @Test
@@ -189,6 +193,7 @@ class ProductServiceTest {
                         ex -> assertThat(ex.getErrors()).containsOnlyKeys("categoryId"));
 
         verify(repo, never()).saveAndFlush(any());
+        verify(siteChanges, never()).changed(any());
     }
 
     @Test
@@ -271,6 +276,7 @@ class ProductServiceTest {
         assertThat(product.getDescription()).isEqualTo("Soft");
         assertThat(product.getCategory()).isSameAs(category);
         verify(slugResolver, never()).resolve(any(), any(), any());
+        verify(siteChanges).changed(SiteChanges.PRODUCT);
     }
 
     @Test
@@ -337,6 +343,7 @@ class ProductServiceTest {
         productService.delete(id);
 
         verify(repo).delete(product);
+        verify(siteChanges).changed(SiteChanges.PRODUCT);
     }
 
     @Test

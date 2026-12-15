@@ -25,10 +25,13 @@ import com.deli.backend.common.exceptions.ValidationException;
 import com.deli.backend.shop.dtos.OpeningHoursDayRequest;
 import com.deli.backend.shop.dtos.UpdateOpeningHoursRequest;
 import com.deli.backend.shop.entities.OpeningHours;
+import com.deli.backend.siterebuild.SiteChanges;
 
 @ExtendWith(MockitoExtension.class)
 class OpeningHoursServiceTest {
 
+    @Mock
+    private SiteChanges siteChanges;
     @Mock
     private OpeningHoursRepository repo;
 
@@ -63,6 +66,7 @@ class OpeningHoursServiceTest {
         assertThat(monday.getClosesAt()).isEqualTo(LocalTime.of(17, 30));
         assertThat(saved.stream().filter(d -> d.getDay() == DayOfWeek.SUNDAY).findFirst().orElseThrow().isClosed())
                 .isTrue();
+        verify(siteChanges).changed(SiteChanges.OPENING_HOURS);
     }
 
     @Test
@@ -86,6 +90,7 @@ class OpeningHoursServiceTest {
                 .satisfies(e -> assertThat(((ValidationException) e).getErrors())
                         .containsEntry("days", List.of(OpeningHoursService.EVERY_DAY_ONCE)));
         verify(repo, never()).saveAllAndFlush(any());
+        verify(siteChanges, never()).changed(any());
     }
 
     @Test

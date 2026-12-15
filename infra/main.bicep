@@ -16,6 +16,12 @@ param seedUsers bool = false
 param emailEnabled bool = false
 param linkEmailDomain bool = false        // true once the email domain is verified (6.4)
 param bootstrapMaintainerEmail string = ''
+
+// Automatic storefront rebuild (docs/deployment.md, "Storefront rebuilds"): on once the GitHub App
+// exists and its key is in the vault as github-app-private-key
+param siteRebuildEnabled bool = false
+param githubAppId string = ''
+param githubAppInstallationId string = ''
 param apexTxtValues array = []            // storefront apex token(s), once Azure has issued them
 
 @secure()
@@ -24,6 +30,7 @@ param sqlAdminPassword string
 // GitHub's OIDC subject prefix for this repo. It uses immutable ids (owner@id/repo@id), so renaming
 // the repo or account doesn't break sign-in: gh api repos/<owner>/<repo>/actions/oidc/customization/sub
 param githubSubjectPrefix string = 'repo:ABaulderstone@46916203/deli-project@1359742535'
+param githubRepository string = 'ABaulderstone/deli-project' // owner/name, for the storefront rebuild's API calls
 
 param alertEmails array
 param budgetStartDate string = '2026-12-01T00:00:00Z' // first of a month, in the format Azure stores, so what-if stays quiet
@@ -204,6 +211,10 @@ module containerApp 'modules/containerapp.bicep' = {
     storageAccountName: names.storage
     seedUsers: seedUsers
     bootstrapMaintainerEmail: bootstrapMaintainerEmail
+    siteRebuildEnabled: siteRebuildEnabled
+    siteRebuildRepository: githubRepository
+    githubAppId: githubAppId
+    githubAppInstallationId: githubAppInstallationId
     zoneResourceGroup: names.sharedRg
   }
   // The app pulls its image and reads its secrets as the identity on first start

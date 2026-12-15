@@ -88,7 +88,7 @@ In `npm run dev`, refreshing a page re-reads the catalogue, so the product list 
 
 ### 4. Demo: from the CRM to the storefront
 
-The storefront is static: it shows the catalogue as it was when the site was last built. Nothing rebuilds it automatically yet (a deploy hook or a CRM "Publish" button is on the [roadmap](#status-and-roadmap)), so in this demo the rebuild is a command you run.
+The storefront is static: it shows the catalogue as it was when the site was last built. Deployed, the API starts a rebuild about five minutes after staff change something ([below](#rebuilding-after-a-crm-change)); locally nothing does, so in this demo the rebuild is a command you run.
 
 **Set up** (four terminals, after steps 1–3):
 
@@ -237,7 +237,7 @@ docs/      the deployment runbook (branches, workflows, one-time setup)
 
 Each app has its own CI workflow, triggered only by changes to that app (or to `shared/`). All three also run after every merge into `develop` or `main`, and the `main` run publishes the test counts shown in the badges above.
 
-Branches follow `develop` + `main`: features merge into `develop`, which deploys **staging**; a release PR from `develop` into `main` deploys **production**. Each app has a deploy workflow that signs in to Azure with OIDC (no stored credentials), and prod reuses the exact backend image staging ran, tagged by the hash of `backend/`'s tree. The storefront also rebuilds nightly. See [`docs/deployment.md`](docs/deployment.md).
+Branches follow `develop` + `main`: features merge into `develop`, which deploys **staging**; a release PR from `develop` into `main` deploys **production**. Each app has a deploy workflow that signs in to Azure with OIDC (no stored credentials), and prod reuses the exact backend image staging ran, tagged by the hash of `backend/`'s tree. The storefront also rebuilds nightly, and about five minutes after a catalogue change. See [`docs/deployment.md`](docs/deployment.md).
 
 ---
 
@@ -845,6 +845,31 @@ for (let attempt = 1; attempt <= retry.attempts; attempt++) {
 - A timeout, a network error, a 5xx (the ingress while the container starts), 408 or 429 is retried. Any other 4xx, or a response that fails the zod schema (`parseCatalog`), throws `FatalCatalogError` and fails the build straight away.
 - `getCatalog()` memoises the promise, so all the pages of one build share a single request. `fetch`, `sleep` and `log` are injectable, so the unit tests cover the retry schedule without waiting.
 
+#### Rebuilding after a CRM change
+
+Staff expect a change to the hours to be on the site within minutes, but the API scales to zero, so a timer inside it ("build in 5 minutes") can vanish when the container naps. The debounce lives in GitHub Actions instead. The API only says "something changed", straight after each commit, and the workflow waits:
+
+```java
+// SiteRebuildListener: after the write commits, on its own thread
+@Async(SiteRebuildConfiguration.EXECUTOR)
+@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+public synchronized void onSiteChanged(SiteChangedEvent event) { ... dispatcher.dispatch(event.what()); ... }
+```
+
+```yaml
+# deploy-storefront.yml: a newer dispatch cancels the run still waiting here, which skips its deploy
+debounce:
+  if: github.event_name == 'workflow_dispatch' && inputs.delay_minutes != '0'
+  concurrency: { group: storefront-debounce-${{ github.ref_name }}, cancel-in-progress: true }
+  steps:
+    - run: sleep $(( DELAY * 60 ))
+```
+
+- Every catalogue write calls `SiteChanges.changed(...)` inside its transaction. `@TransactionalEventListener(AFTER_COMMIT)` means a rolled-back write never triggers a build, and `@Async` means staff never wait on GitHub.
+- The API signs in as a GitHub App with one permission (Actions: write), minting a 1-hour installation token from a JWT signed with the App's key. No personal token, nothing to renew.
+- A change within 60 s of the last dispatch sends nothing more: that dispatch's build starts five minutes later and includes it anyway.
+- If GitHub can't be reached, the API logs a warning and the nightly build publishes the change.
+
 #### A product list that works without JavaScript
 
 `/products` renders every card in display order. Without JavaScript that's the whole catalogue, in order. With it, the script reveals the controls and then **moves and hides the existing cards** rather than rendering new ones, so there's one source of markup and no flash of different content.
@@ -922,6 +947,7 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 - **Shop details:** staff edit the opening hours in the CRM (a switch and two times per day; the shop's standard week, Wednesday to Friday 9–6 and Saturday 9–1, until they do); the storefront groups them ("Wednesday to Friday, 9am to 6pm") and publishes them as schema.org data for search engines. Staff also run a banner across the top of the site (text, an optional link, optional start and end), which the site shows and hides on time between builds and visitors can dismiss.
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
 - **Storefront:** home, About us and Contact pages (the shop's real name, address, phone and map; placeholder email, copy and photos; a contact form that isn't connected yet), a category drop-down in the header, the full product list with search, category filters, sorting and paging (all in the URL), a page per category, and product pages with breadcrumbs and a variant picker linked to the URL's `#hash`.
+- **Storefront publishing:** an automatic rebuild about five minutes after the last catalogue, hours or banner change (debounced in GitHub Actions, started by the API as a GitHub App), plus a nightly build that drops expired banners.
 - **Product images (API):** direct-to-Blob-Storage uploads with signed URLs, type checking from the file's bytes, processing (upright, metadata stripped, resized, re-encoded) and cleanup after commit.
 - **Development:** dev seeding of users and a sample catalogue, and the whole stack in Docker with one command.
 - **Deployment groundwork:** the production container image (built and checked in CI), and opt-in seeded accounts for staging so it can run before email is set up.
@@ -929,6 +955,6 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 **Next**
 - **Staging on Azure:** infrastructure as code (Bicep) for the Container App, Azure SQL, Blob Storage and two Static Web Apps is in place, with deploy workflows for all three apps (OIDC, `develop` → staging, `main` → production). Production follows with the real domain.
 - **Lighter list thumbnails:** the CRM's list and the storefront's cards load each full 2400 px image (a few hundred KB each). A small rendition made at upload (or by the storefront build) would cut that.
-- **Storefront publishing:** a rebuild trigger when the catalogue changes (the nightly build already drops expired banners). Then the real enquiry form, analytics and the client's own copy, photos and email address.
+- **Storefront:** the real enquiry form, analytics and the client's own copy, photos and email address.
 - **Before go-live:** refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.

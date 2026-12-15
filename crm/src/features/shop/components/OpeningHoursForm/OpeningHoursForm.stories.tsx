@@ -73,6 +73,6 @@ export const DefaultWeek: Story = {
 export const AfterSaving: Story = {
   args: {
     hours: typicalWeek,
-    status: "Changes saved. The website shows them after its next update.",
+    status: "Changes saved. The website updates within about 10 minutes.",
   },
 };
