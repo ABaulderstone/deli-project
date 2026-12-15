@@ -15,8 +15,11 @@ on:
         options: [what-if, deploy]
         default: what-if
 
+# Shared with "Deploy backend": both write the container app, and this run keeps the image running
+# when it starts, so a backend deploy finishing mid-run would be rolled back. GitHub keeps one
+# pending run per group (a newer one replaces it), so re-run this if it shows as cancelled.
 concurrency:
-  group: deploy-infra-${{ github.ref_name }}
+  group: deploy-api-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:

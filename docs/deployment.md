@@ -117,6 +117,7 @@ To rotate the key: generate a new one, convert it, `az keyvault secret set` agai
 ## Things to know
 
 - **`imageTag` in the `.bicepparam` is only for the first deploy.** Afterwards "Deploy backend" owns the image, and "Deploy infra" passes the running image's tag so a Bicep change never rolls the API back. Running `az deployment sub create` by hand does roll it back, unless you add `-p imageTag=<the running tag>`.
+- **Deploy backend and Deploy infra take turns** per branch (concurrency group `deploy-api-<branch>`), because both write the container app. GitHub keeps only one *pending* run per group, so if one shows as cancelled while another was queued, run it again.
 - **Tests aren't re-run before a deploy.** The deploy trusts the PR's checks. A direct push to `develop` or `main` (which the rulesets block) would deploy untested code.
 - **The nightly build wakes staging's API and database** once a day (a minute or two of compute). If staging's costs matter more than its freshness, drop `develop` from the `nightly` job.
 - GitHub turns off scheduled workflows in a public repo after **60 days without activity**. A quiet spell can stop the nightly build. Re-enable it from the Actions tab.
