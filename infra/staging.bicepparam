@@ -8,7 +8,7 @@ param suffix = '7k2p'
 param imageTag = '3307fa8'
 param seedUsers = true
 param emailEnabled = false
-param bindApiCertificate = false   // true on the third pass (4.4), and from then on
+param bindApiCertificate = true
 param alertEmails = [ 'alex.baulderstone@gmail.com' ]
 param sqlAdminPassword = az.getSecret('f9fb7d88-d6c4-4aff-8f09-d6007d4cf73a', 'rg-egm-shared', 'kv-egm-7k2p', 'staging-sql-admin-password')
 
