@@ -24,7 +24,7 @@ param sqlAdminPassword string
 param githubRepo string = 'ABaulderstone/deli-project' // whose `staging`/`prod` environments may deploy
 
 param alertEmails array
-param budgetStartDate string = '2026-12-01' // first of a month; fixed, so what-if stays quiet
+param budgetStartDate string = '2026-12-01T00:00:00Z' // first of a month, in the format Azure stores, so what-if stays quiet
 
 // Names the CLI chose for the hand-built staging. They only matter for the what-if in Step 2.
 param logAnalyticsName string = 'log-egm-${stage}'
@@ -66,7 +66,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
     category: 'Cost'
     amount: isProd ? 50 : 25
     timeGrain: 'Monthly'
-    timePeriod: { startDate: budgetStartDate }
+    timePeriod: { startDate: budgetStartDate, endDate: dateTimeAdd(budgetStartDate, 'P10Y') } // Azure's default end
     filter: {
       dimensions: { name: 'ResourceGroupName', operator: 'In', values: [ names.rg ] }
     }
