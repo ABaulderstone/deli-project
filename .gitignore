@@ -6,3 +6,6 @@ ideation/
 
 staging.env
 prod.env
+
+# Bicep build output (az bicep build / build-params); the .bicep files are the source
+infra/**/*.json

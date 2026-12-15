@@ -21,8 +21,11 @@ param apexTxtValues array = []            // storefront apex token(s), once Azur
 @secure()
 param sqlAdminPassword string
 
+param githubRepo string = 'ABaulderstone/deli-project' // whose `staging`/`prod` environments may deploy
+
 param alertEmails array
-param budgetStartDate string = '2026-12-01' // first of a month; fixed, so what-if stays quiet
+param budgetStartDate string = '2026-12-01T00:00:00Z' // first of a month, in the format Azure stores, so what-if stays quiet
+param budgetEndDate string = '2036-12-01T00:00:00Z'   // Azure's default (start + 10 years); dateTimeAdd(P10Y) misses leap days
 
 // Names the CLI chose for the hand-built staging. They only matter for the what-if in Step 2.
 param logAnalyticsName string = 'log-egm-${stage}'
@@ -36,6 +39,7 @@ var names = {
   keyVault: 'kv-egm-${suffix}'
   registry: 'egmacr${suffix}'
   identity: 'deli-${stage}-api-id'   // the one name that keeps the deli prefix
+  githubIdentity: 'id-egm-github-${stage}'
   sqlServer: 'egm-${stage}-sql-${suffix}'
   sqlDatabase: 'egm'
   storage: 'egm${stage}${suffix}'
@@ -63,7 +67,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
     category: 'Cost'
     amount: isProd ? 50 : 25
     timeGrain: 'Monthly'
-    timePeriod: { startDate: budgetStartDate }
+    timePeriod: { startDate: budgetStartDate, endDate: budgetEndDate }
     filter: {
       dimensions: { name: 'ResourceGroupName', operator: 'In', values: [ names.rg ] }
     }
@@ -113,6 +117,28 @@ module rolesShared 'modules/roles-shared.bicep' = {
     keyVaultName: names.keyVault
     registryName: names.registry
     principalId: identity.outputs.principalId
+  }
+  dependsOn: [ shared ]
+}
+
+// ---- GitHub Actions: the deploy workflows' identity (OIDC) ----
+module githubDeploy 'modules/github-deploy.bicep' = {
+  scope: rg
+  name: 'github-deploy-${stage}'
+  params: {
+    location: location
+    name: names.githubIdentity
+    githubRepo: githubRepo
+    githubEnvironment: stage
+  }
+}
+
+module rolesGithubShared 'modules/roles-github-shared.bicep' = {
+  scope: sharedRg
+  name: 'roles-github-shared-${stage}'
+  params: {
+    registryName: names.registry
+    principalId: githubDeploy.outputs.principalId
   }
   dependsOn: [ shared ]
 }
@@ -197,3 +223,4 @@ module email 'modules/email.bicep' = if (emailEnabled) {
 
 output apiFqdn string = 'api.${domain}'
 output environmentDefaultDomain string = containerApp.outputs.defaultDomain
+output githubDeployClientId string = githubDeploy.outputs.clientId // AZURE_CLIENT_ID on the GitHub environment

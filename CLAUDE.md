@@ -7,6 +7,7 @@ Deli project monorepo:
 | `backend/` | The API: Spring Boot 4.1 on Java 21, SQL Server, Flyway, JWT auth stored in cookies, RFC 9457 problem-detail errors | **`backend/CLAUDE.md`** |
 | `crm/` | The staff CRM: React 19 + TypeScript (Vite), React Router, TanStack Query, react-hook-form + zod, Tailwind | **`crm/CLAUDE.md`** |
 | `storefront/` | The public website: static Astro 7 + TypeScript, Tailwind, built from `GET /public/catalog` | **`storefront/CLAUDE.md`** |
+| `infra/` | Azure infrastructure as code: Bicep, one deployment per stage (`main.bicep` + `<stage>.bicepparam`) | `docs/deployment.md` |
 | `shared/` | Test data the apps check themselves against, e.g. `slug-cases.json` (the backend's `SlugUtils`, the CRM's slug preview and the storefront's variant slugs must agree) | n/a |
 
 This file holds what applies across them: the deployment layout, the API contract they share, ideation notes and the git workflow. Read the folder's own `CLAUDE.md` before working in it.
@@ -21,7 +22,7 @@ Planned production layout, **Azure-native**. All three are publicly reachable, a
 |------|------|---------|----------------------|
 | `api.deli.com` | `backend/` | Azure Container Apps (scales to zero), Azure SQL Database serverless (auto-pause) | n/a |
 | `crm.deli.com` | `crm/` (React + react-hook-form staff app) | Azure Static Web Apps | From the browser, with cookie auth (JWT cookies + CSRF) and CORS credentials |
-| `deli.com` | `storefront/` (Astro static site), built on hosted CI (deployment not set up yet) | Azure Static Web Apps | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
+| `deli.com` | `storefront/` (Astro static site), built on GitHub Actions (on merge and nightly) | Azure Static Web Apps | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
 
 Also: Azure Blob Storage for product images (the CRM uploads straight to it; the API never handles the file), and Azure Communication Services for email.
 
@@ -101,17 +102,21 @@ Every side must agree on these. The backend's implementation rules are in `backe
 
 ## Git workflow
 
-- **Do significant work on a branch, never directly on `main`.** If you're not sure whether a change counts as significant, ask before starting.
-- **Branch names start with `feature/`, `refactor/` or `hotfix/`**, e.g. `refactor/consistent-test-factories`. If it's unclear which prefix fits, ask.
+Branches and promotion follow **`develop` + `main`**; the full runbook (workflows, Azure sign-in, one-time setup) is **`docs/deployment.md`**.
+
+- **`develop` is the integration branch and deploys staging; `main` is what's live and deploys prod.** Both change only through PRs. Never commit directly to either.
+- **Normal work:** branch from `develop`, PR into `develop`. **Release:** a PR from `develop` into `main`. **Hotfix:** branch from `main`, PR into `main`, then a PR from `main` back into `develop`.
+- **Do significant work on a branch.** If you're not sure whether a change counts as significant, ask before starting.
+- **Branch names start with `feature/`, `refactor/` or `hotfix/`**, e.g. `refactor/consistent-test-factories`. `feature/` and `refactor/` branch from `develop`, `hotfix/` from `main`. If it's unclear which prefix fits, ask.
 - **Every PR description must include:**
   - **Summary**: what changed.
   - **Why**: the reason for the change.
   - **Potential future issues**: risks, follow-ups, known gaps, or anything a later change could trip over.
-- **Never merge PRs.** The maintainer merges every PR manually. After a merge you may be asked to clean up branches (delete the local and remote branch, prune). Only do that when asked.
+- **Never merge PRs.** The maintainer merges every PR manually, and merging deploys (into `develop`: staging; into `main`: prod). After a merge you may be asked to clean up branches (delete the local and remote branch, prune). Only do that when asked. **Never delete `develop`, `main` or `badges`.**
 
 ## CI
 
-Each app has its own workflow, triggered only by PRs to `main` that touch its folder:
+Each app has its own test workflow, triggered only by PRs into `develop` or `main` that touch its folder:
 
 | Workflow | Runs on changes to | Does |
 |----------|--------------------|------|
@@ -121,7 +126,11 @@ Each app has its own workflow, triggered only by PRs to `main` that touch its fo
 
 All three also run on changes to `shared/**`. A PR that only changes other root files (e.g. this `CLAUDE.md`) runs none.
 
-All three workflows also run on **pushes to `main`** (so `main` is tested after every merge). On those runs a separate `badge` job (the only job with `contents: write`) counts the passing tests from the JUnit reports with `.github/scripts/test-badge.py` and commits a shields.io JSON file to the **`badges` branch**, which the README's count badges read. Never delete the `badges` branch when cleaning up. The CRM and the storefront write JUnit only in CI (Vitest via CLI flags in the workflow, Playwright via its CI reporter list).
+All three workflows also run on **pushes to `develop` and `main`** (so both are tested after every merge). On `main` pushes only, a separate `badge` job (the only job with `contents: write`) counts the passing tests from the JUnit reports with `.github/scripts/test-badge.py` and commits a shields.io JSON file to the **`badges` branch**, which the README's count badges read. Never delete the `badges` branch when cleaning up. The CRM and the storefront write JUnit only in CI (Vitest via CLI flags in the workflow, Playwright via its CI reporter list).
+
+### Deploys (CD)
+
+`deploy-backend.yml`, `deploy-crm.yml` and `deploy-storefront.yml` run on pushes to `develop` (→ staging) and `main` (→ prod) that touch their app, and by hand; the storefront also rebuilds nightly. `deploy-infra.yml` applies the Bicep, by hand only (`what-if`, then `deploy`). They sign in to Azure with OIDC through the GitHub environments `staging`, `prod` and `infra` (no Azure secrets in GitHub), skip prod until the repo variable `PROD_DEPLOYS_ENABLED` is `true`, and derive resource names from `infra/main.bicep`'s naming: change both together. Details and setup: `docs/deployment.md`.
 
 ## README
 

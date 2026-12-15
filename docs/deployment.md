@@ -1,0 +1,78 @@
+# Deployment: branches, workflows and one-time setup
+
+How code gets from a feature branch to staging and production, and the settings in Azure and GitHub that make it work. The infrastructure itself is `infra/main.bicep` (one deployment per stage, parameters in `infra/<stage>.bicepparam`).
+
+## Branches
+
+| Branch | What it is | Deploys to |
+|--------|------------|------------|
+| `feature/*`, `refactor/*` | Work in progress, branched from `develop` | nowhere (PR checks only) |
+| `develop` | The integration branch: everything merged and waiting for release | **staging**, on every merge |
+| `main` | What's live | **prod**, on every merge |
+| `hotfix/*` | An urgent prod fix, branched from `main` | nowhere (PR checks only) |
+
+- **Day to day:** branch from `develop`, PR into `develop`. Merging deploys staging.
+- **Release:** when staging looks right, open a PR from `develop` into `main` (title "Release: …", listing what's in it). Merging deploys prod. Prod gets the **same backend image** staging ran: images are tagged with the hash of `backend/`'s tree, which a merge doesn't change, so the prod deploy finds the image and only points the container app at it.
+- **Hotfix:** branch from `main`, PR into `main` (deploys prod), then PR `main` into `develop` straight away so the fix isn't lost by the next release.
+- `develop` and `main` only change through PRs. The maintainer merges every PR.
+
+## Workflows
+
+| Workflow | Trigger | Does |
+|----------|---------|------|
+| `backend-tests.yml`, `crm-tests.yml`, `storefront-tests.yml` | PRs into `develop` or `main`, pushes to either (path-filtered) | the test suites; on `main` pushes only, the README's test badges |
+| `infra-check.yml` | PRs touching `infra/` | builds the Bicep and parameter files, rejects placeholders |
+| `deploy-backend.yml` | push to `develop`/`main` touching `backend/`, or by hand | builds and pushes the image to ACR (unless that tree's image already exists), `az containerapp update`, waits for `GET /auth/csrf` → 204 through the cold start |
+| `deploy-crm.yml` | push touching `crm/`, or by hand | `npm run build` with `VITE_API_URL=https://api.<domain>`, uploads `crm/dist` to the CRM Static Web App |
+| `deploy-storefront.yml` | push touching `storefront/`, by hand, and **nightly** (00:05 AEST) | builds from the stage's own `GET /public/catalog` (with `SITE_DOMAIN`), uploads to the storefront Static Web App. Staging gets `X-Robots-Tag: noindex` and a disallow-all `robots.txt` |
+| `deploy-infra.yml` | by hand only, `what-if` or `deploy` | `az deployment sub what-if` / `create` with `infra/<stage>.bicepparam`, keeping the image that's running |
+
+The branch picks the stage everywhere: a run on `develop` deploys staging, a run on `main` deploys prod. To redeploy by hand, run the workflow from the Actions tab on that branch. The nightly storefront build starts one run per branch for the same reason (`gh workflow run … --ref develop`, then `--ref main`).
+
+Prod deploys are skipped until the repo variable `PROD_DEPLOYS_ENABLED` is `true`, so merges into `main` don't fail while prod doesn't exist.
+
+### How the workflows sign in to Azure
+
+OIDC, with no secrets stored in GitHub. Each GitHub environment has a user-assigned managed identity in Azure whose federated credential trusts `repo:<owner>/<repo>:environment:<name>`. Only a job running in that environment can get a token, and each environment only accepts its own branch.
+
+| GitHub environment | Branches allowed | Azure identity | Can do |
+|--------------------|------------------|----------------|--------|
+| `staging` | `develop` | `id-egm-github-staging` (`rg-egm-staging`, from `main.bicep`) | Contributor on `rg-egm-staging`, AcrPush on the shared registry |
+| `prod` | `main` | `id-egm-github-prod` (`rg-egm-prod`, from `main.bicep`) | Contributor on `rg-egm-prod`, AcrPush on the shared registry |
+| `infra` | `develop`, `main` | `id-egm-github-infra` (`rg-egm-shared`, from `infra/bootstrap/github-infra.bicep`) | **Owner** of the subscription, so **required reviewer** |
+
+The Static Web Apps' deployment tokens are read with `az staticwebapp secrets list` during each deploy, so they aren't stored in GitHub either. Resetting one in the portal needs no change here.
+
+## One-time setup
+
+In this order. The first two need a subscription Owner at a terminal (`az login`).
+
+1. **Bootstrap the infra identity:**
+   ```bash
+   az deployment sub create -l australiaeast -n github-infra \
+     -f infra/bootstrap/github-infra.bicep -p githubRepo=<owner>/<repo>
+   ```
+   Note the `clientId` output.
+2. **Deploy staging's Bicep once more** (as you have been, or through step 5 below once the `infra` environment exists), so `id-egm-github-staging` exists. Its client id is the `githubDeployClientId` output.
+3. **GitHub repo variables** (Settings → Secrets and variables → Actions → Variables): `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_SUFFIX` (the `suffix` in the `.bicepparam`, e.g. `7k2p`). Leave `PROD_DEPLOYS_ENABLED` unset until prod exists.
+4. **GitHub environments** (Settings → Environments). For each, set *Deployment branches and tags* → *Selected branches* as in the table above, and its variables:
+   - `staging`: `AZURE_CLIENT_ID` (staging's `githubDeployClientId`), `SITE_DOMAIN` (staging's domain)
+   - `prod`: the same for prod, once it exists. Optionally a required reviewer, so the release PR's merge waits for one more click before going live.
+   - `infra`: `AZURE_CLIENT_ID` (the bootstrap's `clientId`), and **Required reviewers: the maintainer**.
+5. **Create `develop`** from `main` and make it the **default branch** (Settings → General), so new PRs target it.
+6. **Protect `develop` and `main`** (Settings → Rules → Rulesets): require a pull request before merging, block force pushes and deletion. Don't add the path-filtered test workflows as *required* checks: a check that doesn't run (a CRM-only PR has no backend run) would block the merge forever.
+7. Run **Deploy backend**, **Deploy CRM** and **Deploy storefront** by hand on `develop` once, to check staging end to end.
+
+### When prod is ready
+
+1. Fill in `infra/prod.bicepparam` and run **Deploy infra** on `main` (`what-if`, then `deploy`), following the pass flags in it.
+2. Set the `prod` environment's `AZURE_CLIENT_ID` and `SITE_DOMAIN`.
+3. Set the repo variable `PROD_DEPLOYS_ENABLED=true`, then run the three app deploys by hand on `main`.
+
+## Things to know
+
+- **`imageTag` in the `.bicepparam` is only for the first deploy.** Afterwards "Deploy backend" owns the image, and "Deploy infra" passes the running image's tag so a Bicep change never rolls the API back. Running `az deployment sub create` by hand does roll it back, unless you add `-p imageTag=<the running tag>`.
+- **Tests aren't re-run before a deploy.** The deploy trusts the PR's checks. A direct push to `develop` or `main` (which the rulesets block) would deploy untested code.
+- **The nightly build wakes staging's API and database** once a day (a minute or two of compute). If staging's costs matter more than its freshness, drop `develop` from the `nightly` job.
+- GitHub turns off scheduled workflows in a public repo after **60 days without activity**. A quiet spell can stop the nightly build. Re-enable it from the Actions tab.
+- **Handover:** the GitHub identities belong to the subscription. In a new subscription, run the bootstrap and `main.bicep` again, then update the client ids in GitHub.

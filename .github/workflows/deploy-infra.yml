@@ -1,0 +1,91 @@
+name: Deploy infra
+
+# Applies infra/main.bicep with the stage's .bicepparam: run it on develop for staging, on main
+# for prod. Manual only: Bicep changes are rare and some need pass flags set by hand first
+# (bindApiCertificate, linkEmailDomain...). Run "what-if" first, read the summary, then "deploy".
+#
+# Signs in as the `infra` environment's identity (Owner of the subscription, made once by
+# infra/bootstrap/github-infra.bicep), so that environment requires a reviewer.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'what-if only shows the changes; deploy applies them'
+        type: choice
+        options: [what-if, deploy]
+        default: what-if
+
+concurrency:
+  group: deploy-infra-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # OIDC sign-in to Azure
+
+jobs:
+  bicep:
+    name: ${{ inputs.mode }} ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+    if: github.ref_name == 'develop' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # managed certificates and SQL can take a while
+    environment: infra
+    env:
+      STAGE: ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+      RG: rg-egm-${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+      LOCATION: australiaeast
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the settings
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          .github/scripts/require-vars.sh AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID
+          if grep -nE "'<[^>]+>'" "infra/$STAGE.bicepparam"; then
+            echo "::error::infra/$STAGE.bicepparam still has placeholders"
+            exit 1
+          fi
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # The .bicepparam's imageTag is only for the first deploy: after that "Deploy backend" owns
+      # the image, so keep whatever is running instead of rolling it back.
+      - name: Keep the running image
+        run: |
+          image=$(az containerapp show -g "$RG" -n api --query 'properties.template.containers[0].image' -o tsv 2>/dev/null || true)
+          if [ -n "$image" ]; then
+            echo "IMAGE_TAG=${image##*:}" >> "$GITHUB_ENV"
+            echo "Keeping the running image \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No running app: using the imageTag in infra/$STAGE.bicepparam" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: What-if
+        env:
+          AZURE_CORE_NO_COLOR: 'true'
+        run: |
+          extra=(); [ -n "${IMAGE_TAG:-}" ] && extra=(--parameters "imageTag=$IMAGE_TAG")
+          az deployment sub what-if -l "$LOCATION" -n "egm-$STAGE" \
+            --parameters "infra/$STAGE.bicepparam" "${extra[@]}" | tee whatif.txt
+          { echo "### What-if: $STAGE"; echo '```'; cat whatif.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy
+        if: inputs.mode == 'deploy'
+        run: |
+          extra=(); [ -n "${IMAGE_TAG:-}" ] && extra=(--parameters "imageTag=$IMAGE_TAG")
+          az deployment sub create -l "$LOCATION" -n "egm-$STAGE-${{ github.run_number }}" \
+            --parameters "infra/$STAGE.bicepparam" "${extra[@]}" \
+            --query properties.outputs -o json > outputs.json
+          client_id=$(jq -r .githubDeployClientId.value outputs.json)
+          {
+            echo "### Deployed $STAGE"
+            echo "The \`$STAGE\` GitHub environment's \`AZURE_CLIENT_ID\` should be \`$client_id\`."
+          } >> "$GITHUB_STEP_SUMMARY"

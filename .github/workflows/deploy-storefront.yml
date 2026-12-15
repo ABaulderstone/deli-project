@@ -1,0 +1,131 @@
+name: Deploy storefront
+
+# Builds the static site from the stage's own API (GET /public/catalog) and uploads it.
+# Like the other deploys, the branch picks the stage: develop → staging, main → prod.
+#   push:              after a storefront change is merged
+#   workflow_dispatch: by hand, or from the API for the future rebuild hook (run it on develop or main)
+#   schedule:          every night, so expired banners leave the HTML and catalogue changes made in
+#                      the CRM go live at least daily. It starts one workflow_dispatch run per
+#                      branch, because GitHub only schedules on the default branch and each
+#                      environment only accepts its own branch.
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - 'storefront/**'
+      - '.github/workflows/deploy-storefront.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '5 14 * * *' # 00:05 AEST / 01:05 AEDT
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    name: Start the nightly builds
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # workflow_dispatch with GITHUB_TOKEN is allowed to start a run
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PROD_ENABLED: ${{ vars.PROD_DEPLOYS_ENABLED }}
+    steps:
+      - run: |
+          gh workflow run deploy-storefront.yml --ref develop
+          echo "Started staging (develop)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PROD_ENABLED" = "true" ]; then
+            gh workflow run deploy-storefront.yml --ref main
+            echo "Started prod (main)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy:
+    name: Deploy to ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+    # prod deploys wait until prod exists (repo variable PROD_DEPLOYS_ENABLED=true)
+    if: >-
+      github.event_name != 'schedule' &&
+      (github.ref_name == 'develop' || github.ref_name == 'main') &&
+      (github.ref_name == 'develop' || vars.PROD_DEPLOYS_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20 # the build waits up to ~4 minutes for a cold API
+    permissions:
+      contents: read
+      id-token: write # OIDC sign-in to Azure
+    concurrency:
+      group: deploy-storefront-${{ github.ref_name }}
+      cancel-in-progress: false
+    environment:
+      name: ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+    env:
+      STAGE: ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+      # names follow infra/main.bicep
+      RG: rg-egm-${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+      SWA: egm-${{ github.ref_name == 'main' && 'prod' || 'staging' }}-storefront
+      SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the environment's settings
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: .github/scripts/require-vars.sh SITE_DOMAIN AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: storefront/package-lock.json
+
+      - name: Install dependencies
+        working-directory: storefront
+        run: npm ci
+
+      # fetchCatalog retries through the API's cold start (lib/catalog/load.ts)
+      - name: Build from the stage's API
+        working-directory: storefront
+        env:
+          CATALOG_API_URL: https://api.${{ vars.SITE_DOMAIN }}
+        run: npm run build
+
+      # Staging must never be indexed: a header on every response plus a robots.txt
+      - name: Keep staging out of search engines
+        if: env.STAGE != 'prod'
+        working-directory: storefront/dist
+        run: |
+          jq '.globalHeaders["X-Robots-Tag"] = "noindex, nofollow"' staticwebapp.config.json > config.tmp
+          mv config.tmp staticwebapp.config.json
+          printf 'User-agent: *\nDisallow: /\n' > robots.txt
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Read at deploy time, so no Static Web Apps token is stored in GitHub
+      - name: Deployment token
+        id: token
+        run: |
+          token=$(az staticwebapp secrets list -g "$RG" -n "$SWA" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Static Web Apps
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.token.outputs.token }}
+          action: upload
+          app_location: storefront/dist # already built above
+          skip_app_build: true
+          skip_api_build: true
+
+      - name: Summary
+        run: |
+          host=$(az staticwebapp show -g "$RG" -n "$SWA" --query defaultHostname -o tsv)
+          echo "Built $(git rev-parse --short HEAD) from https://api.$SITE_DOMAIN and deployed it to $STAGE (https://$host)" >> "$GITHUB_STEP_SUMMARY"

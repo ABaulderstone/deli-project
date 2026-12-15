@@ -26,6 +26,8 @@ First Playwright run: `npx playwright install chromium`.
 
 Config: copy `.env.example` to `.env.local`. `VITE_API_URL` is the backend base URL. **Every `VITE_*` value is compiled into the shipped JavaScript, so it's public. Never put secrets in one.**
 
+Deployed builds (`.github/workflows/deploy-crm.yml`, see `docs/deployment.md`) set `VITE_API_URL=https://api.<domain>`. `public/staticwebapp.config.json` gives Static Web Apps the SPA fallback (every path that isn't a file serves `index.html`, so deep links and refreshes work), long caching for the hashed `/assets/*`, `noindex` and a few security headers.
+
 ## Folder structure (`src/`)
 
 ```
