@@ -25,6 +25,7 @@ param githubRepo string = 'ABaulderstone/deli-project' // whose `staging`/`prod`
 
 param alertEmails array
 param budgetStartDate string = '2026-12-01T00:00:00Z' // first of a month, in the format Azure stores, so what-if stays quiet
+param budgetEndDate string = '2036-12-01T00:00:00Z'   // Azure's default (start + 10 years); dateTimeAdd(P10Y) misses leap days
 
 // Names the CLI chose for the hand-built staging. They only matter for the what-if in Step 2.
 param logAnalyticsName string = 'log-egm-${stage}'
@@ -66,7 +67,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
     category: 'Cost'
     amount: isProd ? 50 : 25
     timeGrain: 'Monthly'
-    timePeriod: { startDate: budgetStartDate, endDate: dateTimeAdd(budgetStartDate, 'P10Y') } // Azure's default end
+    timePeriod: { startDate: budgetStartDate, endDate: budgetEndDate }
     filter: {
       dimensions: { name: 'ResourceGroupName', operator: 'In', values: [ names.rg ] }
     }
