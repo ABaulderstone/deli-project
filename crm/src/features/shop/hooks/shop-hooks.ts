@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PRODUCTS_KEY } from "../../products/hooks/query-keys";
-import { refreshSiteBuildSoon } from "../../site-build/hooks/query-keys";
+import { expectSiteBuild } from "../../site-build/hooks/query-keys";
 import {
   getBanner,
   getBannerProductOptions,
@@ -32,7 +32,7 @@ export function useUpdateOpeningHours() {
     onSuccess: (saved) => {
       queryClient.setQueryData(OPENING_HOURS_KEY, saved);
       // the API asks for a rebuild after saving: show "Changes waiting" on the Website card
-      refreshSiteBuildSoon(queryClient);
+      expectSiteBuild(queryClient);
     },
   });
 }
@@ -48,7 +48,7 @@ export function useUpdateBanner() {
     mutationFn: updateBanner,
     onSuccess: (saved) => {
       queryClient.setQueryData(BANNER_KEY, saved);
-      refreshSiteBuildSoon(queryClient);
+      expectSiteBuild(queryClient);
     },
   });
 }

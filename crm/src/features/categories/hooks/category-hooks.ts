@@ -7,6 +7,7 @@ import {
 } from "../api/category-api";
 import { PRODUCTS_KEY } from "../../products/hooks/query-keys";
 import type { UpdateCategoryRequest } from "../types";
+import { expectSiteBuild } from "../../site-build/hooks/query-keys";
 
 export const CATEGORIES_KEY = ["categories"] as const;
 
@@ -20,11 +21,14 @@ export function useCategories() {
  */
 function useInvalidateCategories() {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
+  return () => {
+    // every category write starts a website build too (the API asks for one)
+    expectSiteBuild(queryClient);
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: CATEGORIES_KEY }),
       queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY }),
     ]);
+  };
 }
 
 export function useCreateCategory() {

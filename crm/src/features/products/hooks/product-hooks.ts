@@ -30,6 +30,7 @@ import type {
   UpdateVariantRequest,
 } from "../types";
 import type { ProductListParams } from "../utils/list-params";
+import { expectSiteBuild } from "../../site-build/hooks/query-keys";
 import { PRODUCT_LISTS_KEY, productKey, productListKey } from "./query-keys";
 
 /**
@@ -50,10 +51,13 @@ export function useProduct(id: string) {
 
 /**
  * The list shows names, thumbnails, statuses and variant counts, and a write can move a product
- * between pages or filters, so every product write refetches every cached page of it.
+ * between pages or filters, so every product write refetches every cached page of it. Every
+ * product write also starts a website build (the API asks for one), which Site details follows.
  */
-const invalidateList = (queryClient: ReturnType<typeof useQueryClient>) =>
-  queryClient.invalidateQueries({ queryKey: PRODUCT_LISTS_KEY });
+const invalidateList = (queryClient: ReturnType<typeof useQueryClient>) => {
+  expectSiteBuild(queryClient);
+  return queryClient.invalidateQueries({ queryKey: PRODUCT_LISTS_KEY });
+};
 
 /**
  * Seeds the new product's detail query with the response (the page goes there next, so it shows
@@ -158,7 +162,10 @@ export function useReorderVariants(productId: string) {
       }
       return { previous };
     },
-    onSuccess: (product) => queryClient.setQueryData(key, product),
+    onSuccess: (product) => {
+      queryClient.setQueryData(key, product);
+      expectSiteBuild(queryClient);
+    },
     onError: (_error, _ids, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
       return queryClient.invalidateQueries({ queryKey: key });
@@ -209,6 +216,7 @@ export function useUpdateImageAltText(productId: string) {
     mutationFn: (altText: string) => updateImageAltText(productId, altText),
     onSuccess: (product) => {
       queryClient.setQueryData(productKey(productId), product);
+      expectSiteBuild(queryClient);
     },
   });
 }
