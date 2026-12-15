@@ -20,6 +20,7 @@ import com.deli.backend.product.dtos.ReorderVariantsRequest;
 import com.deli.backend.product.dtos.UpdateVariantRequest;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductVariant;
+import com.deli.backend.siterebuild.SiteChanges;
 
 import jakarta.transaction.Transactional;
 
@@ -40,9 +41,11 @@ public class ProductVariantService {
     private static final String LABEL_UNIQUE_CONSTRAINT = "uq_product_variant_label";
 
     private final ProductRepository productRepo;
+    private final SiteChanges siteChanges;
 
-    public ProductVariantService(ProductRepository productRepo) {
+    public ProductVariantService(ProductRepository productRepo, SiteChanges siteChanges) {
         this.productRepo = productRepo;
+        this.siteChanges = siteChanges;
     }
 
     /** Adds a variant at the end of the product's list. */
@@ -60,6 +63,7 @@ public class ProductVariantService {
         product.addVariant(variant);
 
         product.markChanged();
+        siteChanges.changed(SiteChanges.VARIANT);
         flushHandlingLabelConflict();
         return variant;
     }
@@ -83,6 +87,7 @@ public class ProductVariantService {
         variant.setActive(data.active());
 
         product.markChanged();
+        siteChanges.changed(SiteChanges.VARIANT);
         flushHandlingLabelConflict();
         return variant;
     }
@@ -109,6 +114,7 @@ public class ProductVariantService {
 
         product.getVariants().remove(variant);
         product.markChanged();
+        siteChanges.changed(SiteChanges.VARIANT);
         productRepo.flush();
     }
 
@@ -131,6 +137,7 @@ public class ProductVariantService {
         }
         product.getVariants().sort((a, b) -> Integer.compare(a.getSortOrder(), b.getSortOrder()));
         product.markChanged();
+        siteChanges.changed(SiteChanges.VARIANT);
         productRepo.flush();
 
         // the lock query doesn't fetch the (lazy) category or image; the response needs them after the transaction

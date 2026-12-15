@@ -35,6 +35,7 @@ import com.deli.backend.product.entities.Product;
 import com.deli.backend.product.entities.ProductImage;
 import com.deli.backend.product.entities.ProductVariant;
 import com.deli.backend.storage.ImageStorage;
+import com.deli.backend.siterebuild.SiteChanges;
 
 import jakarta.transaction.Transactional;
 
@@ -51,13 +52,15 @@ public class ProductService {
     private final CategoryRepository categoryRepo;
     private final SlugResolver slugResolver;
     private final ImageStorage imageStorage;
+    private final SiteChanges siteChanges;
 
     public ProductService(ProductRepository repo, CategoryRepository categoryRepo, SlugResolver slugResolver,
-            ImageStorage imageStorage) {
+            ImageStorage imageStorage, SiteChanges siteChanges) {
         this.repo = repo;
         this.categoryRepo = categoryRepo;
         this.slugResolver = slugResolver;
         this.imageStorage = imageStorage;
+        this.siteChanges = siteChanges;
     }
 
     /**
@@ -116,7 +119,9 @@ public class ProductService {
             product.addVariant(variant);
         }
 
-        return saveHandlingConflicts(product);
+        Product saved = saveHandlingConflicts(product);
+        siteChanges.changed(SiteChanges.PRODUCT);
+        return saved;
     }
 
     /**
@@ -151,7 +156,9 @@ public class ProductService {
             product.setActive(data.active());
         }
 
-        return saveHandlingConflicts(product);
+        Product saved = saveHandlingConflicts(product);
+        siteChanges.changed(SiteChanges.PRODUCT);
+        return saved;
     }
 
     /**
@@ -165,6 +172,7 @@ public class ProductService {
         Product product = findById(id);
         List<String> imageKeys = product.getImages().stream().map(ProductImage::getStorageKey).toList();
         repo.delete(product);
+        siteChanges.changed(SiteChanges.PRODUCT);
         if (!imageKeys.isEmpty()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

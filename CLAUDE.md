@@ -22,7 +22,7 @@ Planned production layout, **Azure-native**. All three are publicly reachable, a
 |------|------|---------|----------------------|
 | `api.deli.com` | `backend/` | Azure Container Apps (scales to zero), Azure SQL Database serverless (auto-pause) | n/a |
 | `crm.deli.com` | `crm/` (React + react-hook-form staff app) | Azure Static Web Apps | From the browser, with cookie auth (JWT cookies + CSRF) and CORS credentials |
-| `deli.com` | `storefront/` (Astro static site), built on GitHub Actions (on merge and nightly) | Azure Static Web Apps | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
+| `deli.com` | `storefront/` (Astro static site), built on GitHub Actions (on merge, nightly, and by the API ~5 minutes after a catalogue change) | Azure Static Web Apps | **Only at build time**, anonymously via `GET /public/**`. Customers' browsers never call the API. |
 
 Also: Azure Blob Storage for product images (the CRM uploads straight to it; the API never handles the file), and Azure Communication Services for email.
 
@@ -130,7 +130,7 @@ All three workflows also run on **pushes to `develop` and `main`** (so both are 
 
 ### Deploys (CD)
 
-`deploy-backend.yml`, `deploy-crm.yml` and `deploy-storefront.yml` run on pushes to `develop` (→ staging) and `main` (→ prod) that touch their app, and by hand; the storefront also rebuilds nightly. `deploy-infra.yml` applies the Bicep, by hand only (`what-if`, then `deploy`). They sign in to Azure with OIDC through the GitHub environments `staging`, `prod` and `infra` (no Azure secrets in GitHub), skip prod until the repo variable `PROD_DEPLOYS_ENABLED` is `true`, and derive resource names from `infra/main.bicep`'s naming: change both together. Details and setup: `docs/deployment.md`.
+`deploy-backend.yml`, `deploy-crm.yml` and `deploy-storefront.yml` run on pushes to `develop` (→ staging) and `main` (→ prod) that touch their app, and by hand; the storefront also rebuilds nightly, and the API dispatches it (`workflow_dispatch` as a GitHub App, debounced by the workflow's `debounce` job) after catalogue changes. `deploy-infra.yml` applies the Bicep, by hand only (`what-if`, then `deploy`). They sign in to Azure with OIDC through the GitHub environments `staging`, `prod` and `infra` (no Azure secrets in GitHub), skip prod until the repo variable `PROD_DEPLOYS_ENABLED` is `true`, and derive resource names from `infra/main.bicep`'s naming: change both together. Details and setup: `docs/deployment.md`.
 
 ## README
 

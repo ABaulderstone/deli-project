@@ -38,12 +38,15 @@ import com.deli.backend.storage.ImageProcessor.UnusableImageException;
 import com.deli.backend.storage.ImageProperties;
 import com.deli.backend.storage.ImageStorage;
 import com.deli.backend.storage.ImageType;
+import com.deli.backend.siterebuild.SiteChanges;
 
 @ExtendWith(MockitoExtension.class)
 class ProductImageServiceTest {
 
     private static final long MAX_BYTES = 1024;
 
+    @Mock
+    private SiteChanges siteChanges;
     @Mock
     private ProductRepository productRepo;
     @Mock
@@ -59,7 +62,7 @@ class ProductImageServiceTest {
     @BeforeEach
     void setUp() {
         service = new ProductImageService(productRepo, storage, processor,
-                new ImageProperties(MAX_BYTES, 25_000_000, 2400, 0.85f));
+                new ImageProperties(MAX_BYTES, 25_000_000, 2400, 0.85f), siteChanges);
         // stands in for the transaction, so the after-commit cleanup can be registered and fired
         TransactionSynchronizationManager.initSynchronization();
     }
@@ -145,6 +148,7 @@ class ProductImageServiceTest {
                 .isInstanceOfSatisfying(ValidationException.class,
                         ex -> assertThat(ex.getErrors()).containsOnlyKeys("uploadId"));
         verify(storage, never()).publish(any(), any());
+        verify(siteChanges, never()).changed(any());
     }
 
     @Test
@@ -200,6 +204,7 @@ class ProductImageServiceTest {
         completeTransaction(TransactionSynchronization.STATUS_COMMITTED);
         verify(storage).deleteUpload(uploadName);
         verify(storage, never()).deletePublished(anyString());
+        verify(siteChanges).changed(SiteChanges.IMAGE);
     }
 
     @Test
@@ -261,6 +266,7 @@ class ProductImageServiceTest {
         verify(storage, never()).deletePublished(anyString());
         completeTransaction(TransactionSynchronization.STATUS_COMMITTED);
         verify(storage).deletePublished("old.png");
+        verify(siteChanges).changed(SiteChanges.IMAGE);
     }
 
     @Test
@@ -275,5 +281,6 @@ class ProductImageServiceTest {
 
         assertThat(existing.getAltText()).isEqualTo("A wedge of brie");
         assertThat(product.getUpdatedAt()).isAfter(LONG_AGO);
+        verify(siteChanges).changed(SiteChanges.IMAGE);
     }
 }

@@ -14,6 +14,7 @@ import com.deli.backend.common.utils.SlugResolver;
 import com.deli.backend.product.dtos.CreateCategoryRequest;
 import com.deli.backend.product.dtos.UpdateCategoryRequest;
 import com.deli.backend.product.entities.Category;
+import com.deli.backend.siterebuild.SiteChanges;
 
 import jakarta.transaction.Transactional;
 
@@ -27,18 +28,23 @@ public class CategoryService {
     public final CategoryRepository repo;
     public final ProductRepository productRepo;
     public final SlugResolver slugResolver;
+    private final SiteChanges siteChanges;
 
-    public CategoryService(CategoryRepository repo, ProductRepository productRepo, SlugResolver slugResolver) {
+    public CategoryService(CategoryRepository repo, ProductRepository productRepo, SlugResolver slugResolver,
+            SiteChanges siteChanges) {
         this.repo = repo;
         this.productRepo = productRepo;
         this.slugResolver = slugResolver;
+        this.siteChanges = siteChanges;
     }
 
     @Transactional
     public Category create(CreateCategoryRequest data) {
         Category newCategory = CreateCategoryRequest.toEntity(data);
         newCategory.setSlug(slugResolver.resolve(data.slug(), data.name(), s -> repo.findBySlug(s).isPresent()));
-        return saveHandlingSlugConflict(newCategory);
+        Category saved = saveHandlingSlugConflict(newCategory);
+        siteChanges.changed(SiteChanges.CATEGORY);
+        return saved;
     }
 
     public List<Category> findAll() {
@@ -74,7 +80,9 @@ public class CategoryService {
             category.setActive(data.active());
         }
 
-        return saveHandlingSlugConflict(category);
+        Category saved = saveHandlingSlugConflict(category);
+        siteChanges.changed(SiteChanges.CATEGORY);
+        return saved;
     }
 
     /**
@@ -95,6 +103,7 @@ public class CategoryService {
                     + (productCount == 1 ? " product" : " products") + ". Move or delete them first");
         }
         repo.delete(category);
+        siteChanges.changed(SiteChanges.CATEGORY);
     }
 
     /**

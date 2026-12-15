@@ -24,7 +24,7 @@ How code gets from a feature branch to staging and production, and the settings 
 | `infra-check.yml` | PRs touching `infra/` | builds the Bicep and parameter files, rejects placeholders |
 | `deploy-backend.yml` | push to `develop`/`main` touching `backend/`, or by hand | builds and pushes the image to ACR (unless that tree's image already exists), `az containerapp update`, waits for `GET /auth/csrf` → 204 through the cold start |
 | `deploy-crm.yml` | push touching `crm/`, or by hand | `npm run build` with `VITE_API_URL=https://api.<domain>`, uploads `crm/dist` to the CRM Static Web App |
-| `deploy-storefront.yml` | push touching `storefront/`, by hand, and **nightly** (00:05 AEST) | builds from the stage's own `GET /public/catalog` (with `SITE_DOMAIN`), uploads to the storefront Static Web App. Staging gets `X-Robots-Tag: noindex` and a disallow-all `robots.txt` |
+| `deploy-storefront.yml` | push touching `storefront/`, by hand, **nightly** (00:05 AEST), and **from the API** about 5 minutes after a catalogue change (see "Storefront rebuilds") | builds from the stage's own `GET /public/catalog` (with `SITE_DOMAIN`), uploads to the storefront Static Web App. Staging gets `X-Robots-Tag: noindex` and a disallow-all `robots.txt` |
 | `deploy-infra.yml` | by hand only, `what-if` or `deploy` | `az deployment sub what-if` / `create` with `infra/<stage>.bicepparam`, keeping the image that's running |
 
 The branch picks the stage everywhere: a run on `develop` deploys staging, a run on `main` deploys prod. To redeploy by hand, run the workflow from the Actions tab on that branch. The nightly storefront build starts one run per branch for the same reason (`gh workflow run … --ref develop`, then `--ref main`).
@@ -68,6 +68,51 @@ In this order. The first two need a subscription Owner at a terminal (`az login`
 1. Fill in `infra/prod.bicepparam` and run **Deploy infra** on `main` (`what-if`, then `deploy`), following the pass flags in it.
 2. Set the `prod` environment's `AZURE_CLIENT_ID` and `SITE_DOMAIN`.
 3. Set the repo variable `PROD_DEPLOYS_ENABLED=true`, then run the three app deploys by hand on `main`.
+
+## Storefront rebuilds
+
+The storefront is static, so a change made in the CRM (a product, category, variant, image, the opening hours or the banner) reaches the website when "Deploy storefront" next runs. The API starts that run itself, about 5 minutes after the last change.
+
+```mermaid
+sequenceDiagram
+    participant CRM
+    participant API
+    participant GitHub as GitHub Actions
+    CRM->>API: save (e.g. PUT /shop/hours)
+    API->>API: commit, then SiteChangedEvent
+    API->>GitHub: workflow_dispatch on develop/main (delay_minutes 5)
+    Note over GitHub: debounce job waits 5 min
+    CRM->>API: another save 2 min later
+    API->>GitHub: workflow_dispatch again
+    Note over GitHub: the first run's wait is cancelled, a new 5 min wait starts
+    GitHub->>API: GET /public/catalog (build), then upload to Static Web Apps
+```
+
+- **In the API** (`backend/.../siterebuild`): catalogue writes call `SiteChanges.changed(...)` inside their transaction, and `SiteRebuildListener` dispatches after the commit, on its own thread. A rolled-back write starts nothing, and staff never wait on GitHub. A change within 60 s of the last dispatch sends nothing more, because that dispatch's build starts later and includes it. Failures are logged as warnings, and the nightly build is the backstop.
+- **In the workflow:** the `debounce` job sleeps `delay_minutes` in a concurrency group that cancels the previous waiting run, so a burst of edits makes one build, and the cancelled runs show in the Actions history as cancelled. A run's name says what changed ("Rebuild: opening hours changed"), never which item: the Actions history is public.
+- **The stage comes from the branch:** the staging API dispatches on `develop`, prod on `main` (`SITE_REBUILD_REF`, set by Bicep).
+
+### Setting it up (once, then per stage)
+
+The API signs in as a **GitHub App**: not tied to a personal account, and its key doesn't expire.
+
+1. **Create the App** (GitHub → Settings → Developer settings → GitHub Apps → New):
+   - name, e.g. "<shop> storefront rebuild"; homepage: the repo
+   - **Webhook: off**
+   - Repository permissions: **Actions: Read and write** (Metadata: Read-only comes with it). Nothing else.
+   - "Only on this account"
+2. **Install it** on the repo only (the App's page → Install App → Only select repositories). The installation id is the number at the end of the installation's settings URL (`.../installations/<id>`). The App id is on the App's General page.
+3. **Generate a private key** (General → Private keys). GitHub downloads a PKCS#1 file, which the JDK can't read, so convert it and store it:
+   ```bash
+   openssl pkcs8 -topk8 -nocrypt -in ~/Downloads/<app>.private-key.pem -out github-app.pkcs8.pem
+   az keyvault secret set --vault-name kv-egm-<suffix> -n github-app-private-key -f github-app.pkcs8.pem
+   rm github-app.pkcs8.pem ~/Downloads/<app>.private-key.pem
+   ```
+   One App and one secret serve both stages (the secret isn't stage-prefixed).
+4. **Turn it on for a stage:** in `infra/<stage>.bicepparam` set `siteRebuildEnabled = true`, `githubAppId` and `githubAppInstallationId` (neither is secret), then run **Deploy infra** on that stage's branch (`what-if`, then `deploy`). The container app gets the `SITE_REBUILD_*` and `GITHUB_APP_*` variables and the key from the vault. With the flag on and a value missing, the API refuses to start, naming it.
+5. **Check:** change the hours in the CRM. A "Rebuild: opening hours changed" run appears with "Wait for more changes" running, and about 5 minutes later "Deploy to staging" runs.
+
+To rotate the key: generate a new one, convert it, `az keyvault secret set` again, then `az containerapp revision restart` (or wait up to 30 minutes), then delete the old key on GitHub. At handover, transfer the App to the new owner (App settings → Advanced) or create a new one and repeat steps 1 to 4.
 
 ## Things to know
 

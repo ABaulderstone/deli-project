@@ -69,6 +69,17 @@ app:
     endpoint: ${STORAGE_BLOB_ENDPOINT}
     public-container: ${STORAGE_PUBLIC_CONTAINER:product-images}
     upload-container: ${STORAGE_UPLOAD_CONTAINER:uploads}
+  site-rebuild:
+    # After a catalogue change, start the storefront workflow on this stage's branch (develop =
+    # staging, main = prod) as the GitHub App below. Off until the App is set up; when on, startup
+    # fails if any value is missing. The private key is a PKCS#8 PEM (a Key Vault secret).
+    enabled: ${SITE_REBUILD_ENABLED:false}
+    repository: ${SITE_REBUILD_REPOSITORY:}
+    ref: ${SITE_REBUILD_REF:}
+    github:
+      app-id: ${GITHUB_APP_ID:}
+      installation-id: ${GITHUB_APP_INSTALLATION_ID:}
+      private-key: ${GITHUB_APP_PRIVATE_KEY:}
 
 server:
   # TLS ends at the Container Apps ingress, which forwards X-Forwarded-Proto/-For. "native" lets

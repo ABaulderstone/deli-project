@@ -31,10 +31,13 @@ import com.deli.backend.common.utils.SlugResolver;
 import com.deli.backend.product.dtos.CreateCategoryRequest;
 import com.deli.backend.product.dtos.UpdateCategoryRequest;
 import com.deli.backend.product.entities.Category;
+import com.deli.backend.siterebuild.SiteChanges;
 
 @ExtendWith(MockitoExtension.class)
 class CategoryServiceTest {
 
+    @Mock
+    private SiteChanges siteChanges;
     @Mock
     private CategoryRepository repo;
     @Mock
@@ -57,6 +60,7 @@ class CategoryServiceTest {
         assertThat(created.getName()).isEqualTo("Olives & Antipasti");
         assertThat(created.getSlug()).isEqualTo("olives-antipasti");
         verify(repo).saveAndFlush(created);
+        verify(siteChanges).changed(SiteChanges.CATEGORY);
     }
 
     @Test
@@ -157,6 +161,7 @@ class CategoryServiceTest {
             assertThat(updated.getSlug()).isEqualTo("cheese");
             assertThat(updated.getSortOrder()).isEqualTo(7);
             assertThat(updated.isActive()).isFalse();
+            verify(siteChanges).changed(SiteChanges.CATEGORY);
         }
 
         @Test
@@ -258,6 +263,7 @@ class CategoryServiceTest {
             categoryService.delete(id);
 
             verify(repo).delete(category);
+            verify(siteChanges).changed(SiteChanges.CATEGORY);
         }
 
         @Test
@@ -271,6 +277,7 @@ class CategoryServiceTest {
                     .hasMessageContaining("still has 2 products");
 
             verify(repo, never()).delete(any());
+            verify(siteChanges, never()).changed(any());
         }
 
         @Test

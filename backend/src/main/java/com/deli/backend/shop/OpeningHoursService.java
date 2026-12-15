@@ -17,6 +17,7 @@ import com.deli.backend.common.exceptions.ValidationException;
 import com.deli.backend.shop.dtos.OpeningHoursDayRequest;
 import com.deli.backend.shop.dtos.UpdateOpeningHoursRequest;
 import com.deli.backend.shop.entities.OpeningHours;
+import com.deli.backend.siterebuild.SiteChanges;
 
 /** The shop's weekly opening hours: read by the CRM and the public catalog, replaced as a whole week. */
 @Service
@@ -35,9 +36,11 @@ public class OpeningHoursService {
             DayOfWeek.SATURDAY, new LocalTime[] { LocalTime.of(9, 0), LocalTime.of(13, 0) });
 
     private final OpeningHoursRepository repo;
+    private final SiteChanges siteChanges;
 
-    public OpeningHoursService(OpeningHoursRepository repo) {
+    public OpeningHoursService(OpeningHoursRepository repo, SiteChanges siteChanges) {
         this.repo = repo;
+        this.siteChanges = siteChanges;
     }
 
     /**
@@ -83,6 +86,7 @@ public class OpeningHoursService {
             hours.setHours(OpeningTimes.parse(day.opens()), OpeningTimes.parse(day.closes()));
         }
         repo.saveAllAndFlush(existing.values());
+        siteChanges.changed(SiteChanges.OPENING_HOURS);
         return repo.findAllByOrderByDayOfWeekAsc();
     }
 }

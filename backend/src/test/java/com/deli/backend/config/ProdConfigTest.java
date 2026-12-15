@@ -141,4 +141,33 @@ class ProdConfigTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("SITE_DOMAIN");
     }
+
+    @Test
+    void siteRebuild_offUnlessEnabled() throws IOException {
+        StandardEnvironment env = prodEnvironment(Map.of("SITE_DOMAIN", "example.org"));
+
+        assertThat(env.getProperty("app.site-rebuild.enabled")).isEqualTo("false");
+        assertThat(env.getProperty("app.site-rebuild.repository")).isEmpty();
+        assertThat(env.getProperty("app.site-rebuild.github.private-key")).isEmpty();
+    }
+
+    @Test
+    void siteRebuild_readsItsVariables() throws IOException {
+        Map<String, Object> envVars = new HashMap<>();
+        envVars.put("SITE_DOMAIN", "example.org");
+        envVars.put("SITE_REBUILD_ENABLED", "true");
+        envVars.put("SITE_REBUILD_REPOSITORY", "owner/repo");
+        envVars.put("SITE_REBUILD_REF", "develop");
+        envVars.put("GITHUB_APP_ID", "12345");
+        envVars.put("GITHUB_APP_INSTALLATION_ID", "678");
+        envVars.put("GITHUB_APP_PRIVATE_KEY", "-----BEGIN PRIVATE KEY-----");
+        StandardEnvironment env = prodEnvironment(envVars);
+
+        assertThat(env.getProperty("app.site-rebuild.enabled")).isEqualTo("true");
+        assertThat(env.getProperty("app.site-rebuild.repository")).isEqualTo("owner/repo");
+        assertThat(env.getProperty("app.site-rebuild.ref")).isEqualTo("develop");
+        assertThat(env.getProperty("app.site-rebuild.github.app-id")).isEqualTo("12345");
+        assertThat(env.getProperty("app.site-rebuild.github.installation-id")).isEqualTo("678");
+        assertThat(env.getProperty("app.site-rebuild.github.private-key")).isEqualTo("-----BEGIN PRIVATE KEY-----");
+    }
 }

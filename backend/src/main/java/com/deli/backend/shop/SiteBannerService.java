@@ -21,6 +21,7 @@ import com.deli.backend.shop.entities.BannerLinkType;
 import com.deli.backend.shop.entities.SiteBanner;
 import com.deli.backend.storefront.dtos.PublicBanner;
 import com.deli.backend.storefront.dtos.PublicBannerLink;
+import com.deli.backend.siterebuild.SiteChanges;
 
 /**
  * The storefront's single banner: staff read and replace it; the public catalog gets it while it's
@@ -33,13 +34,15 @@ public class SiteBannerService {
     private final ProductRepository productRepo;
     private final CategoryRepository categoryRepo;
     private final Clock clock;
+    private final SiteChanges siteChanges;
 
     public SiteBannerService(SiteBannerRepository repo, ProductRepository productRepo,
-            CategoryRepository categoryRepo, Clock clock) {
+            CategoryRepository categoryRepo, Clock clock, SiteChanges siteChanges) {
         this.repo = repo;
         this.productRepo = productRepo;
         this.categoryRepo = categoryRepo;
         this.clock = clock;
+        this.siteChanges = siteChanges;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +66,9 @@ public class SiteBannerService {
         banner.setText(data.text());
         banner.setLink(linkType, targetId);
         banner.setWindow(data.startsAt(), data.endsAt());
-        return toResponse(repo.saveAndFlush(banner));
+        SiteBanner saved = repo.saveAndFlush(banner);
+        siteChanges.changed(SiteChanges.BANNER);
+        return toResponse(saved);
     }
 
     /**
