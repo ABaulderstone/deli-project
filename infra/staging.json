@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "stage": {
+      "value": "staging"
+    },
+    "domain": {
+      "value": "egmstaging.dev"
+    },
+    "location": {
+      "value": "australiaeast"
+    },
+    "suffix": {
+      "value": "7k2p"
+    },
+    "imageTag": {
+      "value": "3307fa8"
+    },
+    "seedUsers": {
+      "value": true
+    },
+    "emailEnabled": {
+      "value": false
+    },
+    "bindApiCertificate": {
+      "value": false
+    },
+    "alertEmails": {
+      "value": [
+        "alex.baulderstone@gmail.com"
+      ]
+    },
+    "sqlAdminPassword": {
+      "reference": {
+        "keyVault": {
+          "id": "/subscriptions/f9fb7d88-d6c4-4aff-8f09-d6007d4cf73a/resourceGroups/rg-egm-shared/providers/Microsoft.KeyVault/vaults/kv-egm-7k2p"
+        },
+        "secretName": "staging-sql-admin-password"
+      }
+    },
+    "logAnalyticsName": {
+      "value": "workspace-rgegmstagingqzJu"
+    },
+    "apiCertificateName": {
+      "value": "mc-egm-staging-en-api-egmstaging-d-0232"
+    },
+    "sharedLockName": {
+      "value": "keep-shared"
+    }
+  }
+}
