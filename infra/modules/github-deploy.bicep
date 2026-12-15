@@ -7,7 +7,7 @@ param name string
 param githubRepo string        // owner/name
 param githubEnvironment string // the GitHub environment, named after the stage
 
-var contributor = 'b24988ac-6181-462b-a3ce-4f7a5b6b69a6'
+var contributor = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
 
 resource deployIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: name
