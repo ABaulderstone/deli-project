@@ -1,10 +1,16 @@
 package com.deli.backend.siterebuild;
 
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.equalTo;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.DayOfWeek;
 import java.util.Arrays;
@@ -37,7 +43,7 @@ import com.deli.backend.user.entities.User;
         "app.site-rebuild.ref=develop",
         "app.site-rebuild.github.app-id=12345",
         "app.site-rebuild.github.installation-id=678",
-        "app.site-rebuild.github.private-key=unused: the dispatcher is mocked",
+        "app.site-rebuild.github.private-key=unused: GitHub calls are mocked",
         // one listener serves the whole class, so one test's dispatch mustn't throttle the next
         "app.site-rebuild.throttle=0s",
 })
@@ -46,7 +52,7 @@ class SiteRebuildIT extends IntegrationTestSuite {
     private static final long ASYNC_WAIT_MS = 5_000;
 
     @MockitoBean
-    private GitHubWorkflowDispatcher dispatcher;
+    private GitHubActions actions;
 
     @Autowired
     public SiteRebuildIT(TestFixture testFixture, JwtService jwtService, CsrfTokenRepository csrfTokenRepository) {
@@ -78,7 +84,7 @@ class SiteRebuildIT extends IntegrationTestSuite {
                 .when().put("/shop/hours")
                 .then().statusCode(200);
 
-        verify(dispatcher, timeout(ASYNC_WAIT_MS).times(1)).dispatch(SiteChanges.OPENING_HOURS);
+        verify(actions, timeout(ASYNC_WAIT_MS).times(1)).dispatch(SiteChanges.OPENING_HOURS + " changed");
     }
 
     @Test
@@ -88,7 +94,7 @@ class SiteRebuildIT extends IntegrationTestSuite {
                 .when().put("/shop/hours")
                 .then().statusCode(400);
 
-        verify(dispatcher, after(1_000).never()).dispatch(anyString());
+        verify(actions, after(1_000).never()).dispatch(anyString());
     }
 
     @Test
@@ -100,6 +106,42 @@ class SiteRebuildIT extends IntegrationTestSuite {
                 .when().patch("/products/{id}", product.getId())
                 .then().statusCode(200);
 
-        verify(dispatcher, timeout(ASYNC_WAIT_MS).times(1)).dispatch(SiteChanges.PRODUCT);
+        verify(actions, timeout(ASYNC_WAIT_MS).times(1)).dispatch(SiteChanges.PRODUCT + " changed");
+    }
+
+    @Test
+    void postSiteBuild_buildsStraightAwayAndAnswers202() {
+        spec().withJwt(editor()).withCsrf().build()
+                .when().post("/site/build")
+                .then().statusCode(202)
+                .body(matchesJsonSchemaInClasspath("schemas/site-publish.json"));
+
+        verify(actions).dispatch(GitHubSiteBuilds.PUBLISH_NOW_REASON, 0);
+    }
+
+    @Test
+    void postSiteBuild_gitHubRefuses_answers503AndSaysChangesStillGoLive() {
+        doThrow(new IllegalStateException("422 from GitHub")).when(actions).dispatch(GitHubSiteBuilds.PUBLISH_NOW_REASON, 0);
+
+        spec().withJwt(editor()).withCsrf().build()
+                .when().post("/site/build")
+                .then().statusCode(503)
+                .contentType("application/problem+json")
+                .body(matchesJsonSchemaInClasspath("schemas/problem-detail.json"))
+                .body("type", endsWith("/problems/service-unavailable"))
+                .body("detail", containsString("on their own"));
+    }
+
+    @Test
+    void getSiteBuild_readsTheStatusFromGitHub() {
+        when(actions.delayMinutes()).thenReturn(5);
+        when(actions.recentRuns()).thenReturn(List.of());
+
+        spec().withJwt(editor()).build()
+                .when().get("/site/build")
+                .then().statusCode(200)
+                .body(matchesJsonSchemaInClasspath("schemas/site-build.json"))
+                .body("enabled", equalTo(true))
+                .body("state", equalTo("IDLE"));
     }
 }

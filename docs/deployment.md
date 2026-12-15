@@ -92,6 +92,14 @@ sequenceDiagram
 - **In the workflow:** the `debounce` job sleeps `delay_minutes` in a concurrency group that cancels the previous waiting run, so a burst of edits makes one build, and the cancelled runs show in the Actions history as cancelled. A run's name says what changed ("Rebuild: opening hours changed"), never which item: the Actions history is public.
 - **The stage comes from the branch:** the staging API dispatches on `develop`, prod on `main` (`SITE_REBUILD_REF`, set by Bicep).
 
+### Seeing it, and "Publish changes now"
+
+The CRM's **Site details** page starts with a **Website** card: when the site was last published (the last successful "Deploy to …" job), when the last build was asked for, and whether changes are waiting ("publishing at about 4:25 pm") or being published. The API reads this from GitHub (`GET /site/build`, cached 10 s), so it needs nothing stored.
+
+**Publish changes now** (`POST /site/build`) dispatches the workflow with `delay_minutes: 0`. Every dispatched run passes through the `debounce` job, so this run cancels one that's still waiting and goes straight to "Deploy to …"; if a deploy is already running, it queues behind it. Its run is named "Rebuild: published from the CRM". If GitHub refuses, staff see a message saying changes still go live on their own.
+
+The status depends on the workflow's job names ("Wait for more changes", "Deploy to …"): renaming a job means changing `SiteBuildStatus` too.
+
 ### Setting it up (once, then per stage)
 
 The API signs in as a **GitHub App**: not tied to a personal account, and its key doesn't expire.

@@ -58,19 +58,31 @@ public class SiteRebuildConfiguration {
         }
 
         @Bean
-        GitHubWorkflowDispatcher gitHubWorkflowDispatcher(Clock clock) {
+        GitHubActions gitHubActions(Clock clock) {
             RestClient http = gitHubClient(properties).build();
             GitHubAppTokens tokens = new GitHubAppTokens(http, properties.github().appId(),
                     properties.github().installationId(),
                     GitHubAppTokens.parsePrivateKey(properties.github().privateKey()), clock);
-            return new GitHubWorkflowDispatcher(http, tokens, properties.repository(), properties.workflow(),
+            return new GitHubActions(http, tokens, properties.repository(), properties.workflow(),
                     properties.ref(), properties.delayMinutes());
         }
 
         @Bean
-        SiteRebuildListener siteRebuildListener(GitHubWorkflowDispatcher dispatcher, Clock clock) {
-            return new SiteRebuildListener(dispatcher, clock, properties.throttle());
+        SiteRebuildListener siteRebuildListener(GitHubActions actions, Clock clock) {
+            return new SiteRebuildListener(actions, clock, properties.throttle());
         }
+
+        @Bean
+        SiteBuilds gitHubSiteBuilds(GitHubActions actions, SiteRebuildListener listener, Clock clock) {
+            return new GitHubSiteBuilds(actions, listener, clock);
+        }
+    }
+
+    /** Where publishing isn't set up: the CRM shows that, and "Publish now" is a 409. */
+    @Bean
+    @ConditionalOnProperty(name = "app.site-rebuild.enabled", havingValue = "false", matchIfMissing = true)
+    SiteBuilds disabledSiteBuilds() {
+        return new SiteBuilds.Disabled();
     }
 
     /**

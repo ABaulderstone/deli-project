@@ -9,21 +9,61 @@ import Alert from "../../ui/components/Alert/Alert";
 import Button from "../../ui/components/Button/Button";
 import PageHeader from "../../ui/components/PageHeader/PageHeader";
 import Spinner from "../../ui/components/Spinner/Spinner";
+import WebsiteStatus from "../../features/site-build/components/WebsiteStatus/WebsiteStatus";
+import {
+  usePublishNow,
+  useSiteBuildStatus,
+} from "../../features/site-build/hooks/site-build-hooks";
 
 /**
- * What the website says about the shop: the banner and the opening hours. Each section loads and
- * saves on its own; anyone who can edit the catalogue (every staff role) can change them.
+ * The website: when it last went live (and "Publish changes now"), then what it says about the
+ * shop: the banner and the opening hours. Each section loads and saves on its own; anyone who can
+ * edit the catalogue (every staff role) can change them.
  */
-export default function ShopDetailsPage() {
+export default function SiteDetailsPage() {
+  const build = useSiteBuildStatus();
+  const publish = usePublishNow();
   const banner = useBanner();
   const hours = useOpeningHours();
 
   return (
     <>
       <PageHeader
-        title="Shop details"
-        description="What the website says about the shop."
+        title="Site details"
+        description="What the website shows, and when it was last updated."
       />
+      <section aria-labelledby="website-heading" className="mb-8 max-w-3xl">
+        <h2 id="website-heading" className="mb-3 text-lg font-semibold">
+          Website
+        </h2>
+        {build.isPending ? (
+          <Spinner label="Checking the website" />
+        ) : build.isError ? (
+          <div className="flex flex-col items-start gap-3">
+            <Alert variant="error" title="Couldn't check the website">
+              {build.error.message}
+            </Alert>
+            <Button
+              variant="secondary"
+              onClick={() => build.refetch()}
+              disabled={build.isFetching}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <div className="border-line bg-surface rounded-xl border p-4">
+            <WebsiteStatus
+              status={build.data}
+              publishing={publish.isPending}
+              published={publish.isSuccess}
+              // an ApiError's message is the API's detail
+              publishError={publish.error?.message}
+              onPublish={() => publish.mutate()}
+            />
+          </div>
+        )}
+      </section>
       <section aria-labelledby="banner-heading" className="mb-8 max-w-3xl">
         <h2 id="banner-heading" className="mb-1 text-lg font-semibold">
           Website banner

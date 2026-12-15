@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Website build status (GET /site/build), staff only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enabled", "state", "lastPublishedAt", "lastRequestedAt", "publishesAt"],
+  "properties": {
+    "enabled": { "type": "boolean" },
+    "state": { "enum": ["IDLE", "WAITING", "BUILDING", "UNKNOWN"] },
+    "lastPublishedAt": { "type": ["string", "null"], "format": "date-time" },
+    "lastRequestedAt": { "type": ["string", "null"], "format": "date-time" },
+    "publishesAt": { "type": ["string", "null"], "format": "date-time" }
+  }
+}

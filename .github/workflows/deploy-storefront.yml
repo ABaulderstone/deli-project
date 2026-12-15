@@ -1,13 +1,15 @@
 name: Deploy storefront
-# dispatched by the API: "Rebuild: opening hours changed"; otherwise the usual name
-run-name: "${{ inputs.reason && format('Rebuild: {0} changed', inputs.reason) || github.event.head_commit.message || github.workflow }}"
+# dispatched by the API: "Rebuild: opening hours changed" / "Rebuild: published from the CRM";
+# otherwise the usual name
+run-name: "${{ inputs.reason && format('Rebuild: {0}', inputs.reason) || github.event.head_commit.message || github.workflow }}"
 
 # Builds the static site from the stage's own API (GET /public/catalog) and uploads it.
 # Like the other deploys, the branch picks the stage: develop → staging, main → prod.
 #   push:              after a storefront change is merged
 #   workflow_dispatch: by hand (run it on develop or main), or from the API after a catalogue change
 #                      (delay_minutes 5: the debounce job below waits, and each newer change cancels
-#                      the waiting run and starts a fresh one, so a burst of edits makes one build)
+#                      the waiting run and starts a fresh one, so a burst of edits makes one build;
+#                      the CRM's "Publish changes now" sends delay 0, which cancels the wait and builds)
 #   schedule:          every night, so expired banners leave the HTML and catalogue changes made in
 #                      the CRM go live at least daily. It starts one workflow_dispatch run per
 #                      branch, because GitHub only schedules on the default branch and each
@@ -53,11 +55,13 @@ jobs:
             echo "Started prod (main)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # The API's debounce. Only one run per branch can wait here: a newer dispatch cancels this job,
-  # which skips that run's deploy. No checkout, no Azure access.
+  # The API's debounce. Every dispatched run passes through here, so only one run per branch waits
+  # at a time: a newer dispatch cancels this job, which skips that run's deploy. A dispatch with
+  # delay 0 ("Publish changes now", a manual or nightly run) therefore cancels a waiting run and
+  # goes straight on. No checkout, no Azure access.
   debounce:
     name: Wait for more changes
-    if: github.event_name == 'workflow_dispatch' && inputs.delay_minutes != '0'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:

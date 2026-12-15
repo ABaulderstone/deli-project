@@ -24,14 +24,14 @@ public class SiteRebuildListener {
 
     private static final Logger log = LoggerFactory.getLogger(SiteRebuildListener.class);
 
-    private final GitHubWorkflowDispatcher dispatcher;
+    private final GitHubActions actions;
     private final Clock clock;
     private final Duration throttle;
 
     private Instant lastDispatch;
 
-    SiteRebuildListener(GitHubWorkflowDispatcher dispatcher, Clock clock, Duration throttle) {
-        this.dispatcher = dispatcher;
+    SiteRebuildListener(GitHubActions actions, Clock clock, Duration throttle) {
+        this.actions = actions;
         this.clock = clock;
         this.throttle = throttle;
     }
@@ -45,7 +45,7 @@ public class SiteRebuildListener {
             return;
         }
         try {
-            dispatcher.dispatch(event.what());
+            actions.dispatch(event.what() + " changed");
             lastDispatch = now;
             log.info("Requested a storefront rebuild ({} changed)", event.what());
         } catch (RuntimeException ex) {
@@ -53,5 +53,13 @@ public class SiteRebuildListener {
             log.warn("Couldn't request a storefront rebuild ({} changed); the nightly build will publish it: {}",
                     event.what(), ex.getMessage());
         }
+    }
+
+    /**
+     * Called after "Publish changes now": that build starts straight away, so a change made after it
+     * must request its own build rather than count as covered by the last dispatch.
+     */
+    public synchronized void resetThrottle() {
+        lastDispatch = null;
     }
 }
