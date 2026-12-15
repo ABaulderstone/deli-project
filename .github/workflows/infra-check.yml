@@ -21,13 +21,14 @@ jobs:
       - name: Build templates and parameter files
         run: |
           az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep build --file infra/bootstrap/github-infra.bicep --stdout > /dev/null
           az bicep build-params --file infra/staging.bicepparam --stdout > /dev/null
           az bicep build-params --file infra/prod.bicepparam --stdout > /dev/null
 
       - name: No placeholders left
         # prod.bicepparam is left out until filled in
         run: |
-          if grep -rnE "'<[^>]+>'" infra/main.bicep infra/modules infra/staging.bicepparam; then
+          if grep -rnE "'<[^>]+>'" infra/main.bicep infra/modules infra/bootstrap infra/staging.bicepparam; then
             echo "::error::Placeholders left in infra/"
             exit 1
           fi

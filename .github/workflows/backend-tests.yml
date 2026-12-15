@@ -2,16 +2,16 @@ name: Backend tests
 
 on:
   pull_request:
-    branches: [main]
+    branches: [develop, main]
     # CRM-only or docs-only changes don't need the Java suite (crm/ has its own workflow)
     paths:
       - 'backend/**'
       - '.github/workflows/backend-tests.yml'
       - '.github/scripts/test-badge.py'
       - 'shared/**' # test data both apps read, e.g. slug-cases.json
-  # main is tested again after each merge; that run also updates the README's test badge
+  # develop and main are tested again after each merge; only main's run updates the README's test badge
   push:
-    branches: [main]
+    branches: [develop, main]
     paths: # keep in step with pull_request.paths
       - 'backend/**'
       - '.github/workflows/backend-tests.yml'
@@ -74,13 +74,13 @@ jobs:
         run: ./mvnw -B verify -Dspring.profiles.active=test
 
       - name: Count tests for the badge
-        if: ${{ !cancelled() && github.event_name == 'push' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
         run: |
           python3 ../.github/scripts/test-badge.py "backend tests" backend-tests.json \
             target/surefire-reports target/failsafe-reports
 
       - name: Upload badge data
-        if: ${{ !cancelled() && github.event_name == 'push' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
         uses: actions/upload-artifact@v4
         with:
           name: test-badge
@@ -141,7 +141,7 @@ jobs:
   badge:
     name: Publish test badge
     needs: test
-    if: ${{ always() && github.event_name == 'push' && needs.test.result != 'cancelled' }}
+    if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.test.result != 'cancelled' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

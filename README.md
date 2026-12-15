@@ -230,10 +230,14 @@ storefront/ the public website (Astro, static)         → storefront/CLAUDE.md 
 shared/    test data the apps check themselves against (e.g. slug-cases.json)
 compose.yaml  the whole dev stack in Docker (includes backend/docker-compose.yml for the infrastructure)
 docker/    the dev containers' helper script (installs node_modules when the lockfile changes)
-.github/   CI workflows and the test-badge script
+infra/     Azure infrastructure as code (Bicep), one deployment per stage
+docs/      the deployment runbook (branches, workflows, one-time setup)
+.github/   CI and deploy workflows, and the test-badge script
 ```
 
-Each app has its own CI workflow, triggered only by changes to that app (or to `shared/`). All three also run on every push to `main`, and that run publishes the test counts shown in the badges above.
+Each app has its own CI workflow, triggered only by changes to that app (or to `shared/`). All three also run after every merge into `develop` or `main`, and the `main` run publishes the test counts shown in the badges above.
+
+Branches follow `develop` + `main`: features merge into `develop`, which deploys **staging**; a release PR from `develop` into `main` deploys **production**. Each app has a deploy workflow that signs in to Azure with OIDC (no stored credentials), and prod reuses the exact backend image staging ran, tagged by the hash of `backend/`'s tree. The storefront also rebuilds nightly. See [`docs/deployment.md`](docs/deployment.md).
 
 ---
 
@@ -923,8 +927,8 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 - **Deployment groundwork:** the production container image (built and checked in CI), and opt-in seeded accounts for staging so it can run before email is set up.
 
 **Next**
-- **Staging on Azure:** infrastructure as code (Bicep) for the Container App, Azure SQL, Blob Storage and two Static Web Apps, then deploy workflows for all three apps. Production follows with the real domain.
+- **Staging on Azure:** infrastructure as code (Bicep) for the Container App, Azure SQL, Blob Storage and two Static Web Apps is in place, with deploy workflows for all three apps (OIDC, `develop` → staging, `main` → production). Production follows with the real domain.
 - **Lighter list thumbnails:** the CRM's list and the storefront's cards load each full 2400 px image (a few hundred KB each). A small rendition made at upload (or by the storefront build) would cut that.
-- **Storefront publishing:** a daily scheduled build (so expired banners drop off) and a rebuild trigger when the catalogue changes, once staging exists. Then the real enquiry form, analytics and the client's own copy, photos and email address.
+- **Storefront publishing:** a rebuild trigger when the catalogue changes (the nightly build already drops expired banners). Then the real enquiry form, analytics and the client's own copy, photos and email address.
 - **Before go-live:** refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.

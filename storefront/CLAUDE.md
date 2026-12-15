@@ -34,7 +34,7 @@ Config: copy `.env.example` to `.env`. Every variable is **build-time only** (no
 - `fetchCatalog` (`lib/catalog/load.ts`) **retries through a cold start**: 6 attempts, 45 s timeout each, 5 → 10 → 20 → 30 → 30 s apart (about 4 minutes in all). A 4xx other than 408/429 fails at once.
 - The response is **validated with zod** (`lib/catalog/schema.ts`). A contract change fails the build instead of rendering a broken page. Objects aren't strict (the API's changes are additive), and unknown fields are **dropped**, so nothing the site doesn't know about (a price added by mistake) can reach a page.
 - `buildCatalog` (`lib/catalog/model.ts`) turns the response into what pages use: hrefs, variant slugs, readable sizes ("1.5 kg", "Pack of 4"), the first image, a flat product list with a `position` (display order). **Pages never read the raw response.**
-- The published site only changes when it's rebuilt. A rebuild trigger (deploy hook or a CRM "Publish" button) isn't built yet.
+- The published site only changes when it's rebuilt: on a merge touching `storefront/`, nightly, or by hand (`.github/workflows/deploy-storefront.yml`, see `docs/deployment.md`). A rebuild trigger from the CRM isn't built yet; it would `workflow_dispatch` that workflow on `develop` (staging) or `main` (prod).
 - `fixtures/catalog.json` is a real dev response (so `npm run build:fixture` demos the whole site with no API) with the API's default week (the shop's real hours: Mon, Tue and Sun closed; Wed–Fri 9–6; Sat 9–1), minus smoke-test leftovers, with images swapped for inline SVG `data:` URIs so the fixture build needs no network. Regenerate it with `scripts/make-fixture.py` (see its docstring). **The e2e tests depend on its contents** (16 products, 5 categories, Brie's two options…).
 
 ## Routes (`src/pages/`)
@@ -102,7 +102,7 @@ styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, head
 
 - From the catalogue's `banner` (staff edit it in the CRM). `lib/banner.ts` resolves its link (a product or category page from the catalogue, or `/about#find-us` for the hours; a target not on the site drops the link, not the message) and drops one that ended before the build.
 - `SiteBanner.astro` renders it in `BaseLayout` above the header as a labelled region ("Announcement"). An **inline** script right after it (no flash) hides it outside `data-starts`/`data-ends` and when this message was dismissed (`localStorage` `deli-banner-dismissed` = the message's id, a hash of the text, so a new message shows again). So a scheduled banner appears and disappears on time between builds. It mirrors `bannerVisible`, which is unit tested; `e2e/banner.spec.ts` checks the script with `page.clock`.
-- Without JavaScript it shows if it had started at build time, with no dismiss button. A daily build (planned with the deploy workflow) removes expired banners from the HTML.
+- Without JavaScript it shows if it had started at build time, with no dismiss button. The nightly build removes expired banners from the HTML.
 - The fixture's banner runs 2026-01-01 to 2099-01-01 and links to the hours, so the e2e tests can move the clock either side of it.
 
 ### Variants and the `#hash`
@@ -132,5 +132,5 @@ styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, head
 
 ## Not built yet
 
-- Deployment (Static Web Apps, built on hosted CI with `CATALOG_API_URL` and `SITE_DOMAIN`), and a rebuild trigger when the catalogue changes.
+- A rebuild trigger when the catalogue changes (deployment itself is `deploy-storefront.yml`: built on GitHub Actions with `CATALOG_API_URL` and `SITE_DOMAIN`; staging adds `noindex`).
 - The real enquiry form (ideation: enquiries), a sitemap, analytics (Cloudflare Web Analytics, ideation: dashboard-telemetry), image renditions, real copy (their story, tagline, description), photos and an email address from the client.

@@ -21,6 +21,8 @@ param apexTxtValues array = []            // storefront apex token(s), once Azur
 @secure()
 param sqlAdminPassword string
 
+param githubRepo string = 'ABaulderstone/deli-project' // whose `staging`/`prod` environments may deploy
+
 param alertEmails array
 param budgetStartDate string = '2026-12-01' // first of a month; fixed, so what-if stays quiet
 
@@ -36,6 +38,7 @@ var names = {
   keyVault: 'kv-egm-${suffix}'
   registry: 'egmacr${suffix}'
   identity: 'deli-${stage}-api-id'   // the one name that keeps the deli prefix
+  githubIdentity: 'id-egm-github-${stage}'
   sqlServer: 'egm-${stage}-sql-${suffix}'
   sqlDatabase: 'egm'
   storage: 'egm${stage}${suffix}'
@@ -113,6 +116,28 @@ module rolesShared 'modules/roles-shared.bicep' = {
     keyVaultName: names.keyVault
     registryName: names.registry
     principalId: identity.outputs.principalId
+  }
+  dependsOn: [ shared ]
+}
+
+// ---- GitHub Actions: the deploy workflows' identity (OIDC) ----
+module githubDeploy 'modules/github-deploy.bicep' = {
+  scope: rg
+  name: 'github-deploy-${stage}'
+  params: {
+    location: location
+    name: names.githubIdentity
+    githubRepo: githubRepo
+    githubEnvironment: stage
+  }
+}
+
+module rolesGithubShared 'modules/roles-github-shared.bicep' = {
+  scope: sharedRg
+  name: 'roles-github-shared-${stage}'
+  params: {
+    registryName: names.registry
+    principalId: githubDeploy.outputs.principalId
   }
   dependsOn: [ shared ]
 }
@@ -197,3 +222,4 @@ module email 'modules/email.bicep' = if (emailEnabled) {
 
 output apiFqdn string = 'api.${domain}'
 output environmentDefaultDomain string = containerApp.outputs.defaultDomain
+output githubDeployClientId string = githubDeploy.outputs.clientId // AZURE_CLIENT_ID on the GitHub environment
