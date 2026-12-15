@@ -2,7 +2,10 @@
 // "Deploy infra" workflow can run. It creates the identity that workflow signs in as.
 //
 //   az deployment sub create -l australiaeast -n github-infra \
-//     -f infra/bootstrap/github-infra.bicep -p githubRepo=<owner>/<repo>
+//     -f infra/bootstrap/github-infra.bicep
+//
+// githubSubjectPrefix is the repo's OIDC subject prefix (immutable ids, so a rename doesn't break it):
+//   gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix
 //
 // Then set the output clientId as AZURE_CLIENT_ID on the repo's `infra` GitHub environment.
 //
@@ -12,7 +15,7 @@
 // GitHub off at once; re-running this file restores it.
 targetScope = 'subscription'
 
-param githubRepo string
+param githubSubjectPrefix string = 'repo:ABaulderstone@46916203/deli-project@1359742535'
 param location string = 'australiaeast'
 param sharedRgName string = 'rg-egm-shared'
 
@@ -25,7 +28,7 @@ resource sharedRg 'Microsoft.Resources/resourceGroups@2024-03-01' existing = {
 module identity 'github-infra-identity.bicep' = {
   scope: sharedRg
   name: 'github-infra-identity'
-  params: { location: location, githubRepo: githubRepo }
+  params: { location: location, githubSubjectPrefix: githubSubjectPrefix }
 }
 
 resource ownerRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {

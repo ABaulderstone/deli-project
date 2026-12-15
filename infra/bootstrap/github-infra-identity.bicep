@@ -1,6 +1,6 @@
 // bootstrap/github-infra-identity.bicep  (deployed to rg-egm-shared by github-infra.bicep)
 param location string
-param githubRepo string
+param githubSubjectPrefix string
 
 resource infraIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'id-egm-github-infra'
@@ -12,7 +12,7 @@ resource github 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdent
   name: 'github-infra'
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepo}:environment:infra'
+    subject: '${githubSubjectPrefix}:environment:infra'
     audiences: [ 'api://AzureADTokenExchange' ]
   }
 }
