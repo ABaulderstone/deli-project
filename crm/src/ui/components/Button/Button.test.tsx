@@ -56,4 +56,18 @@ describe("Button", () => {
 
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it("is medium by default and large when asked", () => {
+    render(
+      <>
+        <Button>Save</Button>
+        <Button size="lg">Publish changes now</Button>
+      </>,
+    );
+
+    expect(screen.getByRole("button", { name: "Save" })).toHaveClass("text-sm");
+    expect(
+      screen.getByRole("button", { name: "Publish changes now" }),
+    ).toHaveClass("text-base");
+  });
 });

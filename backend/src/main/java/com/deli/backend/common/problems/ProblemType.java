@@ -22,7 +22,9 @@ public enum ProblemType {
     NOT_FOUND("not-found", "Resource not found", HttpStatus.NOT_FOUND),
     CONFLICT("conflict", "Resource conflict", HttpStatus.CONFLICT),
     // e.g. five wrong two-factor codes in a row: wait, don't retry straight away
-    TOO_MANY_ATTEMPTS("too-many-attempts", "Too many attempts", HttpStatus.TOO_MANY_REQUESTS);
+    TOO_MANY_ATTEMPTS("too-many-attempts", "Too many attempts", HttpStatus.TOO_MANY_REQUESTS),
+    // a service the API depends on (e.g. GitHub, for "Publish changes now") refused or didn't answer
+    SERVICE_UNAVAILABLE("service-unavailable", "Service unavailable", HttpStatus.SERVICE_UNAVAILABLE);
 
     private final String slug;
     private final String title;

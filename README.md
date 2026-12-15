@@ -869,6 +869,7 @@ debounce:
 - The API signs in as a GitHub App with one permission (Actions: write), minting a 1-hour installation token from a JWT signed with the App's key. No personal token, nothing to renew.
 - A change within 60 s of the last dispatch sends nothing more: that dispatch's build starts five minutes later and includes it anyway.
 - If GitHub can't be reached, the API logs a warning and the nightly build publishes the change.
+- **"Publish changes now"** in the CRM dispatches with a delay of 0. Every dispatched run goes through the debounce job, so it cancels the waiting run and builds at once. The CRM's Website card reads the same runs back (`GET /site/build`): the last successful "Deploy to …" job is "Last published", and a running wait job is "Changes waiting, publishing at about …".
 
 #### A product list that works without JavaScript
 
@@ -944,7 +945,7 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - products: search, filter by category and status, and page through the list (all in the URL); create with variants, then edit (details, variants, reorder) and delete
   - product images: upload with a preview, replace, alt text, remove; thumbnails and placeholders in the list
 - **Dashboard:** catalogue counts, the active products that need attention (no image, no description, missing prices) linking to each, and recently changed products.
-- **Shop details:** staff edit the opening hours in the CRM (a switch and two times per day; the shop's standard week, Wednesday to Friday 9–6 and Saturday 9–1, until they do); the storefront groups them ("Wednesday to Friday, 9am to 6pm") and publishes them as schema.org data for search engines. Staff also run a banner across the top of the site (text, an optional link, optional start and end), which the site shows and hides on time between builds and visitors can dismiss.
+- **Site details:** a Website card shows when the site was last published and whether changes are waiting or being published, with a "Publish changes now" button that skips the 5-minute wait. Staff edit the opening hours in the CRM (a switch and two times per day; the shop's standard week, Wednesday to Friday 9–6 and Saturday 9–1, until they do); the storefront groups them ("Wednesday to Friday, 9am to 6pm") and publishes them as schema.org data for search engines. Staff also run a banner across the top of the site (text, an optional link, optional start and end), which the site shows and hides on time between builds and visitors can dismiss.
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
 - **Storefront:** home, About us and Contact pages (the shop's real name, address, phone and map; placeholder email, copy and photos; a contact form that isn't connected yet), a category drop-down in the header, the full product list with search, category filters, sorting and paging (all in the URL), a page per category, and product pages with breadcrumbs and a variant picker linked to the URL's `#hash`.
 - **Storefront publishing:** an automatic rebuild about five minutes after the last catalogue, hours or banner change (debounced in GitHub Actions, started by the API as a GitHub App), plus a nightly build that drops expired banners.

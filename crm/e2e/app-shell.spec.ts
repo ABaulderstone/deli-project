@@ -26,7 +26,7 @@ test.describe("app shell", () => {
       "Dashboard",
       "Categories",
       "Products",
-      "Shop details",
+      "Site details",
     ]);
     await expect(
       page.getByRole("region", { name: "Active products" }),

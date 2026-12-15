@@ -18,3 +18,4 @@ export const Primary: Story = {};
 export const Secondary: Story = { args: { variant: "secondary" } };
 export const Danger: Story = { args: { variant: "danger" } };
 export const Warning: Story = { args: { variant: "warning" } };
+export const Large: Story = { args: { size: "lg" } };

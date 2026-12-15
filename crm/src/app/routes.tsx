@@ -1,4 +1,4 @@
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 import AppShell from "./AppShell/AppShell";
 import AuthRoot from "./AuthRoot";
 import RequireAuth from "../features/auth/components/RequireAuth/RequireAuth";
@@ -12,7 +12,7 @@ import NewProductPage from "../pages/NewProductPage/NewProductPage";
 import NotFoundPage from "../pages/NotFoundPage/NotFoundPage";
 import ProductPage from "../pages/ProductPage/ProductPage";
 import ProductsPage from "../pages/ProductsPage/ProductsPage";
-import ShopDetailsPage from "../pages/ShopDetailsPage/ShopDetailsPage";
+import SiteDetailsPage from "../pages/SiteDetailsPage/SiteDetailsPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage/ResetPasswordPage";
 import ConfirmRecoveryEmailPage from "../pages/ConfirmRecoveryEmailPage/ConfirmRecoveryEmailPage";
 import TwoFactorPage from "../pages/TwoFactorPage/TwoFactorPage";
@@ -55,7 +55,9 @@ export const routes: RouteObject[] = [
               { path: "products", element: <ProductsPage /> },
               { path: "products/new", element: <NewProductPage /> },
               { path: "products/:id", element: <ProductPage /> },
-              { path: "shop", element: <ShopDetailsPage /> },
+              { path: "site", element: <SiteDetailsPage /> },
+              // the page was "Shop details" at /shop until 2026-12-15: keep old bookmarks working
+              { path: "shop", element: <Navigate to="/site" replace /> },
               { path: "users", element: <UsersPage /> },
               { path: "profile", element: <ProfilePage /> },
               { path: "*", element: <NotFoundPage /> },

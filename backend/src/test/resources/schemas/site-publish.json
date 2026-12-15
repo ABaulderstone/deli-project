@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Publish changes now (POST /site/build), staff only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requestedAt"],
+  "properties": {
+    "requestedAt": { "type": "string", "format": "date-time" }
+  }
+}
