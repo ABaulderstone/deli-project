@@ -1,0 +1,199 @@
+targetScope = 'subscription'
+
+@allowed(['staging', 'prod'])
+param stage string
+param domain string
+param location string = 'australiaeast'
+param suffix string
+param imageRepository string   // the repository pushed to in checklist 6.2
+param imageTag string
+
+// Pass flags (Step 4): deployApi=false on the first pass, bindApiCertificate=true from the third
+param deployApi bool = true
+param bindApiCertificate bool = true
+
+param seedUsers bool = false
+param emailEnabled bool = false
+param linkEmailDomain bool = false        // true once the email domain is verified (6.4)
+param bootstrapMaintainerEmail string = ''
+param apexTxtValues array = []            // storefront apex token(s), once Azure has issued them
+
+@secure()
+param sqlAdminPassword string
+
+param alertEmails array
+param budgetStartDate string = '2026-12-01' // first of a month; fixed, so what-if stays quiet
+
+// Names the CLI chose for the hand-built staging. They only matter for the what-if in Step 2.
+param logAnalyticsName string = 'log-egm-${stage}'
+param apiCertificateName string = 'mc-api-${stage}'
+param sharedLockName string = 'lock-egm-shared' // az lock list -g rg-egm-shared --query "[].name"
+
+var isProd = stage == 'prod'
+var names = {
+  rg: 'rg-egm-${stage}'
+  sharedRg: 'rg-egm-shared'
+  keyVault: 'kv-egm-${suffix}'
+  registry: 'egmacr${suffix}'
+  identity: 'deli-${stage}-api-id'   // the one name that keeps the deli prefix
+  sqlServer: 'egm-${stage}-sql-${suffix}'
+  sqlDatabase: 'egm'
+  storage: 'egm${stage}${suffix}'
+  environment: 'egm-${stage}-env'
+  crmSite: 'egm-${stage}-crm'
+  storefrontSite: 'egm-${stage}-storefront'
+}
+
+// ---- Resource groups ----
+resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
+  name: names.rg
+  location: location
+}
+
+// Adopts the hand-made group. Its location must match: az group show -n rg-egm-shared --query location
+resource sharedRg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
+  name: names.sharedRg
+  location: location
+}
+
+// ---- Budget on the environment's group: $25 staging, $50 prod, alerts at 40% and 100% ----
+resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
+  name: 'budget-${names.rg}'
+  properties: {
+    category: 'Cost'
+    amount: isProd ? 50 : 25
+    timeGrain: 'Monthly'
+    timePeriod: { startDate: budgetStartDate }
+    filter: {
+      dimensions: { name: 'ResourceGroupName', operator: 'In', values: [ names.rg ] }
+    }
+    notifications: {
+      actual40: { enabled: true, operator: 'GreaterThanOrEqualTo', threshold: 40, thresholdType: 'Actual', contactEmails: alertEmails }
+      actual100: { enabled: true, operator: 'GreaterThanOrEqualTo', threshold: 100, thresholdType: 'Actual', contactEmails: alertEmails }
+    }
+  }
+  dependsOn: [ rg ]
+}
+
+// ---- Locks: rg-egm-shared always, the environment's group on prod only ----
+module sharedLock 'modules/lock.bicep' = {
+  scope: sharedRg
+  name: 'lock-shared-${stage}'
+  params: { lockName: sharedLockName }
+}
+
+module envLock 'modules/lock.bicep' = if (isProd) {
+  scope: rg
+  name: 'lock-${stage}'
+  params: { lockName: 'lock-${names.rg}' }
+}
+
+// ---- Shared: key vault and registry ----
+module shared 'modules/shared.bicep' = {
+  scope: sharedRg
+  name: 'shared-${stage}'
+  params: {
+    location: location
+    keyVaultName: names.keyVault
+    registryName: names.registry
+  }
+}
+
+// ---- Identity and its roles on the shared resources ----
+module identity 'modules/identity.bicep' = {
+  scope: rg
+  name: 'identity-${stage}'
+  params: { location: location, name: names.identity }
+}
+
+module rolesShared 'modules/roles-shared.bicep' = {
+  scope: sharedRg
+  name: 'roles-shared-${stage}'
+  params: {
+    keyVaultName: names.keyVault
+    registryName: names.registry
+    principalId: identity.outputs.principalId
+  }
+  dependsOn: [ shared ]
+}
+
+// ---- Data ----
+module sql 'modules/sql.bicep' = {
+  scope: rg
+  name: 'sql-${stage}'
+  params: {
+    location: location
+    serverName: names.sqlServer
+    databaseName: names.sqlDatabase
+    adminPassword: sqlAdminPassword
+    freeLimitExhaustionBehavior: isProd ? 'BillOverUsage' : 'AutoPause'
+  }
+}
+
+module storage 'modules/storage.bicep' = {
+  scope: rg
+  name: 'storage-${stage}'
+  params: {
+    location: location
+    name: names.storage
+    corsOrigin: 'https://crm.${domain}'
+    principalId: identity.outputs.principalId
+  }
+}
+
+// ---- Front ends ----
+module staticSites 'modules/staticsites.bicep' = {
+  scope: rg
+  name: 'staticsites-${stage}'
+  params: {
+    crmName: names.crmSite
+    storefrontName: names.storefrontSite
+    domain: domain
+    zoneResourceGroup: names.sharedRg
+  }
+}
+
+// ---- API ----
+module containerApp 'modules/containerapp.bicep' = {
+  scope: rg
+  name: 'containerapp-${stage}'
+  params: {
+    location: location
+    stage: stage
+    domain: domain
+    environmentName: names.environment
+    logAnalyticsName: logAnalyticsName
+    deployApi: deployApi
+    bindApiCertificate: bindApiCertificate
+    certificateName: apiCertificateName
+    registryServer: shared.outputs.registryLoginServer
+    image: '${shared.outputs.registryLoginServer}/${imageRepository}:${imageTag}'
+    identityId: identity.outputs.id
+    identityClientId: identity.outputs.clientId
+    vaultUri: shared.outputs.vaultUri
+    sqlServerFqdn: sql.outputs.serverFqdn
+    sqlDatabaseName: names.sqlDatabase
+    storageAccountName: names.storage
+    seedUsers: seedUsers
+    bootstrapMaintainerEmail: bootstrapMaintainerEmail
+    zoneResourceGroup: names.sharedRg
+  }
+  // The app pulls its image and reads its secrets as the identity on first start
+  dependsOn: [ rolesShared, storage ]
+}
+
+// ---- Email (prod) ----
+module email 'modules/email.bicep' = if (emailEnabled) {
+  scope: rg
+  name: 'email-${stage}'
+  params: {
+    stage: stage
+    domain: domain
+    linkEmailDomain: linkEmailDomain
+    apexTxtValues: apexTxtValues
+    zoneResourceGroup: names.sharedRg
+  }
+}
+
+output apiFqdn string = 'api.${domain}'
+output environmentDefaultDomain string = containerApp.outputs.defaultDomain
