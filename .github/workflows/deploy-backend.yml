@@ -10,9 +10,10 @@ on:
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch: # redeploy by hand: run it on develop (staging) or main (prod)
 
-# one deploy per stage at a time, never cancelled halfway
+# One API change per stage at a time, shared with "Deploy infra" (which also writes the container
+# app), never cancelled halfway. GitHub keeps one pending run per group: a newer one replaces it.
 concurrency:
-  group: deploy-backend-${{ github.ref_name }}
+  group: deploy-api-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -104,8 +105,27 @@ jobs:
 
       # The app scales to zero and the database auto-pauses: the first request can take
       # 1–1.5 minutes. GET /auth/csrf is anonymous and answers 204.
+      # Wait for the new revision first: until it's ready the old one keeps answering, so a request
+      # alone proves nothing. Then check the new one answers.
       - name: Smoke check
+        env:
+          IMAGE: ${{ steps.tag.outputs.image }}
         run: |
+          latest=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv)
+          for attempt in $(seq 1 30); do
+            ready=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestReadyRevisionName -o tsv)
+            echo "Waiting for $latest to be ready (attempt $attempt, serving $ready)"
+            [ "$ready" = "$latest" ] && break
+            if [ "$attempt" = 30 ]; then
+              echo "::error::revision $latest wasn't ready after 5 minutes (serving $ready). Check: az containerapp logs show -g $RG -n $APP --type system"
+              exit 1
+            fi
+            sleep 10
+          done
+          running=$(az containerapp revision show -g "$RG" -n "$APP" --revision "$latest" \
+            --query 'properties.template.containers[0].image' -o tsv)
+          [ "$running" = "$IMAGE" ] || { echo "::error::$latest runs $running, not $IMAGE"; exit 1; }
+
           url="https://api.$SITE_DOMAIN/auth/csrf"
           for attempt in $(seq 1 12); do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$url" || true)
@@ -114,7 +134,4 @@ jobs:
             [ "$attempt" = 12 ] && { echo "::error::$url didn't answer 204"; exit 1; }
             sleep 15
           done
-          latest=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv)
-          ready=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestReadyRevisionName -o tsv)
-          [ "$latest" = "$ready" ] || { echo "::error::revision $latest isn't ready (serving $ready)"; exit 1; }
-          echo "Deployed ${{ steps.tag.outputs.image }} to $STAGE as revision $latest" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed $IMAGE to $STAGE as revision $latest" >> "$GITHUB_STEP_SUMMARY"
