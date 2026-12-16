@@ -96,7 +96,8 @@ The storefront is static: it shows the catalogue as it was when the site was las
 |----------|-----------|---------|--------|
 | 1 | `backend/` | `make up && make run` | the API on :8080 |
 | 2 | `crm/` | `npm run dev` | the CRM on :5173 |
-| 3 | `storefront/` | `npm run build` | builds the site from the API into `dist/` |
+| 3 | `tools/catalogue-import/` | `node src/main.ts <folder> [--env staging\|prod] [--apply]` | import a folder of category subfolders and product photos as inactive products (sizes of one product become its variants) with images; a dry run without `--apply`, safe to re-run. See its [README](tools/catalogue-import/README.md) |
+| `storefront/` | `npm run build` | builds the site from the API into `dist/` |
 | 4 | `storefront/` | `npm run preview` | the built site on :4321. Leave it running: it serves each new build as soon as it's written |
 
 With the Docker stack running, terminals 1 and 2 are already covered. Run `docker compose stop storefront` to free port 4321, then use terminals 3 and 4 (these need Node).
@@ -184,6 +185,7 @@ exiftool processed.jpg                            # if installed: no GPS, camera
 | `crm/` | `npm run storybook` | the component library on :6006 |
 | `crm/` | `npm run lint && npx prettier --check . && npm run build` | what CI checks besides the tests |
 | `storefront/` | `npm run build:fixture && npm run test:e2e` | build from the sample catalogue, then Playwright against it (`npx vitest run` for unit tests) |
+| `tools/catalogue-import/` | `node src/main.ts <folder> [--env staging\|prod] [--apply]` | import a folder of category subfolders and product photos as inactive products (sizes of one product become its variants) with images; a dry run without `--apply`, safe to re-run. See its [README](tools/catalogue-import/README.md) |
 | `storefront/` | `npm run build` | the real build: reads `GET /public/catalog` from `CATALOG_API_URL`, retrying through a cold start |
 
 ---
@@ -228,6 +230,7 @@ backend/   the API (Spring Boot)                       → backend/CLAUDE.md for
 crm/       the staff CRM (React)                       → crm/CLAUDE.md for conventions
 storefront/ the public website (Astro, static)         → storefront/CLAUDE.md for conventions
 shared/    test data the apps check themselves against (e.g. slug-cases.json)
+tools/     catalogue-import: loads a folder of product photos into the catalogue through the API
 compose.yaml  the whole dev stack in Docker (includes backend/docker-compose.yml for the infrastructure)
 docker/    the dev containers' helper script (installs node_modules when the lockfile changes)
 infra/     Azure infrastructure as code (Bicep), one deployment per stage

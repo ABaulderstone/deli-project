@@ -1,0 +1,21 @@
+{
+  "name": "catalogue-import",
+  "private": true,
+  "type": "module",
+  "description": "Imports a folder of category subfolders and product images through the API",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "import": "node src/main.ts",
+    "test": "node --test",
+    "typecheck": "tsc -p .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.2"
+  }
+}
