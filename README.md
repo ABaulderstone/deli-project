@@ -60,6 +60,8 @@ On startup the dev profile applies the Flyway migrations and seeds:
   - `maintainer@deli.dev`, the support role, which also needs a **two-factor code**. In dev, enter **`000000`**. To try a real authenticator app instead, add the setup key `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` to it (Google Authenticator, Microsoft Authenticator, 1Password, …) and enter the code it shows. Staging and production only accept real codes.
 - a sample catalogue (7 categories, 18 products, 9 with an image), but only when the catalogue is empty. It includes deliberate edge cases: an inactive category, an empty category, an inactive product, an inactive variant, variants without prices, and images that are a transparent PNG, oversized (scaled down), portrait, or on hidden products. The images are drawn on startup (a coloured card with the product's name) and go through the real two-step upload into Azurite.
 
+  To start with the client's real catalogue instead, add `APP_SEED_CATALOG=false` to `backend/.env` (both `make run` and Docker read it; the accounts are still seeded), then load the photos with [`tools/catalogue-import`](tools/catalogue-import/README.md), adding `--active` if they should be published straight away.
+
 Password-reset emails go to Mailpit at http://localhost:8025.
 
 ### 2. Start the CRM
@@ -96,7 +98,7 @@ The storefront is static: it shows the catalogue as it was when the site was las
 |----------|-----------|---------|--------|
 | 1 | `backend/` | `make up && make run` | the API on :8080 |
 | 2 | `crm/` | `npm run dev` | the CRM on :5173 |
-| 3 | `tools/catalogue-import/` | `node src/main.ts <folder> [--env staging\|prod] [--apply]` | import a folder of category subfolders and product photos as inactive products (sizes of one product become its variants) with images; a dry run without `--apply`, safe to re-run. See its [README](tools/catalogue-import/README.md) |
+| 3 | `tools/catalogue-import/` | `node src/main.ts <folder> [--env staging\|prod] [--apply] [--active]` | import a folder of category subfolders and product photos as products (inactive unless `--active`; sizes of one product become its variants) with images; a dry run without `--apply`, safe to re-run. See its [README](tools/catalogue-import/README.md) |
 | `storefront/` | `npm run build` | builds the site from the API into `dist/` |
 | 4 | `storefront/` | `npm run preview` | the built site on :4321. Leave it running: it serves each new build as soon as it's written |
 

@@ -1,7 +1,8 @@
 /**
  * Imports the client's catalogue folder through the API: one category per subfolder, and one
  * inactive product per product name (files differing only in their size become one product with
- * a variant per size), with the smallest size's image uploaded. Dry run unless --apply. Safe to
+ * a variant per size), with the smallest size's image uploaded. --active keeps new products
+ * active (published). Dry run unless --apply. Safe to
  * run again: existing categories and products are reused, and only missing sizes and images are
  * added. See this folder's README.md.
  */
@@ -44,6 +45,8 @@ const USAGE = `Usage: node src/main.ts <folder> [--env dev|staging|prod] [--appl
                     DELI_API_URL, else https://api.<DOMAIN> from the repo's <env>.env
   --email <email>   who to sign in as (staging/prod; asked for if missing)
   --apply           make the changes (without it: a dry run that only reports)
+  --active          leave new products active, so they're published on the next
+                    storefront build (default: inactive, for staff to check first)
   --parse-only      show how the files will be named and sized; no API needed
   -h, --help        this text`;
 
@@ -88,6 +91,7 @@ const main = async () => {
       "api-url": { type: "string" },
       email: { type: "string" },
       apply: { type: "boolean", default: false },
+      active: { type: "boolean", default: false },
       "parse-only": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -123,7 +127,8 @@ const main = async () => {
     loadProducts(api),
   ]);
   const plan = planImport(local, categories, products);
-  printPlan(plan, !values.apply);
+  const active = values.active;
+  printPlan(plan, !values.apply, active);
   printProblems(local);
 
   const totals = planTotals(plan);
@@ -142,13 +147,18 @@ const main = async () => {
     return;
   }
   if (env !== "dev") {
+    if (active) {
+      log(
+        `\n--active: new products will be published on ${env}'s storefront with its next build (about 5 minutes after the import).`,
+      );
+    }
     const typed = await ask(`\nType "${env}" to import into ${env}: `);
     if (typed !== env) {
       log("Cancelled; nothing was changed.");
       return;
     }
   }
-  const failed = await runImport(api, plan);
+  const failed = await runImport(api, plan, active);
   process.exitCode = failed ? 1 : 0;
 };
 
@@ -243,7 +253,7 @@ const printParsed = (local: LocalCatalogue) => {
   );
 };
 
-const printPlan = (plan: ImportPlan, detailed: boolean) => {
+const printPlan = (plan: ImportPlan, detailed: boolean, active: boolean) => {
   for (const category of plan.categories) {
     const parts = [
       category.create.length && `${category.create.length} new products`,
@@ -270,7 +280,7 @@ const printPlan = (plan: ImportPlan, detailed: boolean) => {
   const totals = planTotals(plan);
   log(
     `\nIn total: ${totals.newCategories} new and ${totals.existingCategories} existing categories; ` +
-      `${totals.newProducts} new products (inactive) with ${totals.newVariants} variants ` +
+      `${totals.newProducts} new products (${active ? "ACTIVE: published on the next build" : "inactive"}) with ${totals.newVariants} variants ` +
       `(${totals.unusedImages} photos of other sizes not used); ` +
       `${totals.variantsForExisting} variants and ${totals.imagesForExisting} images for existing products; ` +
       `${totals.unchanged} products already complete.`,
@@ -308,8 +318,12 @@ const deactivate = async (api: Api, productId: string) => {
   }
 };
 
-/** Runs the plan. Returns whether anything failed. */
-const runImport = async (api: Api, plan: ImportPlan): Promise<boolean> => {
+/** Runs the plan. New products stay active only with --active. Returns whether anything failed. */
+const runImport = async (
+  api: Api,
+  plan: ImportPlan,
+  active: boolean,
+): Promise<boolean> => {
   const failures: string[] = [];
   const stillActive: string[] = [];
   let categoriesCreated = 0;
@@ -362,13 +376,15 @@ const runImport = async (api: Api, plan: ImportPlan): Promise<boolean> => {
           failures.push(`${label}: ${(error as Error).message}`);
           continue;
         }
-        try {
-          await deactivate(api, productId);
-        } catch (error) {
-          stillActive.push(
-            `${label} (${productId}): ${(error as Error).message}`,
-          );
-          if (error instanceof SessionEndedError) throw error;
+        if (!active) {
+          try {
+            await deactivate(api, productId);
+          } catch (error) {
+            stillActive.push(
+              `${label} (${productId}): ${(error as Error).message}`,
+            );
+            if (error instanceof SessionEndedError) throw error;
+          }
         }
         try {
           await uploadImage(api, productId, product.image);
