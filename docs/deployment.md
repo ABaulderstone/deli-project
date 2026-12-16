@@ -117,7 +117,7 @@ The API signs in as a **GitHub App**: not tied to a personal account, and its ke
    rm github-app.pkcs8.pem ~/Downloads/<app>.private-key.pem
    ```
    One App and one secret serve both stages (the secret isn't stage-prefixed).
-4. **Turn it on for a stage:** in `infra/<stage>.bicepparam` set `siteRebuildEnabled = true`, `githubAppId` and `githubAppInstallationId` (neither is secret), then run **Deploy infra** on that stage's branch (`what-if`, then `deploy`). The container app gets the `SITE_REBUILD_*` and `GITHUB_APP_*` variables and the key from the vault. With the flag on and a value missing, the API refuses to start, naming it.
+4. **Turn it on for a stage:** in `infra/<stage>.bicepparam` set `siteRebuildEnabled = true`, `githubAppId` and `githubAppInstallationId` (neither is secret), then run **Deploy infra** on that stage's branch (`what-if`, then `deploy`). The container app gets the `SITE_REBUILD_*` and `GITHUB_APP_*` variables and the key from the vault. With the flag on and a value missing, the API refuses to start, naming it. Both parameter files already have it on, so prod gets it with its first deploy.
 5. **Check:** change the hours in the CRM. A "Rebuild: opening hours changed" run appears with "Wait for more changes" running, and about 5 minutes later "Deploy to staging" runs.
 
 To rotate the key: generate a new one, convert it, `az keyvault secret set` again, then `az containerapp revision restart` (or wait up to 30 minutes), then delete the old key on GitHub. At handover, transfer the App to the new owner (App settings → Advanced) or create a new one and repeat steps 1 to 4.
