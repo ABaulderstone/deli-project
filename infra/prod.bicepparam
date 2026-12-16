@@ -18,6 +18,6 @@ param siteRebuildEnabled = true
 param githubAppId = '6226403'
 param githubAppInstallationId = '193100686'
 param alertEmails = [ '<your email>' ]
-param sharedLockName = '<same as staging>'
+param sharedLockName = 'keep-shared'
 param sqlAdminPassword = az.getSecret('f9fb7d88-d6c4-4aff-8f09-d6007d4cf73a', 'rg-egm-shared', 'kv-egm-7k2p', 'prod-sql-admin-password')
 param imageRepository = 'deli-api'
