@@ -8,7 +8,8 @@ Deli project monorepo:
 | `crm/` | The staff CRM: React 19 + TypeScript (Vite), React Router, TanStack Query, react-hook-form + zod, Tailwind | **`crm/CLAUDE.md`** |
 | `storefront/` | The public website: static Astro 7 + TypeScript, Tailwind, built from `GET /public/catalog` | **`storefront/CLAUDE.md`** |
 | `infra/` | Azure infrastructure as code: Bicep, one deployment per stage (`main.bicep` + `<stage>.bicepparam`) | `docs/deployment.md` |
-| `shared/` | Test data the apps check themselves against, e.g. `slug-cases.json` (the backend's `SlugUtils`, the CRM's slug preview and the storefront's variant slugs must agree) | n/a |
+| `shared/` | Test data the apps check themselves against, e.g. `slug-cases.json` (the backend's `SlugUtils`, the CRM's slug preview, the storefront's variant slugs and the catalogue import must agree) | n/a |
+| `tools/catalogue-import/` | A Node 24 TypeScript script that imports a folder of category subfolders and product images through the API (inactive products; files differing only in their size become one product's variants), against dev, staging or prod | `tools/catalogue-import/README.md` |
 
 This file holds what applies across them: the deployment layout, the API contract they share, ideation notes and the git workflow. Read the folder's own `CLAUDE.md` before working in it.
 
@@ -124,10 +125,11 @@ Each app has its own test workflow, triggered only by PRs into `develop` or `mai
 | `.github/workflows/backend-tests.yml` | `backend/**`, `shared/**` | Maven unit + integration tests against SQL Server, Azurite and Mailpit containers; in a parallel job, builds the production image (not pushed) and checks it starts as uid 10001 |
 | `.github/workflows/crm-tests.yml` | `crm/**`, `shared/**` | lint, Prettier check, type-check + build, Vitest, Playwright (mocked API), Storybook build |
 | `.github/workflows/storefront-tests.yml` | `storefront/**`, `shared/**` | lint, Prettier check, `astro check` + build from the fixture catalogue, Vitest, Playwright (against the built site) |
+| `.github/workflows/catalogue-import-tests.yml` | `tools/catalogue-import/**`, `shared/**` | Prettier check, `tsc`, `node --test` (no badge) |
 
-All three also run on changes to `shared/**`. A PR that only changes other root files (e.g. this `CLAUDE.md`) runs none.
+All of them also run on changes to `shared/**`. A PR that only changes other root files (e.g. this `CLAUDE.md`) runs none.
 
-All three workflows also run on **pushes to `develop` and `main`** (so both are tested after every merge). On `main` pushes only, a separate `badge` job (the only job with `contents: write`) counts the passing tests from the JUnit reports with `.github/scripts/test-badge.py` and commits a shields.io JSON file to the **`badges` branch**, which the README's count badges read. Never delete the `badges` branch when cleaning up. The CRM and the storefront write JUnit only in CI (Vitest via CLI flags in the workflow, Playwright via its CI reporter list).
+All four workflows also run on **pushes to `develop` and `main`** (so both are tested after every merge). On `main` pushes only, the three apps' workflows run a separate `badge` job (the only job with `contents: write`) counts the passing tests from the JUnit reports with `.github/scripts/test-badge.py` and commits a shields.io JSON file to the **`badges` branch**, which the README's count badges read. Never delete the `badges` branch when cleaning up. The CRM and the storefront write JUnit only in CI (Vitest via CLI flags in the workflow, Playwright via its CI reporter list).
 
 ### Deploys (CD)
 

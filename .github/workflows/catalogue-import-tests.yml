@@ -1,0 +1,54 @@
+name: Catalogue import tests
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - 'tools/catalogue-import/**'
+      - '.github/workflows/catalogue-import-tests.yml'
+      - 'shared/**' # slug-cases.json, which the script's slugify is tested against
+  push:
+    branches: [develop, main]
+    paths: # keep in step with pull_request.paths
+      - 'tools/catalogue-import/**'
+      - '.github/workflows/catalogue-import-tests.yml'
+      - 'shared/**'
+
+concurrency:
+  group: catalogue-import-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Format, type-check, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: tools/catalogue-import
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/catalogue-import/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Type-check
+        run: npm run typecheck
+
+      # node:test, no API needed: file-name parsing, slugs (shared/slug-cases.json) and the import plan
+      - name: Unit tests
+        run: npm test
