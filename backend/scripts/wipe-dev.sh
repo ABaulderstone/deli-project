@@ -61,6 +61,8 @@ echo "Dev data wiped."
 if [[ "$api_running" == true ]]; then
   echo "The API is still running against the empty database: restart it to reseed ('make run' again,"
   echo "or 'docker compose restart backend' if it runs in Docker)."
+  echo "With APP_SEED_CATALOG=false in backend/.env only the accounts come back: load a catalogue with tools/catalogue-import."
 else
   echo "Starting the API ('make run' or 'docker compose up') re-applies the migrations and reseeds."
+  echo "With APP_SEED_CATALOG=false in backend/.env only the accounts come back: load a catalogue with tools/catalogue-import."
 fi

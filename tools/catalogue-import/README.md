@@ -1,6 +1,6 @@
 # Catalogue import
 
-Imports a folder of product photos through the API: **one category per subfolder, and one product per product name**. Files whose names differ only in their size become **one product with a variant per size**. Products are created **inactive**, with an image uploaded, so staff can check each one in the CRM and switch it on.
+Imports a folder of product photos through the API: **one category per subfolder, and one product per product name**. Files whose names differ only in their size become **one product with a variant per size**. Products are created **inactive**, with an image uploaded, so staff can check each one in the CRM and switch it on. With `--active` they stay active and are published on the next storefront build.
 
 ```
 client-catalogue/
@@ -28,13 +28,23 @@ node src/main.ts <folder> --apply              # import into dev
 node src/main.ts <folder> --env staging        # dry run against staging (signs in)
 node src/main.ts <folder> --env staging --apply
 node src/main.ts <folder> --env prod --apply
+node src/main.ts <folder> --env staging --apply --active   # publish straight away
 ```
 
 Keep the client's folder out of git, e.g. in the gitignored `ideation/`.
 
 - **dev:** `http://localhost:8080` (`make run` or `docker compose up`), signed in as the seeded dev editor.
 - **staging / prod:** the API address is `--api-url`, else `DELI_API_URL`, else `https://api.<DOMAIN>` from the gitignored `staging.env` / `prod.env` at the repo root (the domain is never hard-coded). It asks for your email (or `--email`) and password, without echoing it, and a two-factor code if the account is the maintainer. Before writing, you type the environment's name to confirm.
+- **`--active`** leaves new products active, so the storefront publishes them on its next build (about 5 minutes after the import, on staging and prod). Without it they're inactive. It never changes existing products' status.
 - **Every run is a dry run unless `--apply`.** The dry run signs in and compares the folder with what's already there.
+
+## Dev without the sample catalogue
+
+To use the client's catalogue in dev instead of the API's sample one: add `APP_SEED_CATALOG=false` to `backend/.env` (the dev accounts are still seeded), wipe the dev data (`make wipe-dev` in `backend/`), start the API, then:
+
+```sh
+node src/main.ts <folder> --apply --active
+```
 
 ## What it does with names
 
@@ -56,7 +66,7 @@ Running it again is safe, and is how to recover from a failure:
 ## Things to know
 
 - **Skipped files** (not JPEG, PNG or WebP, over 20 MB, two files with the same product and size in one folder, files outside a category folder) are listed; everything else carries on. The API can still reject an image (e.g. over 25 megapixels): the product is created without it, and the failure is listed.
-- **Products are active for a moment.** `POST /products` has no `active` field, so each product is created active and switched off straight away. A storefront build would have to start in exactly that moment to show it. If switching off fails, the summary lists the product as **still active**. An optional `active` on `POST /products` would remove this.
+- **Without `--active`, products are active for a moment.** `POST /products` has no `active` field, so each product is created active and switched off straight away. A storefront build would have to start in exactly that moment to show it. If switching off fails, the summary lists the product as **still active**. An optional `active` on `POST /products` would remove this.
 - **Cold starts:** staging and prod can take 1–1.5 minutes to wake up. The script retries for about four minutes while the API is unreachable or answering 502/503/504. A write that times out isn't retried (it may have been saved): run the import again.
 - **Sessions** last 15 minutes and are renewed automatically. If renewal fails, the run stops; run it again.
 - **The storefront** isn't affected: inactive products aren't published, and the API batches rebuild requests.

@@ -9,7 +9,7 @@ Deli project monorepo:
 | `storefront/` | The public website: static Astro 7 + TypeScript, Tailwind, built from `GET /public/catalog` | **`storefront/CLAUDE.md`** |
 | `infra/` | Azure infrastructure as code: Bicep, one deployment per stage (`main.bicep` + `<stage>.bicepparam`) | `docs/deployment.md` |
 | `shared/` | Test data the apps check themselves against, e.g. `slug-cases.json` (the backend's `SlugUtils`, the CRM's slug preview, the storefront's variant slugs and the catalogue import must agree) | n/a |
-| `tools/catalogue-import/` | A Node 24 TypeScript script that imports a folder of category subfolders and product images through the API (inactive products; files differing only in their size become one product's variants), against dev, staging or prod | `tools/catalogue-import/README.md` |
+| `tools/catalogue-import/` | A Node 24 TypeScript script that imports a folder of category subfolders and product images through the API (inactive unless `--active`; files differing only in their size become one product's variants), against dev, staging or prod | `tools/catalogue-import/README.md` |
 
 This file holds what applies across them: the deployment layout, the API contract they share, ideation notes and the git workflow. Read the folder's own `CLAUDE.md` before working in it.
 
