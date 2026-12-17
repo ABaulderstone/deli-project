@@ -115,7 +115,7 @@ styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, head
 
 ### Images
 
-- Product images are the API's Blob Storage URLs, used as they are with `loading="lazy"` (eager on the product page) in a 4:3 box with `object-cover`. **They aren't resized**: cards load the full processed image (up to 2400 px). Lighter renditions (the thumbnail idea, or Astro's image service at build time) are a follow-up.
+- Product images are the API's Blob Storage URLs, used as they are with `loading="lazy"` (eager on the product page) in a 4:3 box with `object-contain` (the whole photo shows, never cropped, with the box's background around it). **They aren't resized**: cards load the full processed image (up to 2400 px). Lighter renditions (the thumbnail idea, or Astro's image service at build time) are a follow-up.
 - No image: `ProductImage` shows the name's initial on a muted tile (`role="img"` "No photo yet", or hidden from screen readers where decorative).
 - The shop photo is a placeholder SVG (`public/images/shop-front.svg`).
 
