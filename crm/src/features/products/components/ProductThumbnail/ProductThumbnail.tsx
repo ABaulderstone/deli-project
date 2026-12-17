@@ -44,7 +44,7 @@ export default function ProductThumbnail({
         loading="lazy"
         decoding="async"
         onError={() => setFailedUrl(image.url)}
-        className={`${box} object-contain`}
+        className={`${box} object-contain mix-blend-multiply`}
       />
     );
   }
