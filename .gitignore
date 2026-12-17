@@ -1,5 +1,6 @@
 .metals
 .vscode
+.DS_Store
 
 # Local idea/discussion notes, kept out of git
 ideation/

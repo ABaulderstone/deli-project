@@ -22,7 +22,7 @@ interface ProductThumbnailProps {
 }
 
 /**
- * A product's image, cropped to a square, or a placeholder when it has none. If the image fails
+ * A product's image, fitted whole inside a square, or a placeholder when it has none. If the image fails
  * to load (deleted blob, storage unreachable) the placeholder takes its place, saying so.
  */
 export default function ProductThumbnail({
@@ -44,7 +44,7 @@ export default function ProductThumbnail({
         loading="lazy"
         decoding="async"
         onError={() => setFailedUrl(image.url)}
-        className={`${box} object-cover`}
+        className={`${box} object-contain mix-blend-multiply`}
       />
     );
   }
