@@ -31,6 +31,7 @@ interface SiteConfig {
   phone: { display: string; href: string };
   /** `null` until the client has an address for enquiries: every placement leaves it out */
   email: string | null;
+  abn: number | null;
 }
 
 export const SITE: SiteConfig = {
@@ -51,6 +52,7 @@ export const SITE: SiteConfig = {
   },
   phone: { display: "0400 690 566", href: "tel:+61400690566" },
   email: "hello@example.com", // PLACEHOLDER: the client is sorting out an address
+  abn: 19132729809,
 };
 
 export const mapEmbedUrl = (query: string) =>
