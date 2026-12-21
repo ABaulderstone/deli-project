@@ -1,0 +1,74 @@
+---
+import { pageWindow } from "../lib/product-list";
+
+/**
+ * Server-rendered page links ("Previous 1 … 4 5 6 … 9 Next"), for lists paged at build time. The
+ * same markup and labels as the /products list's script renders in the browser.
+ */
+interface Props {
+  page: number;
+  totalPages: number;
+  /** The URL of a page number. */
+  href: (page: number) => string;
+}
+
+const { page, totalPages, href } = Astro.props;
+const base =
+  "inline-flex min-w-10 items-center justify-center rounded-full px-3 py-2";
+const linkClass = `${base} text-heading hover:bg-muted`;
+---
+
+{totalPages > 1 && (
+  <nav aria-label="Pagination">
+    <ul class="flex flex-wrap items-center justify-center gap-1">
+      <li>
+        {page > 1 ? (
+          <a
+            href={href(page - 1)}
+            class={linkClass}
+            aria-label="Previous page"
+            rel="prev"
+          >
+            Previous
+          </a>
+        ) : (
+          <span class={`${base} text-body/50`}>Previous</span>
+        )}
+      </li>
+      {pageWindow(page, totalPages).map((n) => (
+        <li>
+          {n === null ? (
+            <span class={`${base} text-body/60`}>…</span>
+          ) : n === page ? (
+            <a
+              href={href(n)}
+              class={`${base} bg-accent font-semibold text-white`}
+              aria-label={`Page ${n}`}
+              aria-current="page"
+            >
+              {n}
+            </a>
+          ) : (
+            <a href={href(n)} class={linkClass} aria-label={`Page ${n}`}>
+              {n}
+            </a>
+          )}
+        </li>
+      ))}
+      <li>
+        {page < totalPages ? (
+          <a
+            href={href(page + 1)}
+            class={linkClass}
+            aria-label="Next page"
+            rel="next"
+          >
+            Next
+          </a>
+        ) : (
+          <span class={`${base} text-body/50`}>Next</span>
+        )}
+      </li>
+    </ul>
+  </nav>
+)}

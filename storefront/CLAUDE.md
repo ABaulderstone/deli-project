@@ -39,15 +39,16 @@ Config: copy `.env.example` to `.env`. Every variable is **build-time only** (no
 
 ## Routes (`src/pages/`)
 
-| Route                            | File                                  | Notes                                                                                                            |
-| -------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `/`                              | `index.astro`                         | hero, category tiles, a few products (first with a photo per category: placeholder curation), visit panel        |
-| `/about`                         | `about.astro`                         | story, shop photo, address, hours, Google Maps embed and directions link                                         |
-| `/contact`                       | `contact.astro`                       | **dummy form**: validates, then says it isn't connected. Nothing is sent. See `ideation/2026-12-07-enquiries.md` |
-| `/products`                      | `products/index.astro`                | every product as a card, with search, category filter, sort and paging (below)                                   |
-| `/products/<category>`           | `products/[category]/index.astro`     | every product in one category, breadcrumbs, links to the other categories                                        |
-| `/products/<category>/<product>` | `products/[category]/[product].astro` | breadcrumbs, image, description, variant picker, more from the category                                          |
-| 404                              | `404.astro`                           | built as `404.html`; `public/staticwebapp.config.json` points Static Web Apps' 404 at it                         |
+| Route                            | File                                    | Notes                                                                                                            |
+| -------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `/`                              | `index.astro`                           | hero, category tiles, a few products (first with a photo per category: placeholder curation), visit panel        |
+| `/about`                         | `about.astro`                           | story, shop photo, address, hours, Google Maps embed and directions link                                         |
+| `/contact`                       | `contact.astro`                         | **dummy form**: validates, then says it isn't connected. Nothing is sent. See `ideation/2026-12-07-enquiries.md` |
+| `/products`                      | `products/index.astro`                  | every product as a card, with search, category filter, sort and paging (below)                                   |
+| `/products/<category>`           | `products/[category]/index.astro`       | one category's products, 12 per page (below), breadcrumbs, links to the other categories                         |
+| `/products/<category>/page/<n>`  | `products/[category]/page/[page].astro` | page 2 onwards of a category with more than 12 products                                                          |
+| `/products/<category>/<product>` | `products/[category]/[product].astro`   | breadcrumbs, image, description, variant picker, more from the category                                          |
+| 404                              | `404.astro`                             | built as `404.html`; `public/staticwebapp.config.json` points Static Web Apps' 404 at it                         |
 
 - Product URLs are **nested under the category** (for the breadcrumbs). Product slugs are unique across the catalogue, but moving a product to another category changes its URL. Static Web Apps redirects would be needed to keep old links working.
 - Links have no trailing slash (`trailingSlash: "ignore"`, `build.format: "directory"`).
@@ -60,10 +61,13 @@ layouts/BaseLayout   # <head> (title "Page · Shop", description, canonical when
 components/          # SiteHeader (nav + category drop-down), SiteFooter, Breadcrumbs, PageIntro,
                      #   ProductCard, ProductImage (image or initial-letter placeholder), VariantPicker,
                      #   OpeningHours (the grouped week as a <dl>), ShopJsonLd (schema.org Store, home page),
-                     #   SiteBanner (the announcement strip above the header, on every page)
+                     #   SiteBanner (the announcement strip above the header, on every page),
+                     #   CategoryListing (one page of a category, used by both category routes),
+                     #   Pagination (server-rendered page links)
 lib/                 # pure TypeScript, unit tested; safe to import from pages AND browser scripts
   catalog/           #   schema (zod), load (fetch + retry, fixture), model (derived catalogue), index (getCatalog)
   product-list.ts    #   search/filter/sort/paging for /products, URL ⇄ params
+  category-pages.ts  #   build-time paging for the category pages
   opening-hours.ts   #   groups the week into rows ("Tuesday to Friday" · "8am to 6pm"), schema.org hours
   banner.ts          #   the banner's href (from the catalogue), id per message, and the visibility rule
   slugify.ts         #   mirrors the backend's SlugUtils (tested against shared/slug-cases.json)
@@ -97,6 +101,13 @@ styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, head
 - Search ignores case and accents, and needs every word somewhere ("comte" finds Comté, "brie meaux" finds Brie de Meaux, "olive" also finds products in "Olives & Antipasti").
 - Pagination links are real `?page=N` URLs (middle-click works). A plain click is handled in place: it scrolls to the top of the results and focuses the first card.
 - `PAGE_SIZE` is 12. Fine for tens or a few hundred products. With thousands, render pages statically instead.
+
+### Category pages
+
+- Paged **at build time**, 12 per page (`CATEGORY_PAGE_SIZE`, the same as `/products`): page 1 is `/products/<category>`, later pages are static pages at `/products/<category>/page/<n>` (no `/page/1`). No JavaScript involved, so every page works without it and is its own URL (title "Name, page 2", `rel="prev"`/`"next"` links in the head).
+- Both routes render `CategoryListing.astro`, with the page from `categoryPages` (`lib/category-pages.ts`). `Pagination.astro` renders the same markup and labels as `scripts/product-list.ts` does on `/products`: change them together.
+- A category of 12 or fewer shows no page links. The fixture's categories are all that small, so the e2e tests only check that; the paging itself is unit tested.
+- `page/<n>` is three segments under the category, so it can't clash with a product slug (`[product].astro` is two).
 
 ### The banner
 

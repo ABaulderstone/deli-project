@@ -1,0 +1,85 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Breadcrumbs from "./Breadcrumbs.astro";
+import PageIntro from "./PageIntro.astro";
+import ProductCard from "./ProductCard.astro";
+import Pagination from "./Pagination.astro";
+import {
+  getCatalog,
+  PRODUCTS_HREF,
+  type Category,
+  type Product,
+} from "../lib/catalog";
+import { categoryPageHref } from "../lib/category-pages";
+import { describeResult, type ListResult } from "../lib/product-list";
+
+/**
+ * One page of a category: `/products/<category>` (page 1) and `/products/<category>/page/<n>`.
+ * Both routes render this, with the page worked out in their getStaticPaths.
+ */
+interface Props {
+  category: Category;
+  result: ListResult<Product>;
+}
+
+const { category, result } = Astro.props;
+const { categories } = await getCatalog();
+const { page, totalPages, total } = result;
+const count = `${total} ${total === 1 ? "product" : "products"}`;
+const href = (n: number) => categoryPageHref(category.href, n);
+const title = page > 1 ? `${category.name}, page ${page}` : category.name;
+---
+
+<BaseLayout
+  title={title}
+  description={`${category.name} at our deli: ${count}.`}
+>
+  {page > 1 && <link slot="head" rel="prev" href={href(page - 1)} />}
+  {page < totalPages && <link slot="head" rel="next" href={href(page + 1)} />}
+  <div class="container-page py-8">
+    <Breadcrumbs
+      crumbs={[
+        { label: "Home", href: "/" },
+        { label: "Products", href: PRODUCTS_HREF },
+        { label: category.name, href: category.href },
+      ]}
+    />
+    <div class="mt-6">
+      <PageIntro title={category.name} lead={describeResult(result)} />
+    </div>
+
+    <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {result.items.map((product) => (
+        <li>
+          <ProductCard product={product} showCategory={false} />
+        </li>
+      ))}
+    </ul>
+
+    <div class="mt-10">
+      <Pagination page={page} totalPages={totalPages} href={href} />
+    </div>
+
+    {categories.length > 1 && (
+      <nav aria-labelledby="other-categories" class="mt-14">
+        <h2 id="other-categories" class="text-xl font-semibold">
+          Other categories
+        </h2>
+        <ul class="mt-3 flex flex-wrap gap-2">
+          {categories
+            .filter((other) => other.slug !== category.slug)
+            .map((other) => (
+              <li>
+                <a
+                  href={other.href}
+                  class="inline-block rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-heading hover:border-accent hover:text-accent"
+                >
+                  {other.name}
+                </a>
+              </li>
+            ))}
+        </ul>
+      </nav>
+    )}
+  </div>
+</BaseLayout>
