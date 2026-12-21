@@ -767,7 +767,8 @@ flowchart LR
 |-------------|------|--------|
 | `pages/index.astro`, `about.astro`, `contact.astro`, `404.astro` | static | one page each |
 | `pages/products/index.astro` | static | `/products`, with every product's card in it |
-| `pages/products/[category]/index.astro` | dynamic | one page per category: `/products/cheese`, `/products/pantry`, … |
+| `pages/products/[category]/index.astro` | dynamic | one page per category (its first 12 products): `/products/cheese`, `/products/pantry`, … |
+| `pages/products/[category]/page/[page].astro` | dynamic | the later pages of a category with more than 12 products: `/products/<category>/page/2`, … (none with the fixture) |
 | `pages/products/[category]/[product].astro` | dynamic | one page per product: `/products/cheese/brie-de-meaux`, … |
 
 #### `getStaticPaths`: one page per product

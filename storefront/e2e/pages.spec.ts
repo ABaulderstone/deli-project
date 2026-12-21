@@ -142,6 +142,22 @@ test.describe("the contact form", () => {
   });
 });
 
+// the fixture's categories have at most 4 products, so none is paged (lib/category-pages.test.ts
+// covers the paging, and pages past the first are /products/<category>/page/<n>)
+test("a category of 12 or fewer products is one page with no page links", async ({
+  page,
+}) => {
+  await page.goto("/products/cheese");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cheese");
+  await expect(page.getByText("4 products")).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Pagination" }),
+  ).toHaveCount(0);
+  const response = await page.goto("/products/cheese/page/2");
+  expect(response?.status()).toBe(404);
+});
+
 test("an unknown page shows the not-found page", async ({ page }) => {
   const response = await page.goto("/products/cheese/no-such-cheese");
 

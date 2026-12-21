@@ -1,0 +1,23 @@
+---
+import type { GetStaticPaths } from "astro";
+import CategoryListing from "../../../../components/CategoryListing.astro";
+import { getCatalog } from "../../../../lib/catalog";
+import { categoryPages } from "../../../../lib/category-pages";
+
+// pages 2 onwards of each category (page 1 is the category's own URL, so there's no /page/1)
+export const getStaticPaths = (async () => {
+  const { categories } = await getCatalog();
+  return categories.flatMap((category) =>
+    categoryPages(category.products)
+      .slice(1)
+      .map((result) => ({
+        params: { category: category.slug, page: String(result.page) },
+        props: { category, result },
+      })),
+  );
+}) satisfies GetStaticPaths;
+
+const { category, result } = Astro.props;
+---
+
+<CategoryListing category={category} result={result} />
