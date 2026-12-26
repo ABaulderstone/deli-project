@@ -78,6 +78,7 @@ class ProdConfigTest {
         envVars.put("MAIL_SMTP_USERNAME", "acs-smtp-user");
         envVars.put("MAIL_SMTP_PASSWORD", "entra-app-secret");
         envVars.put("STORAGE_BLOB_ENDPOINT", "https://deliimages.blob.core.windows.net");
+        envVars.put("STORAGE_QUEUE_ENDPOINT", "https://deliimages.queue.core.windows.net");
         StandardEnvironment env = prodEnvironment(envVars);
 
         // Azure Communication Services Email over SMTP
@@ -99,6 +100,18 @@ class ProdConfigTest {
         assertThat(env.getProperty("app.storage.public-container")).isEqualTo("product-images");
         assertThat(env.getProperty("app.storage.upload-container")).isEqualTo("uploads");
         assertThat(env.getProperty("app.storage.connection-string")).isNull(); // managed identity in prod
+
+        // enquiries from the storefront's function: the same account's queue service, same identity
+        assertThat(env.getProperty("app.enquiries.queue-endpoint")).isEqualTo("https://deliimages.queue.core.windows.net");
+        assertThat(env.getProperty("app.enquiries.connection-string")).isNull();
+    }
+
+    @Test
+    void enquiries_withoutQueueEndpoint_areOffRatherThanFailingStartup() throws IOException {
+        StandardEnvironment env = prodEnvironment(Map.of("SITE_DOMAIN", "example.org"));
+
+        // EnquiryQueueProperties treats blank as "off": an API deployed before Deploy infra still starts
+        assertThat(env.getProperty("app.enquiries.queue-endpoint")).isEmpty();
     }
 
     @Test

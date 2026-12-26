@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.deli.backend.dashboard.dtos.DashboardSummaryResponse;
 import com.deli.backend.dashboard.dtos.DashboardSummaryResponse.Attention;
 import com.deli.backend.dashboard.dtos.DashboardSummaryResponse.Counts;
+import com.deli.backend.enquiry.EnquiryRepository;
+import com.deli.backend.enquiry.entities.EnquiryStatus;
 
 /** Catalogue health numbers for the CRM's dashboard. */
 @Service
@@ -19,9 +21,11 @@ public class DashboardService {
     static final int RECENTLY_CHANGED_SIZE = 5;
 
     private final DashboardRepository repo;
+    private final EnquiryRepository enquiries;
 
-    public DashboardService(DashboardRepository repo) {
+    public DashboardService(DashboardRepository repo, EnquiryRepository enquiries) {
         this.repo = repo;
+        this.enquiries = enquiries;
     }
 
     /**
@@ -37,7 +41,8 @@ public class DashboardService {
                 attention(repo.findActiveWithoutImage()),
                 attention(repo.findActiveWithoutDescription()),
                 attention(repo.findActiveWithUnpricedVariant()),
-                repo.findRecentlyChanged(Limit.of(RECENTLY_CHANGED_SIZE)));
+                repo.findRecentlyChanged(Limit.of(RECENTLY_CHANGED_SIZE)),
+                enquiries.countByStatus(EnquiryStatus.NEW));
     }
 
     private static Attention attention(List<ProductRef> products) {

@@ -69,6 +69,11 @@ app:
     endpoint: ${STORAGE_BLOB_ENDPOINT}
     public-container: ${STORAGE_PUBLIC_CONTAINER:product-images}
     upload-container: ${STORAGE_UPLOAD_CONTAINER:uploads}
+  enquiries:
+    # The storage account's queue service, e.g. https://<account>.queue.core.windows.net, reached
+    # with the managed identity (no key). The storefront's function adds to it with its own SAS.
+    # Unset (an API deployed before the infra that sets it), enquiries are off and startup warns.
+    queue-endpoint: ${STORAGE_QUEUE_ENDPOINT:}
   site-rebuild:
     # After a catalogue change, start the storefront workflow on this stage's branch (develop =
     # staging, main = prod) as the GitHub App below. Off until the App is set up; when on, startup

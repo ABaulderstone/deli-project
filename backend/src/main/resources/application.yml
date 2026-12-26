@@ -25,6 +25,11 @@ server:
   port: 8080
 
 app:
+  enquiries:
+    # The Storage queues the storefront's function puts enquiries on (see enquiry/EnquiryQueueProperties).
+    # Each profile says how to reach them: a connection string (Azurite) or queue-endpoint (prod).
+    queue-name: enquiries
+    poison-queue-name: enquiries-poison
   cookies:
     # Secure flag on auth + CSRF cookies; only local dev (plain HTTP) turns this off
     secure: true

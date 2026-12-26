@@ -46,6 +46,12 @@ app:
     connection-string: UseDevelopmentStorage=true
     public-container: product-images # public read: published images, unguessable names
     upload-container: uploads # private: write-only SAS uploads land here before they're confirmed
+  enquiries:
+    # Azurite, on queues of their own so a test run never takes the dev storefront's enquiries
+    connection-string: UseDevelopmentStorage=true
+    queue-name: enquiries-test
+    poison-queue-name: enquiries-test-poison
+    min-interval: 0s # every request drains, so tests don't wait on each other
   images:
     max-upload-bytes: 1048576 # 1 MB (prod default is 20 MB), so the too-large ITs upload little
 

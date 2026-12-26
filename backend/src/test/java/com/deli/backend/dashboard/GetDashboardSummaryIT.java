@@ -26,7 +26,9 @@ import com.deli.backend.common.factory.product.CategoryFactoryOptions;
 import com.deli.backend.common.factory.product.ProductFactoryOptions;
 import com.deli.backend.common.factory.product.ProductImageFactoryOptions;
 import com.deli.backend.common.factory.product.ProductVariantFactoryOptions;
+import com.deli.backend.common.factory.enquiry.EnquiryFactoryOptions;
 import com.deli.backend.common.factory.user.UserFactoryOptions;
+import com.deli.backend.enquiry.entities.EnquiryStatus;
 import com.deli.backend.product.entities.Category;
 import com.deli.backend.product.entities.Product;
 import com.deli.backend.user.entities.User;
@@ -179,7 +181,25 @@ class GetDashboardSummaryIT extends IntegrationTestSuite {
                     .body("categories.active", equalTo(0))
                     .body("withoutImage.count", equalTo(0))
                     .body("withoutImage.products", empty())
-                    .body("recentlyChanged", empty());
+                    .body("recentlyChanged", empty())
+                    .body("newEnquiries", equalTo(0));
+        }
+
+        @Test
+        void newEnquiries_countsNewOnes_includingThoseStillOnTheQueue() {
+            var enquiries = getTestFixture().getEnquiryFactory();
+            enquiries.clearQueues();
+            enquiries.create();
+            enquiries.create(EnquiryFactoryOptions.builder().status(EnquiryStatus.REPLIED).build());
+            enquiries.enqueue(enquiries.message());
+
+            spec().withJwt(editor())
+                    .build()
+                    .when().get(ENDPOINT)
+                    .then()
+                    .statusCode(200)
+                    .body(matchesJsonSchemaInClasspath("schemas/dashboard-summary.json"))
+                    .body("newEnquiries", equalTo(2));
         }
     }
 

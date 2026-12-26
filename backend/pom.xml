@@ -84,6 +84,17 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
+		<!-- Azure Queue Storage: enquiries from the storefront's contact form wait here until staff look -->
+		<dependency>
+			<groupId>com.azure</groupId>
+			<artifactId>azure-storage-queue</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>com.azure</groupId>
+					<artifactId>azure-core-http-netty</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
 		<dependency>
 			<groupId>com.azure</groupId>
 			<artifactId>azure-identity</artifactId>
