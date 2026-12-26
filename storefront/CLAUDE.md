@@ -21,6 +21,8 @@ npm run test:e2e        # Playwright against `astro preview` of dist/: run `npm 
 
 First Playwright run: `npx playwright install chromium`.
 
+If `npm run dev` says "Another astro dev server is already running" and none is, a killed server left `.astro/dev.json` behind: delete it. (The Docker service does this on every start.)
+
 The contact form's function is its own package in `api/` (run these from `storefront/api/`):
 
 ```bash

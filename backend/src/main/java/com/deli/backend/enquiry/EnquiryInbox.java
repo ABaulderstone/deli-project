@@ -8,6 +8,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
@@ -32,7 +33,9 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>A message that isn't a valid enquiry goes straight to the poison queue; one that fails to save
  * goes there after {@code maxDequeueCount} tries. Nothing here throws: if the queue can't be reached,
- * staff still see what's already saved.
+ * staff still see what's already saved, and drains are skipped for {@link #FAILURE_BACKOFF} so only
+ * one request a minute waits on a queue that's down (the clients' retries are short:
+ * {@code EnquiryQueueConfiguration.retryOptions}).
  */
 @Component
 public class EnquiryInbox {
@@ -46,6 +49,8 @@ public class EnquiryInbox {
     static final Duration RECEIVE_TIMEOUT = Duration.ofSeconds(10);
     /** A message on the poison queue never expires either. */
     static final Duration NEVER = Duration.ofSeconds(-1);
+    /** After a drain fails (the queue can't be reached), how long the next ones are skipped. */
+    static final Duration FAILURE_BACKOFF = Duration.ofMinutes(1);
 
     private final EnquiryQueues queues;
     private final EnquiryRepository repo;
@@ -56,6 +61,7 @@ public class EnquiryInbox {
 
     private final ReentrantLock lock = new ReentrantLock();
     private volatile Instant lastDrain = Instant.MIN;
+    private volatile Instant retryAfter = Instant.MIN;
 
     public EnquiryInbox(EnquiryQueues queues, EnquiryRepository repo, ObjectMapper objectMapper, Validator validator,
             EnquiryQueueProperties properties, Clock clock) {
@@ -69,7 +75,8 @@ public class EnquiryInbox {
 
     /**
      * Saves what's waiting on the queue, up to {@code maxPerDrain} messages. Skipped while another
-     * request is draining, or within {@code minInterval} of the last drain.
+     * request is draining, within {@code minInterval} of the last drain, or within
+     * {@link #FAILURE_BACKOFF} of a failed one.
      *
      * @return how many new enquiries were saved
      */
@@ -77,15 +84,18 @@ public class EnquiryInbox {
         if (!queues.enabled() || !lock.tryLock()) {
             return 0;
         }
+        Instant now = clock.instant();
         try {
-            Instant now = clock.instant();
-            if (lastDrain.plus(properties.minInterval()).isAfter(now)) {
+            if (lastDrain.plus(properties.minInterval()).isAfter(now) || now.isBefore(retryAfter)) {
                 return 0;
             }
             lastDrain = now;
             return drainLocked();
         } catch (RuntimeException e) {
-            log.warn("Couldn't read the enquiry queue; showing the enquiries already saved", e);
+            retryAfter = now.plus(FAILURE_BACKOFF);
+            log.warn("Couldn't read the enquiry queue ({}); showing the enquiries already saved, and trying again "
+                    + "in {} s", NestedExceptionUtils.getMostSpecificCause(e), FAILURE_BACKOFF.toSeconds());
+            log.debug("Enquiry queue failure", e);
             return 0;
         } finally {
             lock.unlock();

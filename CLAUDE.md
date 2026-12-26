@@ -43,6 +43,8 @@ Implications:
 - **Server-side calls use service names:** the storefront's dev server fetches the catalogue from `http://backend:8080`, and proxies the contact form's `/api` to `http://enquiries:7071`.
 - **`enquiries`** runs the contact form's function (`storefront/api`) on its plain-Node dev server (no Functions host): it queues on Azurite and emails through Mailpit, with Cloudflare's always-pass Turnstile test secret.
 - **The API doesn't hot-reload:** `docker compose restart backend` recompiles. Its build output is a volume, separate from the host's `target/`.
+- **A change to `backend/Dockerfile` needs a rebuild:** `docker compose up -d --build backend`. A plain `up` or `restart` keeps the old image (that's how the backend once ran without #55's `:10001` queue forward, and every queue call was refused).
+- **The storefront deletes `.astro/dev.json` before starting.** Astro records its running dev server there; the file outlives a killed container (the folder is bind-mounted) and, because PIDs repeat in a fresh container, made the next start fail with "Another astro dev server is already running".
 - Each app can still run natively: `docker compose stop <service>`, then its usual command.
 
 ## API contract (shared by `backend/`, `crm/` and `storefront/`)
