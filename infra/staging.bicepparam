@@ -7,6 +7,12 @@ param location = 'australiaeast'
 param suffix = '7k2p'
 param imageTag = '3307fa8'
 param seedUsers = true
+// Database (Azure SQL free offer): pause after 15 idle minutes, the shortest, so each wake (a CRM
+// session, a nightly build) costs a quarter of what 60 did. December 2026's allowance ran out on
+// the 25th; until 2027-01-01 staging bills past it instead of pausing for the rest of the month.
+// REMOVE the BillOverUsage line in January 2027 (back to pausing when the allowance runs out).
+param sqlAutoPauseDelayMinutes = 15
+param sqlFreeLimitExhaustionBehavior = 'BillOverUsage'
 param emailEnabled = false
 param bindApiCertificate = true
 // Automatic storefront rebuild (docs/deployment.md, "Storefront rebuilds"); the App's key is the

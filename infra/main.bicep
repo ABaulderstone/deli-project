@@ -24,6 +24,14 @@ param githubAppId string = ''
 param githubAppInstallationId string = ''
 param apexTxtValues array = []            // storefront apex token(s), once Azure has issued them
 
+// Azure SQL free offer. Each wake costs at least the auto-pause delay at 0.5 vCore, out of 100k
+// vCore-seconds a month; with 60 minutes, staging used up December's allowance by the 25th.
+param sqlAutoPauseDelayMinutes int = 60
+// What happens when the month's allowance runs out: '' = the default (prod bills, staging pauses
+// until the next month); set 'BillOverUsage' or 'AutoPause' to override it for a stage.
+@allowed([ '', 'AutoPause', 'BillOverUsage' ])
+param sqlFreeLimitExhaustionBehavior string = ''
+
 // Enquiries from the storefront's contact form (docs/deployment.md, "Enquiries"): on once the
 // Turnstile widget exists and its secret is in the vault as <stage>-turnstile-secret
 param enquiriesEnabled bool = false
@@ -173,7 +181,8 @@ module sql 'modules/sql.bicep' = {
     serverName: names.sqlServer
     databaseName: names.sqlDatabase
     adminPassword: sqlAdminPassword
-    freeLimitExhaustionBehavior: isProd ? 'BillOverUsage' : 'AutoPause'
+    freeLimitExhaustionBehavior: sqlFreeLimitExhaustionBehavior == 'BillOverUsage' || (empty(sqlFreeLimitExhaustionBehavior) && isProd) ? 'BillOverUsage' : 'AutoPause'
+    autoPauseDelayMinutes: sqlAutoPauseDelayMinutes
   }
 }
 

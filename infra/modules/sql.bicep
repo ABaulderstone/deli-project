@@ -6,6 +6,10 @@ param databaseName string
 param adminPassword string
 @allowed([ 'AutoPause', 'BillOverUsage' ])
 param freeLimitExhaustionBehavior string
+// Minutes idle before the database pauses (15 is the shortest). Each wake costs at least this long
+// at minCapacity, so it decides how far the free allowance stretches.
+@minValue(15)
+param autoPauseDelayMinutes int = 60
 
 resource server 'Microsoft.Sql/servers@2023-08-01-preview' = {
   name: serverName
@@ -33,7 +37,7 @@ resource db 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
   properties: {
     useFreeLimit: true
     freeLimitExhaustionBehavior: freeLimitExhaustionBehavior
-    autoPauseDelay: 60
+    autoPauseDelay: autoPauseDelayMinutes
     minCapacity: json('0.5')
     maxSizeBytes: 34359738368            // 32 GB, the free offer's limit
     requestedBackupStorageRedundancy: 'Local'
