@@ -1,12 +1,13 @@
 import { faEnvelope } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { ReactNode } from "react";
 import { formatDateTime } from "../../../../lib/format-date";
 import Alert from "../../../../ui/components/Alert/Alert";
 import Badge from "../../../../ui/components/Badge/Badge";
 import Button from "../../../../ui/components/Button/Button";
 import { buttonClasses } from "../../../../ui/components/Button/button-styles";
 import { textLinkClasses } from "../../../../ui/styles/link";
-import type { Enquiry, EnquiryStatus } from "../../types";
+import type { EnquiryDetail, EnquiryStatus } from "../../types";
 import {
   mailtoHref,
   replyHref,
@@ -14,9 +15,12 @@ import {
   STATUS_LABELS,
   statusActions,
 } from "../../utils/enquiry-status";
+import EnquiryReplies from "../EnquiryReplies/EnquiryReplies";
 
 interface EnquiryDetailsProps {
-  enquiry: Enquiry;
+  enquiry: EnquiryDetail;
+  /** the reply form, shown when the API can send replies (`canReply`) */
+  replyForm: ReactNode;
   onChangeStatus: (status: EnquiryStatus) => unknown;
   /** a status change is being saved */
   saving: boolean;
@@ -25,11 +29,13 @@ interface EnquiryDetailsProps {
 }
 
 /**
- * One enquiry: who sent it, how to reach them, the message as they wrote it, and its status.
- * Replying happens in the staff member's mail app ("Reply by email"); the status buttons record it.
+ * One enquiry: who sent it, how to reach them, the message as they wrote it, the replies sent from
+ * the CRM, a reply form (where the API can send email) and its status. "Reply by email" (the staff
+ * member's mail app, recorded with the status buttons) is always there too.
  */
 export default function EnquiryDetails({
   enquiry,
+  replyForm,
   onChangeStatus,
   saving,
   error,
@@ -84,6 +90,34 @@ export default function EnquiryDetails({
         <p className="text-heading break-words whitespace-pre-wrap">
           {enquiry.message}
         </p>
+      </section>
+
+      {enquiry.replies.length > 0 && (
+        <section
+          aria-labelledby="enquiry-replies"
+          className="border-line bg-surface rounded-xl border p-4"
+        >
+          <h2 id="enquiry-replies" className="mb-3 text-lg font-semibold">
+            Replies
+          </h2>
+          <EnquiryReplies replies={enquiry.replies} />
+        </section>
+      )}
+
+      <section
+        aria-labelledby="enquiry-reply"
+        className="border-line bg-surface rounded-xl border p-4"
+      >
+        <h2 id="enquiry-reply" className="mb-3 text-lg font-semibold">
+          Reply
+        </h2>
+        {enquiry.canReply ? (
+          replyForm
+        ) : (
+          <Alert variant="info">
+            Replying from the CRM isn't set up on this site. Use Reply by email.
+          </Alert>
+        )}
       </section>
 
       <section

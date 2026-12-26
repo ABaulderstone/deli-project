@@ -1,5 +1,6 @@
 import { useParams } from "react-router";
 import EnquiryDetails from "../../features/enquiries/components/EnquiryDetails/EnquiryDetails";
+import SendEnquiryReply from "../../features/enquiries/components/SendEnquiryReply/SendEnquiryReply";
 import {
   useEnquiry,
   useUpdateEnquiryStatus,
@@ -64,6 +65,7 @@ export default function EnquiryPage() {
       />
       <EnquiryDetails
         enquiry={enquiry.data}
+        replyForm={<SendEnquiryReply enquiry={enquiry.data} />}
         onChangeStatus={(status) => updateStatus.mutate(status)}
         saving={updateStatus.isPending}
         error={updateStatus.isError ? updateStatus.error.message : undefined}

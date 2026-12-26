@@ -16,4 +16,14 @@ describe("TextArea", () => {
     expect(textArea).toHaveAttribute("aria-invalid", "true");
     expect(textArea).toHaveAccessibleDescription("Too long");
   });
+
+  it("is described by its hint and its error", () => {
+    render(
+      <TextArea label="Reply" hint="12 of 4000 characters" error="Required" />,
+    );
+
+    expect(screen.getByLabelText("Reply")).toHaveAccessibleDescription(
+      "12 of 4000 characters Required",
+    );
+  });
 });

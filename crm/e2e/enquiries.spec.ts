@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import type { EnquiryResponse } from "../src/features/enquiries/types";
+import type {
+  EnquiryDetailResponse,
+  EnquiryResponse,
+} from "../src/features/enquiries/types";
 import { E2E_CSRF_TOKEN, json, mockApi, pageOf } from "./mock-api";
 
 const sam: EnquiryResponse = {
@@ -14,6 +17,11 @@ const sam: EnquiryResponse = {
   status: "NEW",
   statusChangedAt: null,
 };
+const samDetail: EnquiryDetailResponse = {
+  ...sam,
+  replies: [],
+  canReply: true,
+};
 
 test.describe("enquiries", () => {
   test("opens a new enquiry from the list and marks it as replied", async ({
@@ -21,12 +29,12 @@ test.describe("enquiries", () => {
   }) => {
     const api = (await mockApi(page))
       .on("GET", "/enquiries", json(pageOf([sam])))
-      .on("GET", "/enquiries/e-sam", json(sam))
+      .on("GET", "/enquiries/e-sam", json(samDetail))
       .on(
         "PATCH",
         "/enquiries/e-sam",
         json({
-          ...sam,
+          ...samDetail,
           status: "REPLIED",
           statusChangedAt: "2026-12-26T03:00:00Z",
         }),
@@ -61,6 +69,54 @@ test.describe("enquiries", () => {
     const [patch] = api.to("PATCH", "/enquiries/e-sam");
     expect(patch.body).toEqual({ status: "REPLIED" });
     expect(patch.headers["x-xsrf-token"]).toBe(E2E_CSRF_TOKEN);
+  });
+
+  test("replies from the CRM and shows the reply", async ({ page }) => {
+    const api = (await mockApi(page))
+      .on("GET", "/enquiries/e-sam", json(samDetail))
+      .on(
+        "POST",
+        "/enquiries/e-sam/replies",
+        json(
+          {
+            ...samDetail,
+            status: "REPLIED",
+            statusChangedAt: "2026-12-26T03:00:00Z",
+            replies: [
+              {
+                id: "r-1",
+                body: "Hi Sam,\nYes, Friday works.",
+                sentBy: { id: "u-1", name: "Dev Editor" },
+                sentAt: "2026-12-26T03:00:00Z",
+              },
+            ],
+          },
+          201,
+        ),
+      );
+    await page.goto("/enquiries/e-sam");
+
+    await page
+      .getByLabel("Reply to Sam Taylor")
+      .fill("Hi Sam,\nYes, Friday works.");
+    await page.getByRole("button", { name: "Send reply" }).click();
+
+    await expect(
+      page.getByRole("region", { name: "Reply" }).getByRole("status"),
+    ).toHaveText("Reply sent to sam@example.com.");
+    await expect(
+      page.getByRole("region", { name: "Status" }).getByRole("status"),
+    ).toContainText("Replied");
+    await expect(
+      page.getByRole("list", { name: "Replies" }).getByRole("listitem"),
+    ).toContainText("Yes, Friday works.");
+    await expect(page.getByLabel("Reply to Sam Taylor")).toHaveValue("");
+    const [post] = api.to("POST", "/enquiries/e-sam/replies");
+    expect(post.body).toEqual({
+      body: "Hi Sam,\nYes, Friday works.",
+      requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+    expect(post.headers["x-xsrf-token"]).toBe(E2E_CSRF_TOKEN);
   });
 
   test("goes from the dashboard's new enquiries to the list", async ({
