@@ -45,6 +45,8 @@ app:
   enquiries:
     # Azurite's queue service (127.0.0.1:10001), where the storefront's dev function queues enquiries
     connection-string: UseDevelopmentStorage=true
+    replies:
+      from: enquiries@localhost # Mailpit (http://localhost:8025) accepts anything
 
 logging:
   level:

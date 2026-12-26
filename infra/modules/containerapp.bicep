@@ -18,6 +18,9 @@ param storageAccountName string
 param seedUsers bool
 param bootstrapMaintainerEmail string
 param mailFrom string   // a sender configured on the ACS domain (main.bicep's mailSenderUsername)
+param enquiryRepliesEnabled bool   // replying from the CRM: only where the stage sends email
+param enquiryReplyFrom string      // the ACS sender for those replies (enquiries@<domain>)
+param enquiryReplySignature string = ''   // '' = the API's default
 param siteRebuildEnabled bool
 param siteRebuildRepository string
 param githubAppId string
@@ -109,8 +112,14 @@ var envVars = concat(
     { name: 'MAIL_SMTP_USERNAME', secretRef: 'mail-username' }
     { name: 'MAIL_SMTP_PASSWORD', secretRef: 'mail-password' }
     { name: 'MAIL_FROM', value: mailFrom }
+    { name: 'ENQUIRY_REPLIES_ENABLED', value: string(enquiryRepliesEnabled) }
+    { name: 'ENQUIRY_REPLY_FROM', value: enquiryReplyFrom }
     { name: 'STORAGE_BLOB_ENDPOINT', value: 'https://${storageAccountName}.blob.${environment().suffixes.storage}' }
     { name: 'STORAGE_QUEUE_ENDPOINT', value: 'https://${storageAccountName}.queue.${environment().suffixes.storage}' }
+  ],
+  // The signature under replies sent from the CRM; left out to use the API's default
+  empty(enquiryReplySignature) ? [] : [
+    { name: 'ENQUIRY_REPLY_SIGNATURE', value: enquiryReplySignature }
   ],
   // Prod's first start only (6.6). Check the name against the backend's config before prod.
   empty(bootstrapMaintainerEmail) ? [] : [

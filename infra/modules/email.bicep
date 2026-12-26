@@ -4,7 +4,9 @@ param domain string
 param linkEmailDomain bool
 param apexTxtValues array
 param zoneResourceGroup string
-param senderUsername string = 'noreply'      // the app's From address: noreply@<domain>
+// From addresses on the domain: main.bicep passes noreply (app mail, enquiry notifications) and
+// enquiries (replies from the CRM, so customers' answers reach the shop's inbox)
+param senderUsernames array = [ 'noreply' ]
 param dmarcValue string = 'v=DMARC1; p=none'  // tighten to p=quarantine once mail is flowing cleanly
 
 resource emailService 'Microsoft.Communication/emailServices@2023-04-01' = {
@@ -23,11 +25,11 @@ resource emailDomain 'Microsoft.Communication/emailServices/domains@2023-04-01' 
   }
 }
 
-resource sender 'Microsoft.Communication/emailServices/domains/senderUsernames@2023-04-01' = {
+resource senders 'Microsoft.Communication/emailServices/domains/senderUsernames@2023-04-01' = [for username in senderUsernames: {
   parent: emailDomain
-  name: senderUsername
-  properties: { username: senderUsername, displayName: 'European Grocery Market' }
-}
+  name: username
+  properties: { username: username, displayName: 'European Grocery Market' }
+}]
 
 resource acs 'Microsoft.Communication/communicationServices@2023-04-01' = {
   name: 'egm-${stage}-acs'

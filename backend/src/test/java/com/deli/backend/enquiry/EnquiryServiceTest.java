@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -43,11 +44,16 @@ class EnquiryServiceTest {
     @Mock
     private EnquiryInbox inbox;
 
+    @Mock
+    private EnquiryReplyRepository replies;
+
     private EnquiryService service;
 
     @BeforeEach
     void setUp() {
-        service = new EnquiryService(repo, inbox, Clock.fixed(NOW, ZoneOffset.UTC));
+        var details = new EnquiryDetails(replies, new EnquiryReplyProperties(true, "enquiries@deli.test",
+                "European Grocery Market", "European Grocery Market", ZoneId.of("Australia/Adelaide")));
+        service = new EnquiryService(repo, inbox, details, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static Enquiry enquiry() {

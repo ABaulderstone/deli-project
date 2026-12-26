@@ -52,6 +52,8 @@ app:
     queue-name: enquiries-test
     poison-queue-name: enquiries-test-poison
     min-interval: 0s # every request drains, so tests don't wait on each other
+    replies:
+      from: enquiries@deli.test
   images:
     max-upload-bytes: 1048576 # 1 MB (prod default is 20 MB), so the too-large ITs upload little
 

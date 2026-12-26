@@ -36,7 +36,7 @@ export function notifierFrom(env: NodeJS.ProcessEnv): Notify | null {
 
 export function notificationEmail(message: EnquiryMessage) {
   const received = new Date(message.receivedAt).toLocaleString("en-AU", {
-    timeZone: "Australia/Melbourne",
+    timeZone: "Australia/Adelaide", // the shop is in North Plympton, SA
     dateStyle: "full",
     timeStyle: "short",
   });

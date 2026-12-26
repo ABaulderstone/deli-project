@@ -56,7 +56,7 @@ class PatchEnquiryIT extends IntegrationTestSuite {
                     .when().patch(ENDPOINT, enquiry.getId())
                     .then()
                     .statusCode(200)
-                    .body(matchesJsonSchemaInClasspath("schemas/enquiry.json"))
+                    .body(matchesJsonSchemaInClasspath("schemas/enquiry-detail.json"))
                     .body("status", equalTo("REPLIED"))
                     .body("statusChangedAt", notNullValue());
 
