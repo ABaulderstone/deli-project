@@ -21,7 +21,7 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title="Dashboard"
-        description="How the catalogue looks right now."
+        description="New enquiries, and how the catalogue looks right now."
       />
       {summary.isPending ? (
         <Spinner label="Loading the dashboard" />
@@ -51,6 +51,25 @@ function Summary({ summary }: { summary: DashboardSummary }) {
 
   return (
     <div className="flex flex-col gap-8">
+      <section aria-labelledby="enquiries-heading">
+        <h2 id="enquiries-heading" className="mb-3 text-lg font-semibold">
+          Enquiries
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <StatTile
+            label="New enquiries"
+            value={summary.newEnquiries}
+            detail={
+              summary.newEnquiries === 0
+                ? "All caught up"
+                : "From the website's contact form"
+            }
+            to="/enquiries"
+            linkLabel="View enquiries"
+          />
+        </div>
+      </section>
+
       <section aria-labelledby="catalogue-heading">
         <h2 id="catalogue-heading" className="mb-3 text-lg font-semibold">
           Catalogue

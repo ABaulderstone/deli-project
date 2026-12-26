@@ -37,6 +37,8 @@ export interface DashboardSummaryResponse {
   withoutPrices: Attention;
   /** newest first, at most 5 */
   recentlyChanged: RecentProduct[];
+  /** enquiries from the website still marked new (the API moves in waiting ones first) */
+  newEnquiries: number;
 }
 
 export type DashboardSummary = DashboardSummaryResponse;

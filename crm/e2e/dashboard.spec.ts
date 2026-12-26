@@ -32,6 +32,7 @@ const summary: DashboardSummaryResponse = {
       updatedAt: "2026-12-06T16:40:00Z",
     },
   ],
+  newEnquiries: 3,
 };
 
 const anchovies: ProductResponse = {

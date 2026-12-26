@@ -22,6 +22,7 @@ export const dashboardSummary = (
       updatedAt: "2026-12-07T10:15:00Z",
     },
   ],
+  newEnquiries: 0,
   ...overrides,
 });
 

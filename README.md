@@ -950,6 +950,7 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
   - categories: create, edit, delete
   - products: search, filter by category and status, and page through the list (all in the URL); create with variants, then edit (details, variants, reorder) and delete
   - product images: upload with a preview, replace, alt text, remove; thumbnails and placeholders in the list
+- **Enquiries:** an inbox of messages from the website's contact form (new, replied, closed, all), each with the sender's details, the message, "Reply by email" and status changes, plus a "New enquiries" tile on the dashboard.
 - **Dashboard:** catalogue counts, the active products that need attention (no image, no description, missing prices) linking to each, and recently changed products.
 - **Site details:** a Website card shows when the site was last published and whether changes are waiting or being published, with a "Publish changes now" button that skips the 5-minute wait. Staff edit the opening hours in the CRM (a switch and two times per day; the shop's standard week, Wednesday to Friday 9–6 and Saturday 9–1, until they do); the storefront groups them ("Wednesday to Friday, 9am to 6pm") and publishes them as schema.org data for search engines. Staff also run a banner across the top of the site (text, an optional link, optional start and end), which the site shows and hides on time between builds and visitors can dismiss.
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
@@ -963,7 +964,6 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 **Next**
 - **Staging on Azure:** infrastructure as code (Bicep) for the Container App, Azure SQL, Blob Storage and two Static Web Apps is in place, with deploy workflows for all three apps (OIDC, `develop` → staging, `main` → production). Production follows with the real domain.
 - **Lighter list thumbnails:** the CRM's list and the storefront's cards load each full 2400 px image (a few hundred KB each). A small rendition made at upload (or by the storefront build) would cut that.
-- **Enquiries in the CRM:** an Enquiries page (list, detail, "Reply by email", status) and a dashboard tile, on top of the API's `/enquiries`.
 - **Storefront:** analytics and the client's own copy, photos and email address.
 - **Before go-live:** refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.

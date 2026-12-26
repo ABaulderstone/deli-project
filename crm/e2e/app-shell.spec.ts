@@ -10,6 +10,7 @@ const emptySummary: DashboardSummaryResponse = {
   withoutDescription: none,
   withoutPrices: none,
   recentlyChanged: [],
+  newEnquiries: 0,
 };
 
 test.describe("app shell", () => {
@@ -26,6 +27,7 @@ test.describe("app shell", () => {
       "Dashboard",
       "Categories",
       "Products",
+      "Enquiries",
       "Site details",
     ]);
     await expect(
