@@ -60,10 +60,22 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       # The .bicepparam's imageTag is only for the first deploy: after that "Deploy backend" owns
-      # the image, so keep whatever is running instead of rolling it back.
+      # the image, so keep whatever is running instead of rolling it back. "Running" means the
+      # latest READY revision's image, not the app's template: the template follows the newest
+      # revision even when it never became ready (2026-12-26: a revision stuck while the database
+      # was paused got 100% of the traffic from this step).
       - name: Keep the running image
         run: |
-          image=$(az containerapp show -g "$RG" -n api --query 'properties.template.containers[0].image' -o tsv 2>/dev/null || true)
+          ready=$(az containerapp show -g "$RG" -n api --query properties.latestReadyRevisionName -o tsv 2>/dev/null || true)
+          image=""
+          if [ -n "$ready" ]; then
+            image=$(az containerapp revision show -g "$RG" -n api --revision "$ready" --query 'properties.template.containers[0].image' -o tsv 2>/dev/null || true)
+          fi
+          template=$(az containerapp show -g "$RG" -n api --query 'properties.template.containers[0].image' -o tsv 2>/dev/null || true)
+          if [ -n "$image" ] && [ -n "$template" ] && [ "$image" != "$template" ]; then
+            echo "::warning::The newest revision ($template) isn't ready; keeping the ready one's image ($image)"
+          fi
+          image=${image:-$template}
           if [ -n "$image" ]; then
             echo "IMAGE_TAG=${image##*:}" >> "$GITHUB_ENV"
             echo "Keeping the running image \`$image\`" >> "$GITHUB_STEP_SUMMARY"
