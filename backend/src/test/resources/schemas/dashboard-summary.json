@@ -8,9 +8,11 @@
     "withoutImage",
     "withoutDescription",
     "withoutPrices",
-    "recentlyChanged"
+    "recentlyChanged",
+    "newEnquiries"
   ],
   "properties": {
+    "newEnquiries": { "type": "integer", "minimum": 0 },
     "products": { "$ref": "#/definitions/counts" },
     "categories": { "$ref": "#/definitions/counts" },
     "withoutImage": { "$ref": "#/definitions/attention" },

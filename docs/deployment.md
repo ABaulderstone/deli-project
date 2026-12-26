@@ -124,7 +124,7 @@ To rotate the key: generate a new one, convert it, `az keyvault secret set` agai
 
 ## Enquiries
 
-The storefront's contact form posts to **its own function** (`storefront/api`, a Static Web Apps managed function at `/api/enquiries`), never to the API: a customer can't wait through a cold start. The function checks Cloudflare Turnstile, puts the enquiry on the **`enquiries` Storage queue** and emails the shop (Reply-To: the customer). The API moves queued enquiries into its database when staff look, so an enquiry never wakes the API or the database.
+The storefront's contact form posts to **its own function** (`storefront/api`, a Static Web Apps managed function at `/api/enquiries`), never to the API: a customer can't wait through a cold start. The function checks Cloudflare Turnstile, puts the enquiry on the **`enquiries` Storage queue** and emails the shop (Reply-To: the customer). The API moves queued enquiries into its database when staff look (the CRM's Enquiries list or the dashboard), so an enquiry never wakes the API or the database.
 
 ```mermaid
 sequenceDiagram
@@ -146,6 +146,8 @@ sequenceDiagram
 - **Settings** are the storefront's app settings, owned by the Bicep (`infra/modules/staticsites.bicep`). A deploy replaces the whole set, so never edit them in the portal. Managed functions have no managed identity, so the function gets `ENQUIRY_QUEUE_URL`: the queue URL with an **account SAS that can only add messages** (made by `infra/modules/storage.bicep`). If it leaks, nothing can be read with it.
 - **Without its settings** (`enquiriesEnabled = false`) the function answers 503 and the form tells customers to call. **Without `TURNSTILE_SITE_KEY`** in the GitHub environment, the built form isn't connected at all and says so.
 - **Without email** (staging has `emailEnabled = false`), enquiries are still queued, with no email sent.
+- **The API's side** needs nothing per stage beyond Deploy infra: Bicep creates both queues, gives the API's identity "Storage Queue Data Message Processor" on `enquiries` and "Message Sender" on `enquiries-poison`, and sets `STORAGE_QUEUE_ENDPOINT`. An API deployed before that runs with enquiries off (a WARN at startup) and picks up everything waiting once Deploy infra has run.
+- **The poison queue** holds messages the API couldn't read or save (it logs each message id and why). Look at them in the portal's Storage browser; they never expire.
 
 ### Setting it up (per stage)
 

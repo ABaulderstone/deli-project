@@ -42,6 +42,9 @@ app:
     connection-string: UseDevelopmentStorage=true
     public-container: product-images # public read: published images, unguessable names
     upload-container: uploads # private: write-only SAS uploads land here before they're confirmed
+  enquiries:
+    # Azurite's queue service (127.0.0.1:10001), where the storefront's dev function queues enquiries
+    connection-string: UseDevelopmentStorage=true
 
 logging:
   level:

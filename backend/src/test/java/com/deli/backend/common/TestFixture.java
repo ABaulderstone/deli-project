@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import com.deli.backend.common.factory.auth.AccessTokenFactory;
 import com.deli.backend.common.factory.auth.UserMfaFactory;
+import com.deli.backend.common.factory.enquiry.EnquiryFactory;
 import com.deli.backend.common.factory.product.CategoryFactory;
 import com.deli.backend.common.factory.product.ProductImageFactory;
 import com.deli.backend.common.factory.product.ProductFactory;
@@ -23,6 +24,7 @@ public class TestFixture {
     private final ProductImageFactory productImageFactory;
     private final OpeningHoursFactory openingHoursFactory;
     private final SiteBannerFactory siteBannerFactory;
+    private final EnquiryFactory enquiryFactory;
 
     private final AccessTokenFactory accessTokenFactory;
     private final UserMfaFactory userMfaFactory;
@@ -30,7 +32,7 @@ public class TestFixture {
     public TestFixture(UserFactory userFactory, CategoryFactory categoryFactory, ProductFactory productFactory,
             ProductVariantFactory productVariantFactory, ProductImageFactory productImageFactory,
             OpeningHoursFactory openingHoursFactory, SiteBannerFactory siteBannerFactory,
-            AccessTokenFactory accessTokenFactory,
+            EnquiryFactory enquiryFactory, AccessTokenFactory accessTokenFactory,
             UserMfaFactory userMfaFactory) {
         this.userFactory = userFactory;
         this.categoryFactory = categoryFactory;
@@ -39,8 +41,13 @@ public class TestFixture {
         this.productImageFactory = productImageFactory;
         this.openingHoursFactory = openingHoursFactory;
         this.siteBannerFactory = siteBannerFactory;
+        this.enquiryFactory = enquiryFactory;
         this.accessTokenFactory = accessTokenFactory;
         this.userMfaFactory = userMfaFactory;
+    }
+
+    public EnquiryFactory getEnquiryFactory() {
+        return enquiryFactory;
     }
 
     public AccessTokenFactory getAccessTokenFactory() {

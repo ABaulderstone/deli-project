@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Enquiry (staff view)",
+  "type": "object",
+  "required": ["id", "receivedAt", "name", "email", "phone", "type", "message", "page", "status", "statusChangedAt"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "receivedAt": { "type": "string", "format": "date-time" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+    "phone": { "type": ["string", "null"], "maxLength": 30 },
+    "type": { "type": "string", "minLength": 1, "maxLength": 50 },
+    "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "page": { "type": ["string", "null"], "maxLength": 200 },
+    "status": { "enum": ["NEW", "REPLIED", "CLOSED"] },
+    "statusChangedAt": { "type": ["string", "null"], "format": "date-time" }
+  },
+  "additionalProperties": false
+}

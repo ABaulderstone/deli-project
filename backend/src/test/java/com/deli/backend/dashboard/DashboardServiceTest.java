@@ -17,12 +17,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Limit;
 
 import com.deli.backend.dashboard.dtos.DashboardSummaryResponse;
+import com.deli.backend.enquiry.EnquiryRepository;
+import com.deli.backend.enquiry.entities.EnquiryStatus;
 
 @ExtendWith(MockitoExtension.class)
 class DashboardServiceTest {
 
     @Mock
     private DashboardRepository repo;
+
+    @Mock
+    private EnquiryRepository enquiries;
 
     @InjectMocks
     private DashboardService service;
@@ -50,6 +55,15 @@ class DashboardServiceTest {
         assertThat(summary.categories()).isEqualTo(new DashboardSummaryResponse.Counts(0, 0));
         assertThat(summary.withoutImage().count()).isZero();
         assertThat(summary.withoutImage().products()).isEmpty();
+        assertThat(summary.newEnquiries()).isZero();
+    }
+
+    @Test
+    void summary_countsNewEnquiries() {
+        stubEmptyExcept(List.of());
+        when(enquiries.countByStatus(EnquiryStatus.NEW)).thenReturn(3L);
+
+        assertThat(service.summary().newEnquiries()).isEqualTo(3);
     }
 
     @Test

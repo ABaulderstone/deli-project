@@ -37,7 +37,8 @@ EXPOSE 8080
 # The dev profile talks to Azurite at 127.0.0.1:10000, and that address also ends up in image and
 # upload URLs that the browser opens on the host (where the port is published). Forwarding the
 # container's own 127.0.0.1:10000 to the azurite service keeps one address that works on both sides.
-CMD ["sh", "-c", "socat TCP-LISTEN:10000,fork,reuseaddr,bind=127.0.0.1 TCP:azurite:10000 & exec ./mvnw -B spring-boot:run -Dspring-boot.run.profiles=dev"]
+# 10001 is Azurite's queue service (enquiries), which UseDevelopmentStorage=true also expects there.
+CMD ["sh", "-c", "socat TCP-LISTEN:10000,fork,reuseaddr,bind=127.0.0.1 TCP:azurite:10000 & socat TCP-LISTEN:10001,fork,reuseaddr,bind=127.0.0.1 TCP:azurite:10001 & exec ./mvnw -B spring-boot:run -Dspring-boot.run.profiles=dev"]
 
 
 FROM eclipse-temurin:${JAVA_VERSION}-jre AS runtime

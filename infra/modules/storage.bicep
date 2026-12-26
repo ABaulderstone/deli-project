@@ -7,6 +7,8 @@ param principalId string
 param enquiryQueueSasExpiry string = ''
 
 var blobDataContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+var queueMessageProcessor = '8a0f0c08-91a1-4084-bc3d-661d67233fed' // peek, receive, delete
+var queueMessageSender = 'c6a89b2d-59bc-44d0-9896-0f6e12d7b80a'    // add
 
 resource account 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: name
@@ -109,6 +111,28 @@ resource blobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(account.id, principalId, blobDataContributor)
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataContributor)
+    principalId: principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// The API drains the enquiries queue when staff look (enquiry/EnquiryInbox), and moves a message it
+// can't read to the poison queue: read/delete on one, add on the other, nothing more.
+resource enquiriesRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: enquiries
+  name: guid(enquiries.id, principalId, queueMessageProcessor)
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', queueMessageProcessor)
+    principalId: principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource enquiriesPoisonRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: enquiriesPoison
+  name: guid(enquiriesPoison.id, principalId, queueMessageSender)
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', queueMessageSender)
     principalId: principalId
     principalType: 'ServicePrincipal'
   }
