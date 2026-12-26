@@ -12,6 +12,8 @@ export default defineConfig([
     "playwright-report",
     "test-results",
     "reports",
+    "api/dist",
+    "api/node_modules",
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,

@@ -21,11 +21,23 @@ npm run test:e2e        # Playwright against `astro preview` of dist/: run `npm 
 
 First Playwright run: `npx playwright install chromium`.
 
+The contact form's function is its own package in `api/` (run these from `storefront/api/`):
+
+```bash
+npm install             # first time
+npm run dev             # its dev server on :7071 (Node runs the TypeScript directly); needs Azurite + Mailpit and .env (copy .env.example)
+npm test                # node --test
+npm run typecheck       # tsc
+npm run build           # tsc → dist/, what Static Web Apps runs
+```
+
 Config: copy `.env.example` to `.env`. Every variable is **build-time only** (none has the `PUBLIC_` prefix, so none reaches the browser):
 
 - `CATALOG_API_URL`: the API's base URL. Locally `http://localhost:8080` (`make run` in `backend/`).
 - `CATALOG_FIXTURE=1`: build from `fixtures/catalog.json` instead. Tests and CI use it.
 - `SITE_DOMAIN`: gives pages canonical URLs and breadcrumb JSON-LD. **Never hard-code a domain** (root `CLAUDE.md`). Unset locally and in CI.
+- `PUBLIC_TURNSTILE_SITE_KEY`: the contact form's Cloudflare Turnstile site key, the one public variable (it's in the page). Unset, dev and fixture builds use Cloudflare's always-pass test key, and any other build leaves the form unconnected. Deploys set it from the GitHub environment's `TURNSTILE_SITE_KEY`.
+- `ENQUIRIES_DEV_URL`: where `astro dev` proxies `/api` (default `http://localhost:7071`, the function's dev server; compose.yaml sets `http://enquiries:7071`).
 
 ## How the catalogue gets in
 
@@ -39,16 +51,16 @@ Config: copy `.env.example` to `.env`. Every variable is **build-time only** (no
 
 ## Routes (`src/pages/`)
 
-| Route                            | File                                    | Notes                                                                                                            |
-| -------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `/`                              | `index.astro`                           | hero, category tiles, a few products (first with a photo per category: placeholder curation), visit panel        |
-| `/about`                         | `about.astro`                           | story, shop photo, address, hours, Google Maps embed and directions link                                         |
-| `/contact`                       | `contact.astro`                         | **dummy form**: validates, then says it isn't connected. Nothing is sent. See `ideation/2026-12-07-enquiries.md` |
-| `/products`                      | `products/index.astro`                  | every product as a card, with search, category filter, sort and paging (below)                                   |
-| `/products/<category>`           | `products/[category]/index.astro`       | one category's products, 12 per page (below), breadcrumbs, links to the other categories                         |
-| `/products/<category>/page/<n>`  | `products/[category]/page/[page].astro` | page 2 onwards of a category with more than 12 products                                                          |
-| `/products/<category>/<product>` | `products/[category]/[product].astro`   | breadcrumbs, image, description, variant picker, more from the category                                          |
-| 404                              | `404.astro`                             | built as `404.html`; `public/staticwebapp.config.json` points Static Web Apps' 404 at it                         |
+| Route                            | File                                    | Notes                                                                                                     |
+| -------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `/`                              | `index.astro`                           | hero, category tiles, a few products (first with a photo per category: placeholder curation), visit panel |
+| `/about`                         | `about.astro`                           | story, shop photo, address, hours, Google Maps embed and directions link                                  |
+| `/contact`                       | `contact.astro`                         | the enquiry form: validates, then posts to `/api/enquiries` (below)                                       |
+| `/products`                      | `products/index.astro`                  | every product as a card, with search, category filter, sort and paging (below)                            |
+| `/products/<category>`           | `products/[category]/index.astro`       | one category's products, 12 per page (below), breadcrumbs, links to the other categories                  |
+| `/products/<category>/page/<n>`  | `products/[category]/page/[page].astro` | page 2 onwards of a category with more than 12 products                                                   |
+| `/products/<category>/<product>` | `products/[category]/[product].astro`   | breadcrumbs, image, description, variant picker, more from the category                                   |
+| 404                              | `404.astro`                             | built as `404.html`; `public/staticwebapp.config.json` points Static Web Apps' 404 at it                  |
 
 - Product URLs are **nested under the category** (for the breadcrumbs). Product slugs are unique across the catalogue, but moving a product to another category changes its URL. Static Web Apps redirects would be needed to keep old links working.
 - Links have no trailing slash (`trailingSlash: "ignore"`, `build.format: "directory"`).
@@ -76,6 +88,16 @@ scripts/             # browser scripts, imported from a component's <script>: si
 styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, heading, line, accent, olive)
                      #   and utilities (container-page, link, button-primary/secondary, field)
 ```
+
+## The contact form and its function (`api/`)
+
+The one place a customer's browser sends anything: the form posts JSON to **`/api/enquiries` on the storefront's own origin**, a Static Web Apps managed function, never the API (it could be in a cold start). See "Enquiries" in `docs/deployment.md` for the Azure side.
+
+- **`api/src/handler.ts`** does the work, without the Functions plumbing: honeypot (`company_fax`, filled in = a silent 202 and nothing queued) → fields (`enquiry.ts`) → Turnstile (server-side, `turnstile.ts`) → the **`enquiries` queue** (`queue.ts`; must succeed, else 503) → an email to the shop with Reply-To the customer (`mail.ts`; SMTP, best effort: a failure is logged and the customer still gets 202). Errors are problem details with `errors` per field, which `scripts/contact-form.ts` shows on the fields. The customer is never emailed (the form mustn't send mail to strangers).
+- **`api/src/enquiry.ts`** is shared: the page imports its types, limits and field names, and its queue message is the contract with the API ("Enquiry queue" in the root `CLAUDE.md`).
+- `api/src/functions/enquiries.ts` is the Azure adapter; `api/src/dev-server.ts` serves the same handler on :7071 in dev. Settings are environment variables (`api/src/config.ts`): Azure app settings set by the Bicep, `compose.yaml` or `api/.env` in dev.
+- **Tests:** `api/test/` (`node --test`, everything faked); e2e stubs Turnstile's script and mocks `/api/enquiries` (`e2e/pages.spec.ts`).
+- `api/` has its own `package.json` (Static Web Apps uploads the folder alone, so it can't import from `src/`); the site's `tsconfig`, ESLint and Prettier still cover its source.
 
 `lib/catalog/index.ts` and `load.ts` use Node APIs (`fs`, `process`): import them only from pages and components (build time), never from `scripts/`.
 
@@ -143,4 +165,4 @@ styles/global.css    # Tailwind + theme tokens (page, surface, muted, body, head
 
 ## Not built yet
 
-- The real enquiry form (ideation: enquiries), a sitemap, analytics (Cloudflare Web Analytics, ideation: dashboard-telemetry), image renditions, real copy (their story, tagline, description), photos and an email address from the client.
+- The CRM's side of enquiries (the API draining the queue, an Enquiries page), a sitemap, analytics (Cloudflare Web Analytics, ideation: dashboard-telemetry), image renditions, real copy (their story, tagline, description), photos and an email address from the client.

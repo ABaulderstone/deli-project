@@ -2,14 +2,16 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import PageIntro from "../components/PageIntro.astro";
 import { SITE } from "../config/site";
+// the function that receives the form checks against the same list and limits
+import { ENQUIRY_TYPES, HONEYPOT_FIELD, LIMITS } from "../../api/src/enquiry";
 
-// PLACEHOLDER types until the client says what counts as an enquiry (ideation: enquiries)
-const ENQUIRY_TYPES = [
-  "General question",
-  "Catering and platters",
-  "Hampers and gifts",
-  "Wholesale",
-];
+// Cloudflare's always-pass test key, for dev and the fixture build (CI, e2e) only
+const TURNSTILE_TEST_KEY = "1x00000000000000000000AA";
+const siteKey =
+  import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ||
+  (import.meta.env.DEV || process.env.CATALOG_FIXTURE
+    ? TURNSTILE_TEST_KEY
+    : null);
 ---
 
 <BaseLayout title="Contact" description={`Get in touch with ${SITE.name}.`}>
@@ -25,12 +27,14 @@ const ENQUIRY_TYPES = [
           Send us a message
         </h2>
         <!--
-          Not connected yet: submitting only shows a notice, and nothing leaves the browser. See
-          ideation/2026-12-07-enquiries.md for where enquiries are meant to go.
+          Posts to /api/enquiries, the storefront's own function (storefront/api), which checks
+          Turnstile, queues the enquiry for the CRM and emails the shop. Without a Turnstile site key
+          (a deploy that hasn't been set up yet) the form isn't connected: it only shows a notice.
         -->
         <form
           class="space-y-5 rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8"
           data-contact-form
+          data-endpoint={siteKey ? "/api/enquiries" : undefined}
           novalidate
         >
           <div class="grid gap-5 sm:grid-cols-2">
@@ -47,7 +51,7 @@ const ENQUIRY_TYPES = [
                 class="field"
                 autocomplete="name"
                 required
-                maxlength="100"
+                maxlength={LIMITS.name}
               />
             </div>
             <div>
@@ -64,7 +68,7 @@ const ENQUIRY_TYPES = [
                 class="field"
                 autocomplete="email"
                 required
-                maxlength="254"
+                maxlength={LIMITS.email}
               />
             </div>
             <div>
@@ -80,7 +84,7 @@ const ENQUIRY_TYPES = [
                 type="tel"
                 class="field"
                 autocomplete="tel"
-                maxlength="30"
+                maxlength={LIMITS.phone}
               />
             </div>
             <div>
@@ -110,9 +114,20 @@ const ENQUIRY_TYPES = [
               rows="6"
               class="field"
               required
-              maxlength="2000"
+              maxlength={LIMITS.message}
             ></textarea>
           </div>
+          <!-- for bots only: hidden from people and screen readers; anything typed here is dropped -->
+          <div class="hidden" aria-hidden="true">
+            <label for="contact-fax">Company fax</label>
+            <input
+              id="contact-fax"
+              name={HONEYPOT_FIELD}
+              tabindex="-1"
+              autocomplete="off"
+            />
+          </div>
+          {siteKey && <div class="cf-turnstile" data-sitekey={siteKey} />}
           <div class="flex flex-wrap items-center gap-4">
             <button type="submit" class="button-primary" disabled data-submit>
               Send message
@@ -162,6 +177,15 @@ const ENQUIRY_TYPES = [
     </div>
   </div>
 </BaseLayout>
+
+{siteKey && (
+  <script
+    is:inline
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+    async
+    defer
+  />
+)}
 
 <script>
   import { initContactForm } from "../scripts/contact-form";

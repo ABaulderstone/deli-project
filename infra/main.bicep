@@ -24,6 +24,18 @@ param githubAppId string = ''
 param githubAppInstallationId string = ''
 param apexTxtValues array = []            // storefront apex token(s), once Azure has issued them
 
+// Enquiries from the storefront's contact form (docs/deployment.md, "Enquiries"): on once the
+// Turnstile widget exists and its secret is in the vault as <stage>-turnstile-secret
+param enquiriesEnabled bool = false
+param enquiryQueueSasExpiry string = ''   // e.g. '2028-12-01T00:00:00Z'; renew before then
+param enquiryNotifyTo string = ''         // who gets the email, e.g. enquiries@<domain>
+@secure()
+param turnstileSecretKey string = ''
+// The function's own ACS SMTP username (separate from the API's): only where email is set up
+param enquirySmtpUsername string = ''
+@secure()
+param enquirySmtpPassword string = ''
+
 @secure()
 param sqlAdminPassword string
 
@@ -173,6 +185,7 @@ module storage 'modules/storage.bicep' = {
     name: names.storage
     corsOrigin: 'https://crm.${domain}'
     principalId: identity.outputs.principalId
+    enquiryQueueSasExpiry: enquiriesEnabled ? enquiryQueueSasExpiry : ''
   }
 }
 
@@ -185,6 +198,14 @@ module staticSites 'modules/staticsites.bicep' = {
     storefrontName: names.storefrontSite
     domain: domain
     zoneResourceGroup: names.sharedRg
+    enquiriesEnabled: enquiriesEnabled
+    enquiryQueueUrl: storage.outputs.enquiryQueueUrl
+    turnstileSecretKey: turnstileSecretKey
+    enquiryNotifyTo: enquiryNotifyTo
+    enquiryMailFrom: 'noreply@${domain}' // the ACS sender username the API uses too (email.bicep)
+    enquirySmtpHost: emailEnabled && !empty(enquirySmtpUsername) ? 'smtp.azurecomm.net' : ''
+    enquirySmtpUsername: enquirySmtpUsername
+    enquirySmtpPassword: enquirySmtpPassword
   }
 }
 

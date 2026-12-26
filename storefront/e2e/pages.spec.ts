@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test("the home page links to every category", async ({ page }) => {
   await page.goto("/");
@@ -118,13 +118,24 @@ test.describe("the contact form", () => {
     await expect(name).not.toHaveAttribute("aria-invalid");
   });
 
-  test("says it isn't connected yet, and sends nothing", async ({ page }) => {
-    const requests: string[] = [];
-    page.on("request", (request) => {
-      if (request.method() !== "GET") requests.push(request.url());
-    });
+  // Turnstile is stubbed (no Cloudflare in tests): the stub adds the token field the real widget
+  // adds. /api/enquiries (the storefront's function) is mocked per test.
+  async function openForm(page: Page) {
+    await page.route("https://challenges.cloudflare.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `
+          window.turnstile = { reset() {} };
+          for (const el of document.querySelectorAll(".cf-turnstile")) {
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = "cf-turnstile-response";
+            input.value = "e2e-token";
+            el.append(input);
+          }`,
+      }),
+    );
     await page.goto("/contact");
-
     await page.getByRole("textbox", { name: "Name" }).fill("Sam");
     await page.getByRole("textbox", { name: "Email" }).fill("sam@example.com");
     await page
@@ -133,12 +144,88 @@ test.describe("the contact form", () => {
     await page
       .getByRole("textbox", { name: "Message" })
       .fill("A hamper for Friday?");
+    await expect(page.locator("input[name=cf-turnstile-response]")).toHaveCount(
+      1,
+    );
+  }
+
+  test("sends the enquiry to the storefront's function", async ({ page }) => {
+    let sent: Record<string, unknown> | undefined;
+    await page.route("/api/enquiries", (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({ status: 202, json: { sent: true } });
+    });
+    await openForm(page);
     await page.getByRole("button", { name: "Send message" }).click();
 
     await expect(page.getByRole("status")).toContainText(
-      "This form isn't connected yet",
+      "your message has been sent",
     );
-    expect(requests).toEqual([]);
+    expect(sent).toMatchObject({
+      name: "Sam",
+      email: "sam@example.com",
+      phone: "",
+      type: "Hampers and gifts",
+      message: "A hamper for Friday?",
+      page: "/contact",
+      company_fax: "",
+      "cf-turnstile-response": "e2e-token",
+    });
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("");
+  });
+
+  test("shows the function's field errors on their fields", async ({
+    page,
+  }) => {
+    await page.route("/api/enquiries", (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/problem+json",
+        json: {
+          type: "/problems/validation-error",
+          title: "Validation failed",
+          status: 400,
+          detail: "Some fields need fixing.",
+          errors: { email: ["Enter an email address we can reply to."] },
+        },
+      }),
+    );
+    await openForm(page);
+    await page.getByRole("button", { name: "Send message" }).click();
+
+    const email = page.getByRole("textbox", { name: "Email" });
+    await expect(email).toHaveAttribute("aria-invalid", "");
+    await expect(email).toHaveAccessibleDescription(
+      "Enter an email address we can reply to.",
+    );
+    await expect(email).toBeFocused();
+  });
+
+  test("says when the message couldn't be sent", async ({ page }) => {
+    await page.route("/api/enquiries", (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        json: {
+          type: "/problems/service-unavailable",
+          title: "Service unavailable",
+          status: 503,
+          detail: "Your message couldn't be sent just now.",
+        },
+      }),
+    );
+    await openForm(page);
+    await page.getByRole("button", { name: "Send message" }).click();
+
+    await expect(page.getByRole("status")).toContainText(
+      "couldn't be sent just now",
+    );
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
+      "Sam",
+    );
+    await expect(
+      page.getByRole("button", { name: "Send message" }),
+    ).toBeEnabled();
   });
 });
 

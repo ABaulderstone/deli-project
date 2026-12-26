@@ -3,6 +3,8 @@ param location string
 param name string
 param corsOrigin string
 param principalId string
+@description('When the storefront function\'s add-only queue SAS expires (ISO date). A fixed date, so what-if stays quiet; renew it before then (docs/deployment.md, "Enquiries")')
+param enquiryQueueSasExpiry string = ''
 
 var blobDataContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 
@@ -71,6 +73,37 @@ resource lifecycle 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05
   }
 }
 
+// ---- Enquiries from the storefront's contact form ----
+// The storefront's function adds messages; the API moves them into its database when staff look.
+resource queues 'Microsoft.Storage/storageAccounts/queueServices@2023-05-01' = {
+  parent: account
+  name: 'default'
+}
+
+resource enquiries 'Microsoft.Storage/storageAccounts/queueServices/queues@2023-05-01' = {
+  parent: queues
+  name: 'enquiries'
+}
+
+// where the API moves a message it can't read, after several tries
+resource enquiriesPoison 'Microsoft.Storage/storageAccounts/queueServices/queues@2023-05-01' = {
+  parent: queues
+  name: 'enquiries-poison'
+}
+
+// Static Web Apps' managed functions have no managed identity, so the function gets a SAS: queue
+// service, objects only, **add** only, HTTPS only. It can't read, peek or delete anything. (An
+// account SAS: ARM's service SAS doesn't cover queues. It's signed with the account key, so
+// rotating key1 revokes it too.)
+var enquiryQueueSas = empty(enquiryQueueSasExpiry) ? '' : account.listAccountSas('2023-05-01', {
+  signedServices: 'q'
+  signedResourceTypes: 'o'
+  signedPermission: 'a'
+  signedProtocol: 'https'
+  signedExpiry: enquiryQueueSasExpiry
+  keyToSign: 'key1'
+}).accountSasToken
+
 resource blobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: account
   name: guid(account.id, principalId, blobDataContributor)
@@ -82,3 +115,7 @@ resource blobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 output blobEndpoint string = account.properties.primaryEndpoints.blob
+output queueEndpoint string = account.properties.primaryEndpoints.queue
+#disable-next-line outputs-should-not-contain-secrets // passed straight to the storefront's app settings
+output enquiryQueueUrl string = empty(enquiryQueueSas) ? '' : '${account.properties.primaryEndpoints.queue}${enquiries.name}?${enquiryQueueSas}'
+
