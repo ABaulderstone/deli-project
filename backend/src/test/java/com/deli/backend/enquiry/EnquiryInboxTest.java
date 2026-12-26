@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,10 +76,42 @@ class EnquiryInboxTest {
     }
 
     private EnquiryInbox inbox(int maxPerDrain, Duration minInterval) {
+        return inbox(maxPerDrain, minInterval, Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    private EnquiryInbox inbox(int maxPerDrain, Duration minInterval, Clock clock) {
         var properties = new EnquiryQueueProperties("https://acct.queue.core.windows.net", null,
                 "enquiries", "enquiries-poison", maxPerDrain, minInterval, 5);
         return new EnquiryInbox(new EnquiryQueues(inbox, poison), repo, JsonMapper.builder().build(),
-                validatorFactory.getValidator(), properties, Clock.fixed(now, ZoneOffset.UTC));
+                validatorFactory.getValidator(), properties, clock);
+    }
+
+    /** A clock the test moves forward. */
+    private static final class MovableClock extends Clock {
+        private Instant instant;
+
+        MovableClock(Instant instant) {
+            this.instant = instant;
+        }
+
+        void advance(Duration duration) {
+            instant = instant.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return instant;
+        }
+
+        @Override
+        public ZoneOffset getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
     }
 
     private EnquiryInbox inbox() {
@@ -209,6 +242,23 @@ class EnquiryInboxTest {
                 .thenThrow(new QueueStorageException("down", null, null));
 
         assertThat(inbox().drain()).isZero();
+    }
+
+    @Test
+    void drain_afterAQueueFailure_skipsForAMinute_thenTriesAgain() {
+        when(inbox.receiveMessages(anyInt(), any(), any(), any()))
+                .thenThrow(new QueueStorageException("down", null, null));
+        MovableClock clock = new MovableClock(now);
+        EnquiryInbox inbox = inbox(320, Duration.ZERO, clock);
+
+        inbox.drain();
+        clock.advance(EnquiryInbox.FAILURE_BACKOFF.minusSeconds(1));
+        inbox.drain(); // still backing off: no queue call
+        verify(this.inbox, times(1)).receiveMessages(anyInt(), any(), any(), any());
+
+        clock.advance(Duration.ofSeconds(1));
+        inbox.drain();
+        verify(this.inbox, times(2)).receiveMessages(anyInt(), any(), any(), any());
     }
 
     @Test

@@ -75,7 +75,11 @@ services:
     container_name: deli-storefront
     working_dir: /app
     entrypoint: ['/docker/node-dev.sh']
-    command: ['npm', 'run', 'dev', '--', '--host', '0.0.0.0']
+    # Astro records a running dev server in .astro/dev.json, which outlives a killed container (the
+    # folder is bind-mounted) and then blocks the next start, because PIDs repeat in a fresh
+    # container. Only one dev server ever runs here, so a leftover file is always stale. (Not
+    # `astro dev --force`: it would try to stop the recorded PID, an unrelated process here.)
+    command: ['sh', '-c', 'rm -f .astro/dev.json && exec npm run dev -- --host 0.0.0.0']
     environment:
       # the dev server fetches the catalogue itself (server side), so it uses the service name.
       # Set here, it wins over storefront/.env.
