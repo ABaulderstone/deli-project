@@ -1,6 +1,7 @@
 import { app } from "@azure/functions";
 import { handle } from "../config.ts";
 import { clientIp } from "../handler.ts";
+import { contextLog } from "../log.ts";
 
 // POST /api/enquiries on the storefront's own origin (Static Web Apps managed functions)
 app.http("enquiries", {
@@ -17,7 +18,7 @@ app.http("enquiries", {
     const result = await handle(
       body,
       clientIp(request.headers.get("x-forwarded-for")),
-      { info: context.log, warn: context.warn, error: context.error },
+      contextLog(context),
     );
     return {
       status: result.status,
