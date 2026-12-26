@@ -1,9 +1,11 @@
 import { SITE } from "../config/site";
 
 /**
- * The contact form is a placeholder: it checks the fields (with the browser's own constraint
- * validation, shown inline and announced) and then says it isn't connected yet. Nothing is sent
- * anywhere. Replace `onValid` when enquiries are built (ideation: enquiries).
+ * The contact form checks the fields (with the browser's own constraint validation, shown inline
+ * and announced), then posts them as JSON to `data-endpoint`: `/api/enquiries`, the storefront's own
+ * function (storefront/api), never the API. Field errors from the function are shown on their
+ * fields the same way. Without `data-endpoint` (a deploy with no Turnstile key yet) it only says
+ * it isn't connected, and nothing is sent.
  */
 const MESSAGES: Record<string, string> = {
   name: "Enter your name.",
@@ -12,6 +14,14 @@ const MESSAGES: Record<string, string> = {
 };
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
+
+declare global {
+  interface Window {
+    turnstile?: { reset: (widget?: string | HTMLElement) => void };
+  }
+}
+
+const TURNSTILE_FIELD = "cf-turnstile-response";
 
 function errorFor(field: Field): HTMLElement {
   const id = `${field.id}-error`;
@@ -25,12 +35,12 @@ function errorFor(field: Field): HTMLElement {
   return error;
 }
 
-function check(field: Field): boolean {
-  const valid = field.checkValidity();
+function check(field: Field, serverError?: string): boolean {
+  const valid = !serverError && field.checkValidity();
   const error = errorFor(field);
   error.textContent = valid
     ? ""
-    : (MESSAGES[field.name] ?? field.validationMessage);
+    : (serverError ?? MESSAGES[field.name] ?? field.validationMessage);
   field.toggleAttribute("aria-invalid", !valid);
   if (valid) field.removeAttribute("aria-describedby");
   else field.setAttribute("aria-describedby", error.id);
@@ -52,7 +62,20 @@ export function initContactForm() {
     });
   }
 
-  form.addEventListener("submit", (event) => {
+  const endpoint = form.dataset.endpoint;
+  const fallback = SITE.email
+    ? `Please email ${SITE.email} or call ${SITE.phone.display}.`
+    : `Please call us on ${SITE.phone.display}.`;
+
+  function show(kind: "ok" | "error", text: string) {
+    status.className =
+      kind === "ok"
+        ? "rounded-lg border border-olive/30 bg-olive/10 px-4 py-3 text-heading"
+        : "rounded-lg border border-accent/30 bg-accent/10 px-4 py-3 text-heading";
+    status.textContent = text;
+  }
+
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const invalid = fields.filter((field) => !check(field));
     if (invalid.length > 0) {
@@ -60,12 +83,67 @@ export function initContactForm() {
       invalid[0].focus();
       return;
     }
-    status.className =
-      "rounded-lg border border-olive/30 bg-olive/10 px-4 py-3 text-heading";
-    status.textContent =
-      `Thanks! This form isn't connected yet, so your message hasn't been sent. ` +
-      (SITE.email
-        ? `Please email ${SITE.email} or call ${SITE.phone.display}.`
-        : `Please call us on ${SITE.phone.display}.`);
+    if (!endpoint) {
+      show(
+        "ok",
+        `Thanks! This form isn't connected yet, so your message hasn't been sent. ${fallback}`,
+      );
+      return;
+    }
+
+    const body: Record<string, FormDataEntryValue> = {
+      ...Object.fromEntries(new FormData(form)),
+      page: location.pathname,
+    };
+    if (!body[TURNSTILE_FIELD]) {
+      show(
+        "error",
+        "Please wait a moment for the spam check to finish, then send again.",
+      );
+      return;
+    }
+
+    submit.disabled = true;
+    submit.textContent = "Sending…";
+    status.textContent = "";
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) {
+        form.reset();
+        show(
+          "ok",
+          "Thanks, your message has been sent. We'll be in touch soon.",
+        );
+        return;
+      }
+      const problem = (await response.json().catch(() => null)) as {
+        detail?: string;
+        errors?: Record<string, string[]>;
+      } | null;
+      const errors = problem?.errors ?? {};
+      const wrong = fields.filter((field) => errors[field.name]?.length);
+      for (const field of wrong) check(field, errors[field.name][0]);
+      if (wrong.length > 0) {
+        status.textContent = "";
+        wrong[0].focus();
+      } else {
+        show(
+          "error",
+          (problem?.detail ?? "Your message couldn't be sent.") +
+            (response.status >= 500 ? "" : ` ${fallback}`),
+        );
+      }
+    } catch {
+      show("error", `Your message couldn't be sent. ${fallback}`);
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Send message";
+      // a Turnstile token works once: get a fresh one for the next try
+      window.turnstile?.reset();
+    }
   });
 }

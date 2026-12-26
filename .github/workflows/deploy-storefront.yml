@@ -120,7 +120,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: storefront/package-lock.json
+          cache-dependency-path: |
+            storefront/package-lock.json
+            storefront/api/package-lock.json
 
       - name: Install dependencies
         working-directory: storefront
@@ -131,7 +133,18 @@ jobs:
         working-directory: storefront
         env:
           CATALOG_API_URL: https://api.${{ vars.SITE_DOMAIN }}
+          # public; unset, the contact form says it isn't connected (docs/deployment.md, "Enquiries")
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: npm run build
+
+      # The contact form's function, uploaded ready to run (Static Web Apps doesn't build it): its
+      # settings come from the Bicep (infra/modules/staticsites.bicep)
+      - name: Build the function
+        working-directory: storefront/api
+        run: |
+          npm ci
+          npm run build
+          npm prune --omit=dev
 
       # Staging must never be indexed: a header on every response plus a robots.txt
       - name: Keep staging out of search engines
@@ -162,6 +175,7 @@ jobs:
           azure_static_web_apps_api_token: ${{ steps.token.outputs.token }}
           action: upload
           app_location: storefront/dist # already built above
+          api_location: storefront/api # built above too
           skip_app_build: true
           skip_api_build: true
 

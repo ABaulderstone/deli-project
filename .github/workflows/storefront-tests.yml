@@ -45,9 +45,16 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: storefront/package-lock.json
+          cache-dependency-path: |
+            storefront/package-lock.json
+            storefront/api/package-lock.json
 
       - name: Install dependencies
+        run: npm ci
+
+      # the contact form's function (storefront/api): its own package, deployed with the site
+      - name: Install the function's dependencies
+        working-directory: storefront/api
         run: npm ci
 
       - name: Lint
@@ -64,6 +71,14 @@ jobs:
       - name: Unit and component tests
         run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=reports/vitest-junit.xml
 
+      - name: Function type-check, build and tests
+        working-directory: storefront/api
+        run: |
+          npm run typecheck
+          npm run build
+          node --test --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=../reports/api-junit.xml
+
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
@@ -71,7 +86,7 @@ jobs:
       - name: E2E tests
         run: npm run test:e2e
 
-      # Vitest + Playwright JUnit reports (Playwright writes reports/playwright-junit.xml in CI)
+      # Vitest, function and Playwright JUnit reports (Playwright writes reports/playwright-junit.xml in CI)
       - name: Count tests for the badge
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
         run: python3 ../.github/scripts/test-badge.py "storefront tests" storefront-tests.json reports

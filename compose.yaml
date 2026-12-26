@@ -1,6 +1,7 @@
 # The whole dev stack in one command, from the repo root:
 #
 #   docker compose up            # infra + API (:8080) + CRM (:5173) + storefront (:4321)
+#                                #   + the contact form's function (:7071)
 #   docker compose up -d         # the same, in the background (`docker compose logs -f <service>`)
 #   docker compose down          # stop everything (volumes, so data, are kept)
 #
@@ -79,6 +80,8 @@ services:
       # the dev server fetches the catalogue itself (server side), so it uses the service name.
       # Set here, it wins over storefront/.env.
       CATALOG_API_URL: http://backend:8080
+      # the dev server proxies the contact form's /api/enquiries to the enquiries service
+      ENQUIRIES_DEV_URL: http://enquiries:7071
     ports:
       - '4321:4321'
     volumes:
@@ -87,9 +90,39 @@ services:
       - ./docker/node-dev.sh:/docker/node-dev.sh:ro
     depends_on:
       - backend
+      - enquiries
+
+  # The storefront's contact-form function (storefront/api) on its dev server: the same handler
+  # Static Web Apps runs, without the Functions host. It queues enquiries on Azurite (the API moves
+  # them into the CRM) and emails the shop through Mailpit (http://localhost:8025). Turnstile uses
+  # Cloudflare's always-pass test secret, so it needs internet but no account.
+  enquiries:
+    image: node:24-slim
+    container_name: deli-enquiries
+    working_dir: /app
+    entrypoint: ['/docker/node-dev.sh']
+    command: ['npm', 'run', 'dev']
+    environment:
+      ENQUIRY_QUEUE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;QueueEndpoint=http://azurite:10001/devstoreaccount1;
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      SMTP_REQUIRE_TLS: 'false'
+      MAIL_FROM: website@deli.test
+      ENQUIRY_NOTIFY_TO: shop@deli.test
+    ports:
+      - '7071:7071'
+    volumes:
+      - ./storefront/api:/app
+      - enquiries_node_modules:/app/node_modules
+      - ./docker/node-dev.sh:/docker/node-dev.sh:ro
+    depends_on:
+      - azurite
+      - mailpit
 
 volumes:
   backend_target:
   maven_repo:
   crm_node_modules:
   storefront_node_modules:
+  enquiries_node_modules:

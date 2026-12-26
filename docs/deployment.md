@@ -122,6 +122,52 @@ The API signs in as a **GitHub App**: not tied to a personal account, and its ke
 
 To rotate the key: generate a new one, convert it, `az keyvault secret set` again, then `az containerapp revision restart` (or wait up to 30 minutes), then delete the old key on GitHub. At handover, transfer the App to the new owner (App settings → Advanced) or create a new one and repeat steps 1 to 4.
 
+## Enquiries
+
+The storefront's contact form posts to **its own function** (`storefront/api`, a Static Web Apps managed function at `/api/enquiries`), never to the API: a customer can't wait through a cold start. The function checks Cloudflare Turnstile, puts the enquiry on the **`enquiries` Storage queue** and emails the shop (Reply-To: the customer). The API moves queued enquiries into its database when staff look, so an enquiry never wakes the API or the database.
+
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant Fn as Storefront function
+    participant Q as Storage queue
+    participant Mail as ACS (SMTP)
+    participant API
+    Browser->>Fn: POST /api/enquiries (+ Turnstile token)
+    Fn->>Fn: honeypot, fields, Turnstile
+    Fn->>Q: add message (never expires)
+    Fn->>Mail: email the shop
+    Fn-->>Browser: 202
+    Note over API: later, when staff open the CRM
+    API->>Q: receive, save, delete
+```
+
+- **Deploys:** "Deploy storefront" builds the function (`npm ci`, `npm run build`, `npm prune --omit=dev`) and uploads it with the site (`api_location`). The runtime is `platform.apiRuntime` in `storefront/public/staticwebapp.config.json` (`node:22`). Check the first staging deploy's log: if Static Web Apps doesn't offer it, use the newest Node it does.
+- **Settings** are the storefront's app settings, owned by the Bicep (`infra/modules/staticsites.bicep`). A deploy replaces the whole set, so never edit them in the portal. Managed functions have no managed identity, so the function gets `ENQUIRY_QUEUE_URL`: the queue URL with an **account SAS that can only add messages** (made by `infra/modules/storage.bicep`). If it leaks, nothing can be read with it.
+- **Without its settings** (`enquiriesEnabled = false`) the function answers 503 and the form tells customers to call. **Without `TURNSTILE_SITE_KEY`** in the GitHub environment, the built form isn't connected at all and says so.
+- **Without email** (staging has `emailEnabled = false`), enquiries are still queued, with no email sent.
+
+### Setting it up (per stage)
+
+1. **Turnstile** (free, in the Cloudflare account): Turnstile → Add widget, mode "Managed", hostnames: the stage's site domain (staging and prod can share one widget, or use one each). Then:
+   - the **site key** goes in the GitHub environment as variable `TURNSTILE_SITE_KEY` (public: it's in the page);
+   - the **secret key** goes in the vault: `az keyvault secret set --vault-name kv-egm-<suffix> -n <stage>-turnstile-secret --value '<secret>'`.
+2. **Email (wherever `emailEnabled` is true):** give the function its own ACS SMTP username, set up the same way as the API's (an Entra app registration with a client secret, allowed to send through the Communication Services resource, plus an SMTP username on it), but separate, so either can be revoked alone. Store the client secret as `<stage>-enquiry-mail-password`. It expires (24 months at most), so put the date on the rotation calendar.
+3. **In `infra/<stage>.bicepparam`** add:
+   ```bicep
+   param enquiriesEnabled = true
+   param enquiryQueueSasExpiry = '2028-12-01T00:00:00Z' // a fixed date, so what-if stays quiet
+   param enquiryNotifyTo = 'enquiries@<domain>'
+   param turnstileSecretKey = az.getSecret('<subscription id>', 'rg-egm-shared', 'kv-egm-<suffix>', '<stage>-turnstile-secret')
+   // only where email is set up (step 2):
+   param enquirySmtpUsername = '<ACS SMTP username>'
+   param enquirySmtpPassword = az.getSecret('<subscription id>', 'rg-egm-shared', 'kv-egm-<suffix>', '<stage>-enquiry-mail-password')
+   ```
+   Then run **Deploy infra** (`what-if`, then `deploy`), then **Deploy storefront** so the page is built with the site key.
+4. **Check:** send the form on the stage's site. The page says it's sent, the email arrives (where set up), and the message shows in the storage account's `enquiries` queue (Storage browser in the portal) until the API picks it up.
+
+**Renewing the SAS:** before `enquiryQueueSasExpiry`, set a later date and run Deploy infra. Rotating the storage account's **key1** also revokes it; Deploy infra makes a new one.
+
 ## Things to know
 
 - **`imageTag` in the `.bicepparam` is only for the first deploy.** Afterwards "Deploy backend" owns the image, and "Deploy infra" passes the running image's tag so a Bicep change never rolls the API back. Running `az deployment sub create` by hand does roll it back, unless you add `-p imageTag=<the running tag>`.

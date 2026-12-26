@@ -1,0 +1,26 @@
+{
+  "name": "storefront-api",
+  "private": true,
+  "type": "module",
+  "description": "The storefront's managed functions on Static Web Apps: the enquiry form's endpoint",
+  "main": "dist/functions/*.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "node --env-file-if-exists=.env --watch src/dev-server.ts",
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1",
+    "@azure/storage-queue": "^12.32.0",
+    "nodemailer": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "~6.0.2"
+  }
+}

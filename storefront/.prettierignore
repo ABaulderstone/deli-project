@@ -4,3 +4,6 @@ playwright-report
 test-results
 reports
 package-lock.json
+api/dist
+api/node_modules
+api/package-lock.json

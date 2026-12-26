@@ -37,17 +37,22 @@ services:
       "IF DB_ID('${DB_NAME}') IS NULL CREATE DATABASE [${DB_NAME}];
        IF DB_ID('${DB_NAME_TEST}') IS NULL CREATE DATABASE [${DB_NAME_TEST}];"
 
-  # Local stand-in for Azure Blob Storage (blob service only). Uses Azurite's well-known
-  # development account (devstoreaccount1), so there are no credentials to configure.
+  # Local stand-in for Azure Storage: blobs (product images) and queues (enquiries from the
+  # storefront's contact form). Uses Azurite's well-known development account (devstoreaccount1),
+  # so there are no credentials to configure. Its table service also starts, on the container's
+  # own loopback, unused.
   azurite:
     image: mcr.microsoft.com/azure-storage/azurite
     container_name: deli-azurite
     ports:
       - '10000:10000' # Blob service
+      - '10001:10001' # Queue service
     volumes:
       - azurite_data:/data
     # --skipApiVersionCheck: newer Azure SDKs otherwise get rejected by an older Azurite image
-    command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000 --location /data --skipApiVersionCheck
+    command: >
+      azurite --blobHost 0.0.0.0 --blobPort 10000 --queueHost 0.0.0.0 --queuePort 10001
+      --location /data --skipApiVersionCheck
 
   mailpit:
     image: axllent/mailpit

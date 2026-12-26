@@ -217,7 +217,7 @@ Production is planned on Azure: the API on Container Apps (scaling to zero) with
 | Language / runtime | Java 21 | TypeScript 6, React 19 | TypeScript 6, no UI framework |
 | Framework | Spring Boot 4.1 (Web, Security, Data JPA, Validation, Mail) | Vite 8, React Router 8 (library mode) | Astro 7, fully static output |
 | Data | SQL Server 2022, Hibernate (`ddl-auto: validate`), Flyway migrations | TanStack Query 5 for all server state | `GET /public/catalog` once per build, validated with zod 4 |
-| Forms / validation | Jakarta Bean Validation on request records | react-hook-form 7 + zod 4 | the browser's constraint validation (the contact form is a placeholder) |
+| Forms / validation | Jakarta Bean Validation on request records | react-hook-form 7 + zod 4 | the browser's constraint validation; the contact form's function re-checks on the server |
 | Auth | JWT access token + rotating refresh token, both `HttpOnly` cookies; CSRF double-submit cookie | Cookie-based client with CSRF handling and cross-tab session renewal | none: anonymous, build time only |
 | Errors | RFC 9457 problem details everywhere | `ApiError` parsed from problem details, mapped onto form fields | a failed or malformed catalogue fails the build |
 | Styling | n/a | Tailwind CSS 4, Font Awesome, an in-house UI kit | Tailwind CSS 4 |
@@ -728,7 +728,7 @@ While a reorder is saving, the move buttons use `aria-disabled` rather than `dis
 [![Storefront tests](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml/badge.svg)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
 [![Storefront test count](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ABaulderstone/deli-project/badges/storefront-tests.json)](https://github.com/ABaulderstone/deli-project/actions/workflows/storefront-tests.yml)
 
-The public website: a home page, About us (shop photo, hours, map), Contact, and the catalogue at `/products`, `/products/<category>` and `/products/<category>/<product>`. The opening hours and the banner come from the CRM with the catalogue. The shop's name, address, phone and map location are the client's own. The email address, photos and copy are placeholders until the client supplies them, and the contact form isn't connected yet.
+The public website: a home page, About us (shop photo, hours, map), Contact, and the catalogue at `/products`, `/products/<category>` and `/products/<category>/<product>`. The opening hours and the banner come from the CRM with the catalogue. The shop's name, address, phone and map location are the client's own. The email address, photos and copy are placeholders until the client supplies them. The contact form posts to the storefront's own function, which queues the enquiry for the CRM and emails the shop (see "Enquiries" in `docs/deployment.md`).
 
 ### Storefront design decisions
 
@@ -809,7 +809,7 @@ There is no framework runtime. Each `<script>` in a component is TypeScript that
 | `product-list.ts` | `/products` | 5.3 KB / 2.3 KB, own file | Reveals the search, sort and category controls, then filters, sorts and pages the existing cards in place, and keeps the URL in step (see [key code](#a-product-list-that-works-without-javascript)). The logic itself is the pure `lib/product-list.ts`, shared with the unit tests. | Every product is shown, in display order. The controls stay hidden. |
 | `variant-picker.ts` | product pages | 0.6 KB / 0.3 KB, inlined | Syncs the option radios with the URL: a `#slug` on load or `hashchange` selects that option, and choosing one shows its details panel and writes the hash with `replaceState`. | The radios still work and the first option's details show. Changing option doesn't update the details. |
 | inline in `components/SiteBanner.astro` | every page, while a banner is set | 1.0 KB / 0.5 KB, inlined as written (`is:inline`, so it runs as soon as the banner is parsed and nothing flashes) | Hides the banner outside its start and end times, so a scheduled banner appears and disappears on time between builds. Reveals the dismiss button; dismissing remembers that banner in `localStorage`. | The banner shows if it had started when the site was built, and can't be dismissed. |
-| `contact-form.ts` | `/contact` | 1.7 KB / 0.9 KB, inlined | Enables the button, checks the fields with the browser's own constraint validation, shows the errors inline (`aria-invalid`, `aria-describedby`), then says the form isn't connected yet. Sends nothing. | The button stays disabled, and a note gives the email address instead. |
+| `contact-form.ts` | `/contact` | 2.8 KB / 1.5 KB, inlined (plus Cloudflare's Turnstile script) | Enables the button, checks the fields with the browser's own constraint validation, shows the errors inline (`aria-invalid`, `aria-describedby`), then posts them to `/api/enquiries`, the storefront's own function (never the API). The function's field errors land on the same fields. | The button stays disabled, and a note gives the email address instead. |
 
 So a product page ships about 1.4 KB of JavaScript (0.7 KB gzipped), plus 1 KB while a banner is set, and the heaviest page, `/products`, about 6 KB. Everything else is HTML and one Tailwind stylesheet.
 
@@ -953,7 +953,7 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 - **Dashboard:** catalogue counts, the active products that need attention (no image, no description, missing prices) linking to each, and recently changed products.
 - **Site details:** a Website card shows when the site was last published and whether changes are waiting or being published, with a "Publish changes now" button that skips the 5-minute wait. Staff edit the opening hours in the CRM (a switch and two times per day; the shop's standard week, Wednesday to Friday 9–6 and Saturday 9–1, until they do); the storefront groups them ("Wednesday to Friday, 9am to 6pm") and publishes them as schema.org data for search engines. Staff also run a banner across the top of the site (text, an optional link, optional start and end), which the site shows and hides on time between builds and visitors can dismiss.
 - **Public:** the read-only catalogue endpoint for the storefront, including product images.
-- **Storefront:** home, About us and Contact pages (the shop's real name, address, phone and map; placeholder email, copy and photos; a contact form that isn't connected yet), a category drop-down in the header, the full product list with search, category filters, sorting and paging (all in the URL), a page per category, and product pages with breadcrumbs and a variant picker linked to the URL's `#hash`.
+- **Storefront:** home, About us and Contact pages (the shop's real name, address, phone and map; placeholder email, copy and photos; an enquiry form that posts to the storefront's own function, which checks Cloudflare Turnstile, queues the enquiry for the CRM on a Storage queue and emails the shop, so customers never wait on the API's cold start), a category drop-down in the header, the full product list with search, category filters, sorting and paging (all in the URL), a page per category, and product pages with breadcrumbs and a variant picker linked to the URL's `#hash`.
 - **Storefront publishing:** an automatic rebuild about five minutes after the last catalogue, hours or banner change (debounced in GitHub Actions, started by the API as a GitHub App), plus a nightly build that drops expired banners.
 - **Product images (API):** direct-to-Blob-Storage uploads with signed URLs, type checking from the file's bytes, processing (upright, metadata stripped, resized, re-encoded) and cleanup after commit.
 - **Development:** dev seeding of users and a sample catalogue, and the whole stack in Docker with one command.
@@ -962,6 +962,7 @@ Rules the apps depend on (the full list is in [`CLAUDE.md`](CLAUDE.md)):
 **Next**
 - **Staging on Azure:** infrastructure as code (Bicep) for the Container App, Azure SQL, Blob Storage and two Static Web Apps is in place, with deploy workflows for all three apps (OIDC, `develop` → staging, `main` → production). Production follows with the real domain.
 - **Lighter list thumbnails:** the CRM's list and the storefront's cards load each full 2400 px image (a few hundred KB each). A small rendition made at upload (or by the storefront build) would cut that.
-- **Storefront:** the real enquiry form, analytics and the client's own copy, photos and email address.
+- **Enquiries in the CRM:** the API moving queued enquiries into its database when staff look, an Enquiries page and a dashboard count.
+- **Storefront:** analytics and the client's own copy, photos and email address.
 - **Before go-live:** refresh-token families (so reuse revokes only one login's chain) and the real-backend smoke tests in CI.
 - **Waiting on the client:** whether products may exist without a category.
