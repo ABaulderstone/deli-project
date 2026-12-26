@@ -1,6 +1,13 @@
 import { api } from "../../../lib/api/client";
 import type { PageResponse } from "../../../lib/api/page";
-import type { Enquiry, EnquiryResponse, UpdateEnquiryRequest } from "../types";
+import type {
+  Enquiry,
+  EnquiryDetail,
+  EnquiryDetailResponse,
+  EnquiryResponse,
+  SendEnquiryReplyRequest,
+  UpdateEnquiryRequest,
+} from "../types";
 import {
   type EnquiryListParams,
   toEnquiryApiQuery,
@@ -17,10 +24,21 @@ export const getEnquiries = (
     `/enquiries?${toEnquiryApiQuery(params)}`,
   );
 
-export const getEnquiry = (id: string): Promise<Enquiry> =>
-  api.get<EnquiryResponse>(`/enquiries/${id}`);
+export const getEnquiry = (id: string): Promise<EnquiryDetail> =>
+  api.get<EnquiryDetailResponse>(`/enquiries/${id}`);
 
 export const updateEnquiry = (
   id: string,
   request: UpdateEnquiryRequest,
-): Promise<Enquiry> => api.patch<EnquiryResponse>(`/enquiries/${id}`, request);
+): Promise<EnquiryDetail> =>
+  api.patch<EnquiryDetailResponse>(`/enquiries/${id}`, request);
+
+/**
+ * Emails the customer from the shop's `enquiries@` address and marks the enquiry Replied. The same
+ * `requestId` again returns the enquiry without a second email.
+ */
+export const sendEnquiryReply = (
+  id: string,
+  request: SendEnquiryReplyRequest,
+): Promise<EnquiryDetail> =>
+  api.post<EnquiryDetailResponse>(`/enquiries/${id}/replies`, request);

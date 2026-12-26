@@ -36,3 +36,7 @@ export const WithError: Story = {
 export const Disabled: Story = {
   args: { disabled: true, defaultValue: "Can't edit this" },
 };
+
+export const WithHint: Story = {
+  args: { defaultValue: "Hi Sam,", hint: "7 of 4000 characters" },
+};

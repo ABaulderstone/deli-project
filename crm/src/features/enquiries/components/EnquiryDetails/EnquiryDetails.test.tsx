@@ -1,14 +1,18 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { enquiryResponse } from "../../../../test/enquiry-fixtures";
+import {
+  enquiryDetailResponse,
+  enquiryReply,
+} from "../../../../test/enquiry-fixtures";
 import EnquiryDetails from "./EnquiryDetails";
 
 describe("EnquiryDetails", () => {
   it("shows the sender's details, with email and phone as links", () => {
     render(
       <EnquiryDetails
-        enquiry={enquiryResponse()}
+        enquiry={enquiryDetailResponse()}
+        replyForm={<p>Reply form</p>}
         onChangeStatus={vi.fn()}
         saving={false}
       />,
@@ -27,7 +31,8 @@ describe("EnquiryDetails", () => {
   it("says when no phone number was given", () => {
     render(
       <EnquiryDetails
-        enquiry={enquiryResponse({ phone: null })}
+        enquiry={enquiryDetailResponse({ phone: null })}
+        replyForm={<p>Reply form</p>}
         onChangeStatus={vi.fn()}
         saving={false}
       />,
@@ -40,7 +45,8 @@ describe("EnquiryDetails", () => {
   it("shows the whole message, keeping its line breaks", () => {
     render(
       <EnquiryDetails
-        enquiry={enquiryResponse()}
+        enquiry={enquiryDetailResponse()}
+        replyForm={<p>Reply form</p>}
         onChangeStatus={vi.fn()}
         saving={false}
       />,
@@ -55,7 +61,8 @@ describe("EnquiryDetails", () => {
     const onChangeStatus = vi.fn();
     render(
       <EnquiryDetails
-        enquiry={enquiryResponse()}
+        enquiry={enquiryDetailResponse()}
+        replyForm={<p>Reply form</p>}
         onChangeStatus={onChangeStatus}
         saving={false}
       />,
@@ -80,10 +87,11 @@ describe("EnquiryDetails", () => {
   it("disables the status buttons while saving, and shows a failure", () => {
     render(
       <EnquiryDetails
-        enquiry={enquiryResponse({
+        enquiry={enquiryDetailResponse({
           status: "CLOSED",
           statusChangedAt: "2026-12-26T03:00:00Z",
         })}
+        replyForm={<p>Reply form</p>}
         onChangeStatus={vi.fn()}
         saving
         error="Network error"
@@ -93,5 +101,61 @@ describe("EnquiryDetails", () => {
     expect(screen.getByRole("button", { name: "Reopen" })).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent(/Closed\s*since/);
     expect(screen.getByRole("alert")).toHaveTextContent("Network error");
+  });
+
+  it("shows the reply form where replying is set up, and no history yet", () => {
+    render(
+      <EnquiryDetails
+        enquiry={enquiryDetailResponse()}
+        replyForm={<p>Reply form</p>}
+        onChangeStatus={vi.fn()}
+        saving={false}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Reply" })).toHaveTextContent(
+      "Reply form",
+    );
+    expect(
+      screen.queryByRole("region", { name: "Replies" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("points at Reply by email where replying isn't set up", () => {
+    render(
+      <EnquiryDetails
+        enquiry={enquiryDetailResponse({ canReply: false })}
+        replyForm={<p>Reply form</p>}
+        onChangeStatus={vi.fn()}
+        saving={false}
+      />,
+    );
+
+    const reply = screen.getByRole("region", { name: "Reply" });
+    expect(reply).toHaveTextContent(
+      "Replying from the CRM isn't set up on this site. Use Reply by email.",
+    );
+    expect(reply).not.toHaveTextContent("Reply form");
+    expect(
+      screen.getByRole("link", { name: "Reply by email" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the replies sent from the CRM", () => {
+    render(
+      <EnquiryDetails
+        enquiry={enquiryDetailResponse({
+          status: "REPLIED",
+          replies: [enquiryReply()],
+        })}
+        replyForm={<p>Reply form</p>}
+        onChangeStatus={vi.fn()}
+        saving={false}
+      />,
+    );
+
+    const replies = screen.getByRole("region", { name: "Replies" });
+    expect(within(replies).getAllByRole("listitem")).toHaveLength(1);
+    expect(replies).toHaveTextContent("Robin Staff");
   });
 });

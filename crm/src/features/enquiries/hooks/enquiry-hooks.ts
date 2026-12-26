@@ -4,8 +4,17 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { getEnquiries, getEnquiry, updateEnquiry } from "../api/enquiry-api";
-import type { EnquiryStatus } from "../types";
+import {
+  getEnquiries,
+  getEnquiry,
+  sendEnquiryReply,
+  updateEnquiry,
+} from "../api/enquiry-api";
+import type {
+  EnquiryDetail,
+  EnquiryStatus,
+  SendEnquiryReplyRequest,
+} from "../types";
 import type { EnquiryListParams } from "../utils/list-params";
 import { DASHBOARD_SUMMARY_KEY } from "../../dashboard/hooks/dashboard-hooks";
 import { ENQUIRY_LISTS_KEY, enquiryKey, enquiryListKey } from "./query-keys";
@@ -33,15 +42,32 @@ export function useEnquiry(id: string) {
  * status) and the dashboard's "New enquiries" count change with it.
  */
 export function useUpdateEnquiryStatus(id: string) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (status: EnquiryStatus) => updateEnquiry(id, { status }),
-    onSuccess: (enquiry) => {
-      queryClient.setQueryData(enquiryKey(id), enquiry);
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: ENQUIRY_LISTS_KEY }),
-        queryClient.invalidateQueries({ queryKey: DASHBOARD_SUMMARY_KEY }),
-      ]);
-    },
+    onSuccess: useEnquiryChanged(id),
   });
+}
+
+/**
+ * Sends a reply from the CRM. The API returns the enquiry (now Replied, with the reply in its
+ * history), so it's handled like a status change.
+ */
+export function useSendEnquiryReply(id: string) {
+  return useMutation({
+    mutationFn: (request: SendEnquiryReplyRequest) =>
+      sendEnquiryReply(id, request),
+    onSuccess: useEnquiryChanged(id),
+  });
+}
+
+/** Takes the returned enquiry as is; the lists (filtered by status) and the dashboard's count follow. */
+function useEnquiryChanged(id: string) {
+  const queryClient = useQueryClient();
+  return (enquiry: EnquiryDetail) => {
+    queryClient.setQueryData(enquiryKey(id), enquiry);
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ENQUIRY_LISTS_KEY }),
+      queryClient.invalidateQueries({ queryKey: DASHBOARD_SUMMARY_KEY }),
+    ]);
+  };
 }
