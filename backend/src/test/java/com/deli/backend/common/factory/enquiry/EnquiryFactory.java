@@ -10,9 +10,12 @@ import org.springframework.stereotype.Component;
 import com.deli.backend.common.factory.BaseFactory;
 import com.deli.backend.enquiry.EnquiryMessage;
 import com.deli.backend.enquiry.EnquiryQueueConfiguration.EnquiryQueues;
+import com.deli.backend.enquiry.EnquiryReplyRepository;
 import com.deli.backend.enquiry.EnquiryRepository;
 import com.deli.backend.enquiry.entities.Enquiry;
+import com.deli.backend.enquiry.entities.EnquiryReply;
 import com.deli.backend.enquiry.entities.EnquiryStatus;
+import com.deli.backend.user.entities.User;
 import com.github.javafaker.Faker;
 
 import tools.jackson.databind.ObjectMapper;
@@ -27,14 +30,26 @@ import tools.jackson.databind.ObjectMapper;
 public class EnquiryFactory extends BaseFactory {
 
     private final EnquiryRepository repo;
+    private final EnquiryReplyRepository replies;
     private final EnquiryQueues queues;
     private final ObjectMapper objectMapper;
 
-    public EnquiryFactory(Faker faker, EnquiryRepository repo, EnquiryQueues queues, ObjectMapper objectMapper) {
+    public EnquiryFactory(Faker faker, EnquiryRepository repo, EnquiryReplyRepository replies, EnquiryQueues queues,
+            ObjectMapper objectMapper) {
         super(faker);
         this.repo = repo;
+        this.replies = replies;
         this.queues = queues;
         this.objectMapper = objectMapper;
+    }
+
+    /** A reply already sent (saved directly; no email). */
+    public EnquiryReply createReply(Enquiry enquiry, User sentBy, String body, Instant sentAt) {
+        return replies.saveAndFlush(new EnquiryReply(enquiry.getId(), UUID.randomUUID(), body, sentBy, sentAt));
+    }
+
+    public long replyCount(Enquiry enquiry) {
+        return replies.findByEnquiryIdOrderBySentAtAscIdAsc(enquiry.getId()).size();
     }
 
     public Enquiry build(EnquiryFactoryOptions options) {

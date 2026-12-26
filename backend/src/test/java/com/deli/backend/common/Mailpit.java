@@ -115,6 +115,34 @@ public final class Mailpit {
         return tokenIn(messageId);
     }
 
+    /** The newest email sent to {@code address}: sender, subject and plain-text body. */
+    public record Message(String fromAddress, String fromName, String subject, String text) {
+    }
+
+    public static Message latestMessageTo(String address) {
+        String messageId = given()
+                .baseUri(BASE_URI)
+                .queryParam("query", "to:\"" + address + "\"")
+                .when().get("/api/v1/search")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("messages[0].ID");
+        if (messageId == null) {
+            throw new IllegalStateException("No email to " + address);
+        }
+        var message = given()
+                .baseUri(BASE_URI)
+                .when().get("/api/v1/message/" + messageId)
+                .then()
+                .statusCode(200)
+                .extract();
+        String text = message.path("Text");
+        // SMTP carries CRLF line endings; compare text with \n like the rest of the code
+        return new Message(message.path("From.Address"), message.path("From.Name"), message.path("Subject"),
+                text == null ? null : text.replace("\r\n", "\n"));
+    }
+
     private static String tokenIn(String messageId) {
         String emailBody = given()
                 .baseUri(BASE_URI)

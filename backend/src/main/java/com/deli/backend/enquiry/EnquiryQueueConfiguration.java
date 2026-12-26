@@ -17,7 +17,7 @@ import com.azure.storage.queue.QueueClientBuilder;
 
 /** Clients for the enquiry queue and its poison queue. Like Blob Storage: Azurite by connection string, otherwise the managed identity. */
 @Configuration
-@EnableConfigurationProperties(EnquiryQueueProperties.class)
+@EnableConfigurationProperties({ EnquiryQueueProperties.class, EnquiryReplyProperties.class })
 public class EnquiryQueueConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(EnquiryQueueConfiguration.class);

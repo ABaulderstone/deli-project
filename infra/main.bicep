@@ -27,6 +27,8 @@ param apexTxtValues array = []            // storefront apex token(s), once Azur
 // Azure SQL free offer. Each wake costs at least the auto-pause delay at 0.5 vCore, out of 100k
 // vCore-seconds a month; with 60 minutes, staging used up December's allowance by the 25th.
 param sqlAutoPauseDelayMinutes int = 60
+// The signature under replies sent from the CRM (may contain \n); '' = the API's default (the shop name)
+param enquiryReplySignature string = ''
 // What happens when the month's allowance runs out: '' = the default (prod bills, staging pauses
 // until the next month); set 'BillOverUsage' or 'AutoPause' to override it for a stage.
 @allowed([ '', 'AutoPause', 'BillOverUsage' ])
@@ -67,6 +69,9 @@ var isProd = stage == 'prod'
 // drifted once: the API defaulted to no-reply@ while ACS had noreply.
 var mailSenderUsername = 'noreply'
 var mailFrom = '${mailSenderUsername}@${domain}'
+// Replies to enquiries sent from the CRM come from here, so the customer's answer lands in the
+// shop's enquiries@ inbox (which needs a mail host: see the prod runsheet)
+var enquirySenderUsername = 'enquiries'
 var names = {
   rg: 'rg-egm-${stage}'
   sharedRg: 'rg-egm-shared'
@@ -245,6 +250,9 @@ module containerApp 'modules/containerapp.bicep' = {
     sqlDatabaseName: names.sqlDatabase
     storageAccountName: names.storage
     mailFrom: mailFrom
+    enquiryRepliesEnabled: emailEnabled
+    enquiryReplyFrom: '${enquirySenderUsername}@${domain}'
+    enquiryReplySignature: enquiryReplySignature
     seedUsers: seedUsers
     bootstrapMaintainerEmail: bootstrapMaintainerEmail
     siteRebuildEnabled: siteRebuildEnabled
@@ -265,7 +273,7 @@ module email 'modules/email.bicep' = if (emailEnabled) {
     stage: stage
     domain: domain
     linkEmailDomain: linkEmailDomain
-    senderUsername: mailSenderUsername
+    senderUsernames: [ mailSenderUsername, enquirySenderUsername ]
     apexTxtValues: apexTxtValues
     zoneResourceGroup: names.sharedRg
   }

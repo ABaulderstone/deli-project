@@ -116,6 +116,18 @@ class ProdConfigTest {
     }
 
     @Test
+    void enquiryReplies_offUnlessInfraSaysSo_fromEnquiriesAtTheDomain() throws IOException {
+        StandardEnvironment off = prodEnvironment(Map.of("SITE_DOMAIN", "example.org"));
+        assertThat(off.getProperty("app.enquiries.replies.enabled")).isEqualTo("false");
+        assertThat(off.getProperty("app.enquiries.replies.from")).isEqualTo("enquiries@example.org");
+
+        StandardEnvironment on = prodEnvironment(Map.of("SITE_DOMAIN", "example.org",
+                "ENQUIRY_REPLIES_ENABLED", "true", "ENQUIRY_REPLY_SIGNATURE", "EGM\n08 8000 0000"));
+        assertThat(on.getProperty("app.enquiries.replies.enabled")).isEqualTo("true");
+        assertThat(on.getProperty("app.enquiries.replies.signature")).isEqualTo("EGM\n08 8000 0000");
+    }
+
+    @Test
     void mfa_keyIsRequired_devCodeIsNeverSet_andBootstrapIsOff() throws IOException {
         StandardEnvironment env = prodEnvironment(Map.of("SITE_DOMAIN", "example.org", "MFA_ENCRYPTION_KEY", "a-key"));
 

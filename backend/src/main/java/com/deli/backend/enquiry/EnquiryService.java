@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.deli.backend.common.dtos.PageResponse;
 import com.deli.backend.common.exceptions.NotFoundException;
+import com.deli.backend.enquiry.dtos.EnquiryDetailResponse;
 import com.deli.backend.enquiry.dtos.EnquiryResponse;
 import com.deli.backend.enquiry.dtos.EnquirySearchParams;
 import com.deli.backend.enquiry.dtos.UpdateEnquiryRequest;
@@ -23,11 +24,13 @@ public class EnquiryService {
 
     private final EnquiryRepository repo;
     private final EnquiryInbox inbox;
+    private final EnquiryDetails details;
     private final Clock clock;
 
-    public EnquiryService(EnquiryRepository repo, EnquiryInbox inbox, Clock clock) {
+    public EnquiryService(EnquiryRepository repo, EnquiryInbox inbox, EnquiryDetails details, Clock clock) {
         this.repo = repo;
         this.inbox = inbox;
+        this.details = details;
         this.clock = clock;
     }
 
@@ -42,15 +45,15 @@ public class EnquiryService {
     }
 
     @Transactional(readOnly = true)
-    public EnquiryResponse get(UUID id) {
-        return EnquiryResponse.from(find(id));
+    public EnquiryDetailResponse get(UUID id) {
+        return details.of(find(id));
     }
 
     @Transactional
-    public EnquiryResponse update(UUID id, UpdateEnquiryRequest data) {
+    public EnquiryDetailResponse update(UUID id, UpdateEnquiryRequest data) {
         Enquiry enquiry = find(id);
         enquiry.changeStatus(data.statusValue(), clock.instant());
-        return EnquiryResponse.from(repo.saveAndFlush(enquiry));
+        return details.of(repo.saveAndFlush(enquiry));
     }
 
     private Enquiry find(UUID id) {

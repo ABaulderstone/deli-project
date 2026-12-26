@@ -1,4 +1,5 @@
 DELETE FROM site_banner;
+DELETE FROM enquiry_replies;
 DELETE FROM enquiries;
 DELETE FROM product_images;
 DELETE FROM product_variants;

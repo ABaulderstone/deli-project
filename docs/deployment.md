@@ -147,6 +147,7 @@ sequenceDiagram
 - **Without its settings** (`enquiriesEnabled = false`) the function answers 503 and the form tells customers to call. **Without `TURNSTILE_SITE_KEY`** in the GitHub environment, the built form isn't connected at all and says so.
 - **Without email** (staging has `emailEnabled = false`), enquiries are still queued, with no email sent.
 - **The API's side** needs nothing per stage beyond Deploy infra: Bicep creates both queues, gives the API's identity "Storage Queue Data Message Processor" on `enquiries` and "Message Sender" on `enquiries-poison`, and sets `STORAGE_QUEUE_ENDPOINT`. An API deployed before that runs with enquiries off (a WARN at startup) and picks up everything waiting once Deploy infra has run.
+- **Replying from the CRM** (`POST /enquiries/{id}/replies`) sends as **`enquiries@<domain>`**, a second ACS sender username that Bicep adds next to `noreply` (`main.bicep`'s `enquirySenderUsername`). It's on only where `emailEnabled` (infra sets `ENQUIRY_REPLIES_ENABLED`), so staging's CRM offers just "Reply by email". Customers' answers go to `enquiries@`, which therefore needs a mail host (a mailbox or a forwarder) on prod. The signature under replies is `enquiryReplySignature` in the `.bicepparam` (`\n` for new lines; empty = the shop's name).
 - **The poison queue** holds messages the API couldn't read or save (it logs each message id and why). Look at them in the portal's Storage browser; they never expire.
 
 ### Setting it up (per stage)

@@ -75,6 +75,12 @@ app:
     # with the managed identity (no key). The storefront's function adds to it with its own SAS.
     # Unset (an API deployed before the infra that sets it), enquiries are off and startup warns.
     queue-endpoint: ${STORAGE_QUEUE_ENDPOINT:}
+    replies:
+      # Replying from the CRM: on only where the stage sends email (infra sets it from emailEnabled),
+      # from the ACS sender "enquiries" so customers' answers reach the shop's inbox.
+      enabled: ${ENQUIRY_REPLIES_ENABLED:false}
+      from: ${ENQUIRY_REPLY_FROM:enquiries@${SITE_DOMAIN}}
+      signature: ${ENQUIRY_REPLY_SIGNATURE:European Grocery Market}
   site-rebuild:
     # After a catalogue change, start the storefront workflow on this stage's branch (develop =
     # staging, main = prod) as the GitHub App below. Off until the App is set up; when on, startup
