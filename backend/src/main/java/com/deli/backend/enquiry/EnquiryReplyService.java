@@ -21,7 +21,9 @@ import com.deli.backend.user.UserRepository;
  *
  * <p>The enquiry row is locked first, so concurrent sends of the same reply wait for each other,
  * and a {@code requestId} already saved returns without emailing again. The email goes out before
- * the reply is saved: if sending fails, nothing is saved and the status stays (503).
+ * the reply is saved: if sending fails, nothing is saved and the status stays (503). The reverse
+ * (the mail server accepted it, then the commit failed) leaves an email the CRM doesn't know about,
+ * and a retry with the same requestId would send it again; rare enough to accept.
  */
 @Service
 public class EnquiryReplyService {
