@@ -43,7 +43,8 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://crm.${SITE_DOMAIN}} # comma-separated when overriding
   mail:
     # must be a sender address configured on the ACS verified domain
-    from: ${MAIL_FROM:no-reply@${SITE_DOMAIN}}
+    # Must be a sender configured on the ACS domain: infra creates "noreply" and sets MAIL_FROM to it.
+    from: ${MAIL_FROM:noreply@${SITE_DOMAIN}}
   problems:
     base-uri: ${PROBLEMS_BASE_URI:https://api.${SITE_DOMAIN}/problems/}
   jwt:

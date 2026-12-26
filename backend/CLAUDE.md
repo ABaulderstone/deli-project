@@ -19,7 +19,7 @@ In prod, **`SITE_DOMAIN` is required and has no fallback**: startup fails if it'
 | `app.cookies.csrf-domain` | `CookieProperties` (blank means host-only) | unset (cookies ignore ports) | `deli.test` | `${SITE_DOMAIN}` (`CSRF_COOKIE_DOMAIN`) |
 | `app.frontend.reset-password-url` | `EmailService` | `http://localhost:5173/reset-password` | same | `https://crm.${SITE_DOMAIN}/reset-password` (`FRONTEND_RESET_PASSWORD_URL`) |
 | `app.frontend.confirm-recovery-email-url` | `EmailService` | `http://localhost:5173/confirm-recovery-email` | same | `https://crm.${SITE_DOMAIN}/confirm-recovery-email` (`FRONTEND_CONFIRM_RECOVERY_EMAIL_URL`) |
-| `app.mail.from` | `EmailService` | `no-reply@localhost` | same | `no-reply@${SITE_DOMAIN}` (`MAIL_FROM`) |
+| `app.mail.from` | `EmailService` | `no-reply@localhost` | same | `noreply@${SITE_DOMAIN}` (`MAIL_FROM`, which infra sets to the same; it must be a sender on the ACS domain, `email.bicep`'s `noreply`) |
 | `app.problems.base-uri` | `ProblemDetailFactory` | `https://deli.example/problems/` | same | `https://api.${SITE_DOMAIN}/problems/` (`PROBLEMS_BASE_URI`) |
 
 Prod runs on Azure (see "Deployment" in the root `CLAUDE.md`). `application-prod.yml` also sets, without deriving from `SITE_DOMAIN`:
