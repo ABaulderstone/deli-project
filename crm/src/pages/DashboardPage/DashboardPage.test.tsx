@@ -27,6 +27,37 @@ describe("DashboardPage", () => {
     expect(categories).toHaveTextContent("None inactive");
   });
 
+  it("shows how many enquiries are new, linking to them", async () => {
+    mockFetch({
+      ...signedIn(),
+      "GET /dashboard/summary": respond.json(
+        200,
+        dashboardSummary({ newEnquiries: 3 }),
+      ),
+    });
+    renderRoute("/");
+
+    const enquiries = await screen.findByRole("region", {
+      name: "New enquiries",
+    });
+    expect(enquiries).toHaveTextContent("3");
+    expect(
+      within(enquiries).getByRole("link", { name: "View enquiries" }),
+    ).toHaveAttribute("href", "/enquiries");
+  });
+
+  it("says when there are no new enquiries", async () => {
+    mockFetch({
+      ...signedIn(),
+      "GET /dashboard/summary": respond.json(200, dashboardSummary()),
+    });
+    renderRoute("/");
+
+    expect(
+      await screen.findByRole("region", { name: "New enquiries" }),
+    ).toHaveTextContent("All caught up");
+  });
+
   it("lists active products that need attention, linking to each", async () => {
     mockFetch({
       ...signedIn(),

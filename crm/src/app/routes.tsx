@@ -4,6 +4,8 @@ import AuthRoot from "./AuthRoot";
 import RequireAuth from "../features/auth/components/RequireAuth/RequireAuth";
 import CategoriesPage from "../pages/CategoriesPage/CategoriesPage";
 import DashboardPage from "../pages/DashboardPage/DashboardPage";
+import EnquiriesPage from "../pages/EnquiriesPage/EnquiriesPage";
+import EnquiryPage from "../pages/EnquiryPage/EnquiryPage";
 import ProfilePage from "../pages/ProfilePage/ProfilePage";
 import ErrorPage from "../pages/ErrorPage/ErrorPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage/ForgotPasswordPage";
@@ -55,6 +57,8 @@ export const routes: RouteObject[] = [
               { path: "products", element: <ProductsPage /> },
               { path: "products/new", element: <NewProductPage /> },
               { path: "products/:id", element: <ProductPage /> },
+              { path: "enquiries", element: <EnquiriesPage /> },
+              { path: "enquiries/:id", element: <EnquiryPage /> },
               { path: "site", element: <SiteDetailsPage /> },
               // the page was "Shop details" at /shop until 2026-12-15: keep old bookmarks working
               { path: "shop", element: <Navigate to="/site" replace /> },
