@@ -17,6 +17,7 @@ param sqlDatabaseName string
 param storageAccountName string
 param seedUsers bool
 param bootstrapMaintainerEmail string
+param mailFrom string   // a sender configured on the ACS domain (main.bicep's mailSenderUsername)
 param siteRebuildEnabled bool
 param siteRebuildRepository string
 param githubAppId string
@@ -107,6 +108,7 @@ var envVars = concat(
   [
     { name: 'MAIL_SMTP_USERNAME', secretRef: 'mail-username' }
     { name: 'MAIL_SMTP_PASSWORD', secretRef: 'mail-password' }
+    { name: 'MAIL_FROM', value: mailFrom }
     { name: 'STORAGE_BLOB_ENDPOINT', value: 'https://${storageAccountName}.blob.${environment().suffixes.storage}' }
     { name: 'STORAGE_QUEUE_ENDPOINT', value: 'https://${storageAccountName}.queue.${environment().suffixes.storage}' }
   ],

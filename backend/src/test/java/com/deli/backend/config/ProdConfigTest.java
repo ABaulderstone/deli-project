@@ -45,7 +45,8 @@ class ProdConfigTest {
                 .isEqualTo("https://crm.example.org/reset-password");
         assertThat(env.getProperty("app.frontend.confirm-recovery-email-url"))
                 .isEqualTo("https://crm.example.org/confirm-recovery-email");
-        assertThat(env.getProperty("app.mail.from")).isEqualTo("no-reply@example.org");
+        // ACS's sender username is "noreply" (infra/modules/email.bicep), so the default must match it
+        assertThat(env.getProperty("app.mail.from")).isEqualTo("noreply@example.org");
         assertThat(env.getProperty("app.problems.base-uri")).isEqualTo("https://api.example.org/problems/");
     }
 

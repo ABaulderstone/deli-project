@@ -62,6 +62,11 @@ param apiCertificateName string = 'mc-api-${stage}'
 param sharedLockName string = 'lock-egm-shared' // az lock list -g rg-egm-shared --query "[].name"
 
 var isProd = stage == 'prod'
+// The one From address for app email: ACS only sends from sender usernames configured on its
+// domain (email.bicep), so the API (MAIL_FROM) and the enquiry function use this same one. They
+// drifted once: the API defaulted to no-reply@ while ACS had noreply.
+var mailSenderUsername = 'noreply'
+var mailFrom = '${mailSenderUsername}@${domain}'
 var names = {
   rg: 'rg-egm-${stage}'
   sharedRg: 'rg-egm-shared'
@@ -211,7 +216,7 @@ module staticSites 'modules/staticsites.bicep' = {
     enquiryQueueUrl: storage.outputs.enquiryQueueUrl
     turnstileSecretKey: turnstileSecretKey
     enquiryNotifyTo: enquiryNotifyTo
-    enquiryMailFrom: 'noreply@${domain}' // the ACS sender username the API uses too (email.bicep)
+    enquiryMailFrom: mailFrom
     enquirySmtpHost: emailEnabled && !empty(enquirySmtpUsername) ? 'smtp.azurecomm.net' : ''
     enquirySmtpUsername: enquirySmtpUsername
     enquirySmtpPassword: enquirySmtpPassword
@@ -239,6 +244,7 @@ module containerApp 'modules/containerapp.bicep' = {
     sqlServerFqdn: sql.outputs.serverFqdn
     sqlDatabaseName: names.sqlDatabase
     storageAccountName: names.storage
+    mailFrom: mailFrom
     seedUsers: seedUsers
     bootstrapMaintainerEmail: bootstrapMaintainerEmail
     siteRebuildEnabled: siteRebuildEnabled
@@ -259,6 +265,7 @@ module email 'modules/email.bicep' = if (emailEnabled) {
     stage: stage
     domain: domain
     linkEmailDomain: linkEmailDomain
+    senderUsername: mailSenderUsername
     apexTxtValues: apexTxtValues
     zoneResourceGroup: names.sharedRg
   }
